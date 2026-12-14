@@ -7,9 +7,14 @@ and its class names in `data.yaml` or `classes.txt`. Source classes are
 remapped into the Zogan taxonomy, and images are split into train/val/test
 **by group** (source video or sequence) with a hash of the group ID, so:
 
-  - frames of one video never land in two splits, and
+  - frames of one group never land in two splits, and
   - a group always lands in the same split, so the test set stays stable
     as new data is added in later dataset versions.
+
+The group comes from the source's manifest.csv (written by extract_frames.py),
+else from `group_regex` on the file name, else each image is its own group.
+That last fallback is only right for independent still photos: a source of
+video frames needs a manifest or a group_regex, or frames will leak.
 
 Output: images/, labels/, data.yaml, data_test_<domain>.yaml slices,
 manifest.csv (one row per image) and metadata.json (counts and licenses).
@@ -71,8 +76,14 @@ def read_source_names(root: Path) -> List[str]:
                 return [names[k] for k in sorted(names, key=int)]
             if isinstance(names, list):
                 return names
-    for candidate in root.rglob("classes.txt"):
-        return [line.strip() for line in candidate.read_text(encoding="utf-8").splitlines() if line.strip()]
+    found = {}
+    for candidate in sorted(root.rglob("classes.txt")):
+        names = [line.strip() for line in candidate.read_text(encoding="utf-8").splitlines() if line.strip()]
+        found.setdefault(tuple(names), candidate)
+    if len(found) > 1:
+        raise ValueError(f"Conflicting classes.txt files in {root}: {sorted(map(str, found.values()))}")
+    if found:
+        return list(next(iter(found)))
     raise FileNotFoundError(f"No class names in {root}: add data.yaml (names:) or classes.txt")
 
 
@@ -107,7 +118,8 @@ def read_manifest(root: Path) -> Dict[str, dict]:
     if not path.is_file():
         return {}
     with open(path, newline="", encoding="utf-8") as f:
-        return {Path(row["file"]).name: row for row in csv.DictReader(f)}
+        # Keyed by path relative to the source root: same-named images in different folders stay distinct.
+        return {Path(row["file"]).as_posix(): row for row in csv.DictReader(f)}
 
 
 def remap_labels(label_file: Path, class_map: Dict[int, Optional[int]]) -> List[str]:
@@ -154,16 +166,25 @@ def build(spec: dict, out_dir: Path, overwrite: bool = False) -> dict:
         class_map = build_class_map(read_source_names(root), src.get("class_map"), name)
         manifest = read_manifest(root)
         group_re = re.compile(src["group_regex"]) if src.get("group_regex") else None
+        if not manifest and not group_re:
+            print(
+                f"[WARNING] Source '{name}': no manifest.csv or group_regex, so every image is its own group. "
+                f"Fine for independent photos; video frames would leak across splits."
+            )
 
         images = sorted(p for p in root.rglob("*") if p.suffix.lower() in IMAGE_EXTS and "images" in p.parts)
         if not images:
             raise FileNotFoundError(f"Source '{name}': no images under an images/ folder in {root}")
         for img in images:
-            meta = manifest.get(img.name, {})
+            meta = manifest.get(img.relative_to(root).as_posix(), {})
+            domain = meta.get("domain") or domain_default
+            if domain not in DOMAINS:
+                raise ValueError(f"Source '{name}': manifest domain '{domain}' for {img.name} is not one of {DOMAINS}")
             if meta.get("group"):
                 group = meta["group"]
             elif group_re and (m := group_re.search(img.stem)):
-                group = m.group(1) if m.groups() else m.group(0)
+                # An optional capture group that did not participate is None: fall back to the whole match.
+                group = (m.group(1) if m.groups() else None) or m.group(0)
             else:
                 group = img.stem
             split = assign_split(name, group, ratios)
@@ -183,7 +204,7 @@ def build(spec: dict, out_dir: Path, overwrite: bool = False) -> dict:
                     "split": split,
                     "group": f"{name}:{group}",
                     "source": name,
-                    "domain": meta.get("domain") or domain_default,
+                    "domain": domain,
                     "license": src["license"],
                     "original": str(img.relative_to(root)),
                     "_classes": [int(line.split()[0]) for line in lines],

@@ -101,7 +101,7 @@ def extract_video(
             if idx % step:
                 continue
             h = dhash(frame)
-            if last_hash is not None and hamming(h, last_hash) <= dedupe_threshold:
+            if dedupe_threshold > 0 and last_hash is not None and hamming(h, last_hash) <= dedupe_threshold:
                 continue
             last_hash = h
             name = f"{gid}_f{idx:07d}.jpg"
@@ -159,17 +159,26 @@ def main(argv=None) -> int:
         with open(manifest, newline="", encoding="utf-8") as f:
             done = {row["group"] for row in csv.DictReader(f)}
 
-    total = 0
+    total, failed = 0, []
     for video in videos:
-        if group_id(video) in done:
-            print(f"[SKIP] {video} (already in manifest)")
+        gid = group_id(video)
+        if gid in done:
+            print(f"[SKIP] {video} (already extracted)")
             continue
-        rows = extract_video(video, args.out, args.fps, args.dedupe, args.domain, args.source, args.max_frames)
+        try:
+            rows = extract_video(video, args.out, args.fps, args.dedupe, args.domain, args.source, args.max_frames)
+        except IOError as e:  # one bad file must not stop a batch of GBs of video
+            print(f"[ERROR] {video}: {e}")
+            failed.append(video)
+            continue
         append_manifest(args.out, rows)
+        done.add(gid)
         total += len(rows)
         print(f"[OK] {video}: {len(rows)} frames")
     print(f"Done: {total} new frames in {args.out / 'images'}; manifest {manifest}")
-    return 0
+    if failed:
+        print(f"{len(failed)} video(s) failed: {[str(v) for v in failed]}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

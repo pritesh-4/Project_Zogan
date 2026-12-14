@@ -68,7 +68,7 @@ def test_extract_frames_dedupes_static_scenes_and_writes_manifest(tmp_path):
 def test_extract_frames_keeps_all_with_dedupe_off(tmp_path):
     video = tmp_path / "clip.avi"
     _write_video(video, [_noise(1)] * 6)
-    rows = extract_frames.extract_video(video, tmp_path / "out", fps=10, dedupe_threshold=-1)
+    rows = extract_frames.extract_video(video, tmp_path / "out", fps=10, dedupe_threshold=0)
     assert len(rows) == 6
 
 
@@ -256,3 +256,71 @@ def test_evaluate_slices_finds_slices_and_formats_metrics(tmp_path):
     row = evaluate_slices.metrics_row("day", SimpleNamespace(box=box, names={0: "elephant", 2: "cattle"}))
     assert row["per_class_mAP50"] == {"elephant": 0.85, "cattle": 0.5}
     assert "day" in evaluate_slices.format_table([row])
+
+
+# ---------------------------------------------------------------------------
+# Regression tests for the Graphify review of PR #2
+# ---------------------------------------------------------------------------
+def test_extract_frames_dedupes_repeated_inputs_and_survives_bad_files(tmp_path):
+    video = tmp_path / "clip.avi"
+    _write_video(video, [_noise(1)] * 3)
+    bad = tmp_path / "broken.mp4"
+    bad.write_bytes(b"not a video")
+    out = tmp_path / "frames"
+
+    assert extract_frames.main([str(bad), str(video), str(video), "--out", str(out), "--fps", "10"]) == 1
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as f:
+        assert len(list(csv.DictReader(f))) == 1  # good video extracted once despite the bad file and repeat
+
+
+def test_manifest_is_matched_by_relative_path_not_file_name(tmp_path):
+    src = tmp_path / "src"
+    items = [(f"{cam}/images/frame_0001.jpg", ["0 0.5 0.5 0.1 0.1"]) for cam in ("camA", "camB")]
+    manifest = [
+        {"file": "camA/images/frame_0001.jpg", "group": "videoA", "domain": "day"},
+        {"file": "camB/images/frame_0001.jpg", "group": "videoB", "domain": "thermal"},
+    ]
+    _make_source(src, ["elephant"], items, manifest=manifest)
+    out = tmp_path / "out"
+    build_dataset.build({"sources": [{"name": "s", "path": str(src), "license": "x"}]}, out)
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as f:
+        got = {r["original"].replace("\\", "/"): (r["group"], r["domain"]) for r in csv.DictReader(f)}
+    assert got == {
+        "camA/images/frame_0001.jpg": ("s:videoA", "day"),
+        "camB/images/frame_0001.jpg": ("s:videoB", "thermal"),
+    }
+
+
+def test_invalid_manifest_domain_is_rejected(tmp_path):
+    src = tmp_path / "src"
+    _make_source(
+        src,
+        ["elephant"],
+        [("images/a.jpg", [])],
+        manifest=[{"file": "images/a.jpg", "group": "v", "domain": "night-ir"}],
+    )
+    with pytest.raises(ValueError, match="night-ir"):
+        build_dataset.build({"sources": [{"name": "s", "path": str(src), "license": "x"}]}, tmp_path / "out")
+
+
+def test_conflicting_classes_txt_files_are_rejected(tmp_path):
+    src = tmp_path / "src"
+    _make_source(src, ["elephant"], [("a/images/x.jpg", [])], data_yaml=False)
+    (src / "a" / "classes.txt").write_text("elephant\n")  # identical duplicate is fine
+    assert build_dataset.read_source_names(src) == ["elephant"]
+    (src / "a" / "classes.txt").write_text("person\nelephant\n")
+    with pytest.raises(ValueError, match="Conflicting"):
+        build_dataset.read_source_names(src)
+
+
+def test_group_regex_optional_group_falls_back_to_whole_match(tmp_path):
+    src = tmp_path / "src"
+    items = [("images/seq_01.jpg", []), ("images/seq_02.jpg", []), ("images/clip9_x.jpg", [])]
+    _make_source(src, ["elephant"], items)
+    spec = {"sources": [{"name": "s", "path": str(src), "license": "x", "group_regex": r"^(clip\d+)?[a-z_]*"}]}
+    out = tmp_path / "out"
+    build_dataset.build(spec, out)
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as f:
+        groups = sorted({r["group"] for r in csv.DictReader(f)})
+    assert "s:None" not in groups
+    assert groups == ["s:clip9", "s:seq_"]
