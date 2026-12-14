@@ -24,7 +24,10 @@ if hasattr(sys.stdout, "reconfigure"):
 # Add parent directory to sys.path if executed directly
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from alerts.history import DEFAULT_LOG_FILE, count_alerts, load_alerts
+import config
+from alerts.history import count_alerts, load_alerts
+
+DEFAULT_LOG_FILE = config.ALERT_LOG_FILE
 
 
 def display_history(log_file: str = DEFAULT_LOG_FILE, limit: int = 10, risk_level: str = None) -> None:

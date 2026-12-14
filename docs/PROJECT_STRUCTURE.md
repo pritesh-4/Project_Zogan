@@ -23,7 +23,6 @@ Elephant_detector/
 │   ├── renderer.py                # Visual rendering: bounding boxes, HUD, alerts
 │   ├── risk_engine.py             # Rule-based early warning risk assessment heuristics
 │   ├── simulate_risk.py           # Spatial trajectory and approach risk simulation demo
-│   ├── tracker.py                 # Tracking alias module exposing tracker interface
 │   ├── tracking.py                # ByteTrack multi-object tracking and movement estimation
 │   ├── train.py                   # Transfer learning fine-tuning pipeline
 │   ├── validate_dataset.py        # Dataset structure and annotation integrity validator
@@ -109,7 +108,7 @@ Elephant_detector/
 ### `ai/` — AI/ML Core Modules
 Contains all algorithmic components for computer vision inference, object tracking, spatial geofencing, and risk evaluation:
 * **Detection (`detector.py`, `model_manager.py`)**: Encapsulates YOLO model loading, fallback resolution, and inference abstractions.
-* **Tracking (`tracker.py`, `tracking.py`)**: Multi-object ByteTrack tracking, trajectory history, and image-space movement estimation.
+* **Tracking (`tracking.py`)**: Multi-object ByteTrack tracking, trajectory history, and image-space movement estimation.
 * **Spatial & Risk (`geofence.py`, `risk_engine.py`, `simulate_risk.py`)**: Haversine distance calculations, multi-tier zone classification (Village, Buffer, Forest), and deterministic rule-based threat evaluation.
 * **Dataset & Training Utilities (`train.py`, `evaluate.py`, `validate_dataset.py`, `visualize_dataset.py`)**: End-to-end model training, dynamic metric evaluation, dataset integrity verification, and bounding box visualization.
 

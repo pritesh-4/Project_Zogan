@@ -1,0 +1,693 @@
+"""
+=============================================================================
+🐘 PROJECT ZOGAN — REAL-TIME PROCESSING PIPELINE
+=============================================================================
+
+Per-frame pipeline: capture → detect/track → geofence & risk → alert → render.
+
+`Pipeline` owns the runtime state of one camera. `scripts/run_camera.py` is
+only the CLI that resolves the model and source and builds a Pipeline.
+
+⚠️ Elephant GPS coordinates are SIMULATED (Camera GPS ≠ Elephant GPS).
+   Risk scores are rule-based prototypes.
+=============================================================================
+"""
+
+import math
+import random
+import time
+from typing import Any, Callable, Optional, Union
+
+import cv2
+
+import config
+from ai.geofence import classify_zone, create_default_zones, get_distance_to_protected_zone
+from ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud
+from ai.risk_engine import (
+    RISK_CRITICAL,
+    RISK_HIGH,
+    AlertPolicy,
+    EventLifecycleManager,
+    MovementTrendTracker,
+    RiskEngine,
+)
+from ai.tracking import DIRECTION_DOWN, DIRECTION_LEFT, DIRECTION_RIGHT, DIRECTION_UP, ElephantTracker
+from alerts import create_alert_event, dispatch_alert, drain_delivery_queue_async, get_alert_queue
+from monitoring import SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
+
+WINDOW_TITLE = "Elephant Detection & Tracking - Early Warning System"
+MOVING_DIRECTIONS = (DIRECTION_RIGHT, DIRECTION_LEFT, DIRECTION_UP, DIRECTION_DOWN)
+
+
+# =============================================================================
+# 🚨 ALERT HANDLER
+# =============================================================================
+
+
+def trigger_alert(
+    max_confidence,
+    tracked_info=None,
+    risk_info=None,
+    health_monitor=None,
+    async_delivery=False,
+):
+    """
+    Prints a terminal notice and dispatches a structured AlertEvent.
+    Local persistence (JSONL) strictly precedes remote notification (Telegram).
+    """
+    timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
+    conf_percent = max_confidence * 100
+    print("\n" + "=" * 60)
+    if risk_info and risk_info.get("risk_level") in (RISK_HIGH, RISK_CRITICAL):
+        print(f"🚨 [ALERT {timestamp}] ELEPHANT EARLY WARNING! (Risk: {risk_info['risk_level']})")
+    else:
+        print(f"🚨 [ALERT {timestamp}] ELEPHANT CONFIRMED!")
+
+    if risk_info:
+        r_dist = risk_info.get("distance_to_protected_m", "N/A")
+        print(
+            f"   Risk Level:     {risk_info.get('risk_level', 'N/A')} (Score: {risk_info.get('risk_score', 'N/A')}/100)"
+        )
+        print(f"   Zone:           {risk_info.get('zone', 'N/A')}")
+        print(f"   Protected Dist: {r_dist}m" if isinstance(r_dist, (int, float)) else f"   Protected Dist: {r_dist}")
+        print(f"   Approach Trend: {risk_info.get('trend', 'N/A')}")
+        print(f"   Group Size:     {risk_info.get('group_size', 1)}")
+        print(f"   Geo Mode:       {risk_info.get('geo_mode', 'SIMULATION')}")
+        if risk_info.get("reasons"):
+            print(f"   Primary Reason: {risk_info['reasons'][0]}")
+
+    if tracked_info:
+        for t in tracked_info:
+            tid = t.get("id", t.get("track_id", "N/A"))
+            c = t.get("conf", t.get("confidence", max_confidence)) * 100
+            print(f"   Track ID:       #{tid}")
+            print(f"   Confidence:     {c:.1f}%")
+            print(f"   Movement:       {t.get('movement', 'UNKNOWN')}")
+    else:
+        print(f"   Confidence:     {conf_percent:.1f}%")
+    print(f"   Cooldown initiated: {config.ALERT_COOLDOWN_SECONDS}s")
+    print("=" * 60 + "\n")
+
+    try:
+        event = create_alert_event(confidence=max_confidence, tracked_info=tracked_info, risk_info=risk_info)
+
+        def _record(result):
+            if health_monitor and result:
+                health_monitor.record_delivery_result(
+                    success=result.get("telegram_sent", False),
+                    error=result.get("telegram_error"),
+                    pending_count=result.get("pending_count", get_alert_queue().pending_count),
+                )
+
+        res = dispatch_alert(event, async_delivery=async_delivery, callback=_record if async_delivery else None)
+        if not async_delivery:
+            _record(res)
+        return res
+    except Exception as e:
+        print(f"[ALERT DISPATCH ERROR] Failed to dispatch alert: {e}")
+        if health_monitor:
+            health_monitor.record_error("dispatcher", e)
+        return None
+
+
+# =============================================================================
+# 🗺️ SIMULATED ELEPHANT COORDINATE GENERATOR
+# =============================================================================
+
+
+class SimulatedElephantCoordinates:
+    """
+    Simulated elephant GPS that drifts over time so geofence transitions are
+    exercised without hardware. ⚠️ SIMULATION ONLY: Camera GPS ≠ Elephant GPS.
+    """
+
+    def __init__(self, base_lat: float, base_lon: float):
+        self._current_lat = base_lat
+        self._current_lon = base_lon
+        self._step = 0
+        self._drift_angle = random.uniform(0, 2 * math.pi)
+        self._drift_rate = random.uniform(0.000015, 0.000035)  # degrees per step (~2-5m)
+
+    def update(self) -> tuple:
+        """Returns the next coordinate; drift direction shifts every ~100 steps."""
+        self._step += 1
+        if self._step % 100 == 0:
+            self._drift_angle += random.uniform(-0.5, 0.5)
+        self._current_lat += self._drift_rate * math.cos(self._drift_angle)
+        self._current_lon += self._drift_rate * math.sin(self._drift_angle)
+        return self._current_lat, self._current_lon
+
+    def reset(self, lat: float, lon: float) -> None:
+        self._current_lat = lat
+        self._current_lon = lon
+        self._step = 0
+
+
+# =============================================================================
+# 🔁 PIPELINE
+# =============================================================================
+
+
+def is_stream_url(source) -> bool:
+    """True for network sources such as rtsp://, http:// or udp:// URLs."""
+    return isinstance(source, str) and "://" in source
+
+
+def build_health_monitor() -> SystemHealthMonitor:
+    return SystemHealthMonitor(
+        fps_minimum=config.HEALTH_FPS_MINIMUM_HEALTHY,
+        fps_window_size=config.HEALTH_FPS_WINDOW_SIZE,
+        freshness_degraded_seconds=config.HEALTH_FRESHNESS_DEGRADED_SECONDS,
+        freshness_offline_seconds=config.HEALTH_FRESHNESS_OFFLINE_SECONDS,
+        max_consecutive_frame_failures=config.HEALTH_MAX_CONSECUTIVE_FRAME_FAILURES,
+        max_consecutive_frame_failures_offline=config.HEALTH_MAX_CONSECUTIVE_FRAME_FAILURES_OFFLINE,
+        max_consecutive_errors_degraded=config.HEALTH_MAX_CONSECUTIVE_ERRORS_DEGRADED,
+        max_consecutive_errors_offline=config.HEALTH_MAX_CONSECUTIVE_ERRORS_OFFLINE,
+    )
+
+
+class Pipeline:
+    """
+    Runs detection, tracking, risk assessment, alerting and rendering for one
+    video source. `model` is anything with an Ultralytics-style
+    `track(frame, persist=, tracker=, verbose=)` method. `camera_factory`
+    opens the source (defaults to cv2.VideoCapture; tests pass FakeCamera).
+    """
+
+    def __init__(
+        self,
+        model: Any,
+        model_label: str,
+        source: Union[int, str],
+        source_desc: str,
+        *,
+        conf_thresh: float,
+        movement_threshold: float,
+        tracker_config: str,
+        show: bool = True,
+        sim_mode: bool = True,
+        sim_lat: Optional[float] = None,
+        sim_lon: Optional[float] = None,
+        min_alert_risk: Optional[str] = None,
+        max_frames: Optional[int] = None,
+        health_monitor: Optional[SystemHealthMonitor] = None,
+        camera_factory: Callable[[Union[int, str]], Any] = cv2.VideoCapture,
+    ):
+        self.model = model
+        self.model_label = model_label
+        self.source = source
+        self.source_desc = source_desc
+        # Network streams behave like live cameras (reconnect on failure); files end at EOF.
+        self.is_video_file = isinstance(source, str) and not is_stream_url(source)
+        self.conf_thresh = conf_thresh
+        self.tracker_config = tracker_config
+        self.show = show
+        self.sim_mode = sim_mode
+        self.min_alert_risk = min_alert_risk
+        self.max_frames = max_frames
+        self.health = health_monitor or build_health_monitor()
+        self.camera_factory = camera_factory
+        self.camera = None
+
+        self.tracker = ElephantTracker(
+            max_history=config.MAX_POSITION_HISTORY,
+            movement_threshold=movement_threshold,
+            max_lost_frames=config.MAX_LOST_FRAMES,
+            window_size=config.SMOOTHING_WINDOW_FRAMES,
+        )
+        self.zones = create_default_zones(
+            village_center=(config.VILLAGE_CENTER_LAT, config.VILLAGE_CENTER_LON),
+            village_radius=config.VILLAGE_RADIUS_METERS,
+            buffer_radius=config.BUFFER_RADIUS_METERS,
+            forest_radius=config.FOREST_RADIUS_METERS,
+        )
+        self.risk_engine = RiskEngine(
+            low_max=config.RISK_LEVEL_LOW_MAX,
+            medium_max=config.RISK_LEVEL_MEDIUM_MAX,
+            high_max=config.RISK_LEVEL_HIGH_MAX,
+            alert_on_levels=config.ALERT_ON_LEVELS,
+            confirmation_frames=config.PERSISTENCE_CONFIRMATION_FRAMES,
+            critical_min_confidence=config.CRITICAL_MIN_CONFIDENCE,
+            critical_max_distance=config.CRITICAL_MAX_DISTANCE_METERS,
+            single_frame_risk_cap=config.SINGLE_FRAME_RISK_CAP,
+            critical_requires_persistence=config.CRITICAL_REQUIRES_PERSISTENCE,
+            herd_enabled=config.HERD_ENABLED,
+            herd_threshold=config.HERD_THRESHOLD,
+            movement_enabled=config.MOVEMENT_RISK_ENABLED,
+            max_zone_points=config.MAX_ZONE_POINTS,
+            max_proximity_points=config.MAX_PROXIMITY_POINTS,
+            max_trend_points=config.MAX_TREND_POINTS,
+            max_persistence_points=config.MAX_PERSISTENCE_POINTS,
+            max_group_points=config.MAX_GROUP_POINTS,
+            max_confidence_points=config.MAX_CONFIDENCE_POINTS,
+            max_duration_points=config.MAX_DURATION_POINTS,
+            max_history_points=config.MAX_HISTORY_POINTS,
+        )
+        self.event_manager = EventLifecycleManager(
+            confirmation_frames=config.PERSISTENCE_CONFIRMATION_FRAMES,
+            resolution_frames=config.EVENT_RESOLUTION_FRAMES,
+            resolution_seconds=config.EVENT_RESOLUTION_SECONDS,
+        )
+        self.alert_policy = AlertPolicy(
+            alert_on_levels=config.ALERT_ON_LEVELS,
+            cooldown_seconds=config.ALERT_COOLDOWN_SECONDS,
+            allow_escalation_bypass=config.ESCALATION_COOLDOWN_BYPASS,
+            confirmation_frames=config.PERSISTENCE_CONFIRMATION_FRAMES,
+        )
+        self.trend_tracker = MovementTrendTracker(
+            window_size=config.TREND_WINDOW_SIZE,
+            stability_threshold_meters=config.TREND_STABILITY_THRESHOLD_METERS,
+        )
+        base_lat = sim_lat if sim_lat is not None else (config.CAMERA_LATITUDE - 0.0020)
+        base_lon = sim_lon if sim_lon is not None else (config.CAMERA_LONGITUDE - 0.0020)
+        self.sim_coords = SimulatedElephantCoordinates(base_lat, base_lon)
+
+        # Runtime state
+        self.fallback_track_id = -1  # negative: never collides with tracker-assigned IDs (1, 2, ...)
+        self.consecutive_elephant_frames = 0
+        self.detector_consecutive_failures = 0
+        self.detector_total_failures = 0
+        self.last_alert_time = 0.0
+        self.alert_banner_until = 0.0
+        self.prev_frame_time = time.time()
+        self.fps = 0.0
+        self.frame_number = 0
+        self.current_risk_assessment = None
+        self.alerts_dispatched = 0
+
+        self.health.record_tracker_status(SUBSYSTEM_READY)
+        self.health.record_risk_engine_status(SUBSYSTEM_READY)
+
+    @property
+    def geo_mode(self) -> str:
+        return "SIMULATION" if self.sim_mode else "OFF"
+
+    # ------------------------------------------------------------------
+    # Lifecycle
+    # ------------------------------------------------------------------
+
+    def open(self) -> bool:
+        if self.is_video_file:
+            print(f"[INFO] Opening video file '{self.source}'...")
+        else:
+            print(f"[INFO] Initializing webcam (camera index {self.source})...")
+        self.camera = self.camera_factory(self.source)
+        opened = self.camera.isOpened()
+        self.health.record_camera_open(opened, self.source_desc)
+        if not opened:
+            print(f"ERROR: Unable to open {self.source_desc}.")
+            if not self.is_video_file:
+                print("Check that your camera is connected and not in use by another application.")
+        return opened
+
+    def run(self) -> bool:
+        """Opens the source and processes frames until it ends or the user quits."""
+        if not self.open():
+            return False
+        print("[INFO] Stream initialized. Press 'Q' to exit.\n")
+        try:
+            while True:
+                frame = self._read_frame()
+                if frame is None:
+                    break
+                self.frame_number += 1
+                if self.max_frames and self.frame_number > self.max_frames:
+                    print(f"\n[INFO] Reached max_frames ({self.max_frames}). Halting.")
+                    break
+                if not self.process_frame(frame):
+                    break
+        except KeyboardInterrupt:
+            print("\n[INFO] Keyboard interrupt received. Exiting...")
+        except Exception as e:
+            self.health.record_error("pipeline", e, fatal=True)
+            print(f"\nERROR: Unexpected error during execution: {e}")
+            return False
+        finally:
+            self.close()
+        return True
+
+    def close(self) -> None:
+        print("[INFO] Releasing video source and closing windows...")
+        if self.camera is not None:
+            self.camera.release()
+        if self.show:
+            cv2.destroyAllWindows()
+        final = self.health.get_snapshot()
+        print(
+            f"[INFO] Final System Health: {final.overall_status} "
+            f"(Uptime: {final.uptime_seconds:.1f}s, "
+            f"Processed: {final.processed_frames}/{final.total_frames} frames, "
+            f"Errors: {final.error_count})"
+        )
+        print("[INFO] Shutdown complete. Goodbye!")
+
+    # ------------------------------------------------------------------
+    # Capture & recovery
+    # ------------------------------------------------------------------
+
+    def _report_health_transition(self, now: float):
+        """Evaluates health, prints any state transition, and returns the snapshot."""
+        snapshot = self.health.evaluate(now)
+        transition = self.health.check_transition(snapshot)
+        if transition:
+            old_st, new_st, reason = transition
+            print(f"\n[SYSTEM HEALTH] {old_st} -> {new_st} (Reason: {reason})")
+        return snapshot
+
+    def _read_frame(self):
+        """Returns the next frame, or None when the stream ended or recovery failed."""
+        now = time.time()
+        success, frame = self.camera.read()
+        self.health.record_frame_read(success, now=now)
+        self.health.record_heartbeat(now=now)
+        if success:
+            return frame
+
+        if self.is_video_file:
+            self._report_health_transition(now)
+            print(f"\n[INFO] End of video file '{self.source}'. Playback finished.")
+            return None
+
+        if not config.CAMERA_RECONNECT_ENABLED:
+            print("\nWARNING: Failed to read frame from camera.")
+            return None
+        return self._reconnect()
+
+    def _reconnect(self):
+        max_attempts = config.CAMERA_MAX_RECONNECT_ATTEMPTS
+        print(f"\n[WARNING] Camera read failed. Attempting controlled recovery (max {max_attempts} attempts)...")
+        for attempt in range(1, max_attempts + 1):
+            self.health.record_error(
+                "camera",
+                f"Camera stream disconnected, reconnect attempt {attempt}/{max_attempts}",
+                fatal=False,
+                now=time.time(),
+            )
+            self.camera.release()
+            time.sleep(config.CAMERA_RECONNECT_DELAY_SECONDS)
+            print(f"[CAMERA RECOVERY] Reconnect attempt {attempt}/{max_attempts} on {self.source}...")
+            new_cam = self.camera_factory(self.source)
+            ok, frame = new_cam.read() if new_cam.isOpened() else (False, None)
+            if ok:
+                self.camera = new_cam
+                self.health.record_camera_open(True, self.source_desc, now=time.time())
+                self.health.record_frame_read(True, now=time.time())
+                print(f"[CAMERA RECOVERY SUCCESS] Camera reconnected on attempt {attempt}.")
+                return frame
+            new_cam.release()  # don't leak a handle per failed attempt
+
+        self.health.record_camera_open(False, self.source_desc, now=time.time())
+        self._report_health_transition(time.time())
+        print(f"\n[ERROR] Camera disconnected and recovery failed after {max_attempts} attempts. Halting.")
+        return None
+
+    # ------------------------------------------------------------------
+    # Per-frame processing
+    # ------------------------------------------------------------------
+
+    def process_frame(self, frame) -> bool:
+        """Processes one frame. Returns False when the pipeline should stop."""
+        now = time.time()
+        delta = now - self.prev_frame_time
+        self.prev_frame_time = now
+        if delta > 0:
+            self.fps = 0.9 * self.fps + 0.1 * (1.0 / delta) if self.fps > 0 else (1.0 / delta)
+
+        if self.frame_number % 30 == 0 and config.OFFLINE_QUEUE_ENABLED:
+            self._drain_alert_queue()
+
+        try:
+            results = self.model.track(frame, persist=True, tracker=self.tracker_config, verbose=False)
+            self.detector_consecutive_failures = 0
+            self.health.record_detector_status(SUBSYSTEM_READY)
+        except Exception as e:
+            return self._handle_detector_failure(frame, e, now)
+
+        candidates, low_conf, others = self._parse_results(results)
+        active_tracks = self.tracker.update(self._assign_track_ids(candidates), frame_idx=self.frame_number)
+        self._assess_risk(active_tracks, now)
+        self._render(frame, active_tracks, low_conf, others, now)
+
+        self.health.record_frame_processed(detection_count=len(candidates), active_tracks=len(active_tracks), now=now)
+        snapshot = self._report_health_transition(now)
+        self._draw_status(frame, active_tracks, now, snapshot)
+        return self._show(frame)
+
+    def _drain_alert_queue(self) -> None:
+        alert_q = get_alert_queue()
+        if alert_q.pending_count == 0:
+            self.health.update_pending_alerts(0)
+            return
+
+        def _on_drain(stats):
+            if stats.get("attempted", 0) > 0:
+                self.health.record_delivery_result(
+                    success=(stats.get("sent", 0) > 0),
+                    error=None if stats.get("failed", 0) == 0 else "Retry attempt failed",
+                    pending_count=stats.get("pending_remaining", 0),
+                )
+            else:
+                self.health.update_pending_alerts(stats.get("pending_remaining", 0))
+
+        drain_delivery_queue_async(queue=alert_q, callback=_on_drain)
+
+    def _handle_detector_failure(self, frame, error: Exception, now: float) -> bool:
+        # SAFE FAILURE: keep the persistence counter and last risk; never invent an all-clear.
+        self.detector_consecutive_failures += 1
+        self.detector_total_failures += 1
+        n = self.detector_consecutive_failures
+        max_fails = config.DETECTOR_MAX_CONSECUTIVE_FAILURES
+        is_fatal = n >= max_fails
+        self.health.record_detector_status(
+            SUBSYSTEM_FAILED if is_fatal else SUBSYSTEM_DEGRADED,
+            f"Inference exception ({n}/{max_fails}): {error}",
+            now=now,
+        )
+        print(f"\n[DETECTOR ERROR] Inference failure #{n}: {error}")
+
+        draw_hud(
+            frame=frame,
+            status_text=f"DETECTOR {'FAILED' if is_fatal else 'DEGRADED'} ({n})",
+            status_color=config.COLOR_ALERT_RED if is_fatal else config.COLOR_WARN_YELLOW,
+            detection_count=self.consecutive_elephant_frames,
+            fps=self.fps,
+            cooldown_remaining=max(0.0, config.ALERT_COOLDOWN_SECONDS - (now - self.last_alert_time)),
+            model_name=self.model_label,
+            tracking_summary=self.tracker.get_hud_summary(),
+            tracked_count=len(self.tracker.tracks),
+            risk_assessment=self.current_risk_assessment,
+            geo_mode=self.geo_mode,
+            health_snapshot=self.health.evaluate(now),
+        )
+        if not self._show(frame, announce_quit=False):
+            return False
+        if is_fatal:
+            print(
+                f"\n[CRITICAL] Detector failed {n} consecutive times. Halting safely to prevent unmonitored operation."
+            )
+            return False
+        return True
+
+    def _parse_results(self, results):
+        """Splits raw model output into confident elephants, low-confidence elephants and other objects."""
+        candidates, low_conf, others = [], [], []
+        target = config.TARGET_CLASS.lower()
+        for result in results:
+            for box in result.boxes:
+                class_id = int(box.cls[0])
+                confidence = float(box.conf[0])
+                class_name = result.names.get(class_id, f"class_{class_id}")
+                bbox = tuple(map(int, box.xyxy[0]))
+                track_id = int(box.id[0]) if getattr(box, "id", None) is not None else None
+
+                if class_name.lower() == target:
+                    if confidence >= self.conf_thresh:
+                        candidates.append({"id": track_id, "bbox": bbox, "conf": confidence})
+                    else:
+                        low_conf.append({"bbox": bbox, "conf": confidence})
+                else:
+                    others.append({"name": class_name, "bbox": bbox, "conf": confidence})
+        return candidates, low_conf, others
+
+    def _assign_track_ids(self, candidates):
+        """Gives untracked candidates a negative local ID that cannot clash with tracker IDs."""
+        detections = []
+        for cand in candidates:
+            tid = cand["id"]
+            if tid is None:
+                tid = self.fallback_track_id
+                self.fallback_track_id -= 1
+            detections.append({"id": tid, "bbox": cand["bbox"], "conf": cand["conf"]})
+        return detections
+
+    def _assess_risk(self, active_tracks, now: float) -> None:
+        found = len(active_tracks) > 0
+        self.consecutive_elephant_frames = self.consecutive_elephant_frames + 1 if found else 0
+
+        if not found:
+            self.current_risk_assessment = None
+            self._update_event_cleared(now)
+            return
+
+        # shortcut: risk is only evaluated with simulated GPS; --no-sim disables risk and alerts
+        # entirely. Replace with image-space zones in roadmap Phase 5.
+        if not self.sim_mode:
+            return
+
+        max_conf = max(t.confidence for t in active_tracks)
+        lat, lon = self.sim_coords.update()
+        zone = classify_zone(lat, lon, self.zones)
+        dist = get_distance_to_protected_zone(lat, lon, self.zones)
+
+        assessment = self.risk_engine.evaluate(
+            zone=zone,
+            distance_to_protected=dist,
+            trend=self.trend_tracker.add_observation(dist),
+            group_size=len(active_tracks),
+            confidence=max_conf,
+            persistence_frames=self.consecutive_elephant_frames,
+            duration_seconds=self.event_manager.get_duration(now),
+            tracked_objects=[t.track_id for t in active_tracks],
+            event_id=self.event_manager.active_event_id,
+        )
+        self.current_risk_assessment = assessment
+
+        transition = self.event_manager.update(elephant_detected=True, current_time=now, risk_assessment=assessment)
+        if transition.event_id and not assessment.event_id:
+            assessment.event_id = transition.event_id
+
+        decision = self.alert_policy.evaluate(
+            assessment=assessment,
+            current_time=now,
+            last_alert_time=self.last_alert_time,
+            last_alert_level=self.event_manager.last_alert_level,
+            is_escalated=transition.is_escalated,
+        )
+        if self.min_alert_risk and assessment.level not in (self.min_alert_risk, RISK_CRITICAL, RISK_HIGH):
+            decision.should_dispatch = False
+
+        if decision.should_dispatch:
+            trigger_alert(
+                max_conf,
+                tracked_info=[{"id": t.track_id, "conf": t.confidence, "movement": t.movement} for t in active_tracks],
+                risk_info=assessment.to_dict(),
+                health_monitor=self.health,
+                async_delivery=True,
+            )
+            self.event_manager.record_alert(assessment.level, now)
+            self.last_alert_time = now
+            self.alert_banner_until = now + config.ALERT_BANNER_DURATION_SECONDS
+            self.alerts_dispatched += 1
+
+    def _update_event_cleared(self, now: float) -> None:
+        transition = self.event_manager.update(elephant_detected=False, current_time=now)
+        if transition.transition_type != "RESOLVED":
+            return
+        print(
+            f"\n[EVENT RESOLVED] Elephant left monitored scene. "
+            f"Event ID: {transition.resolved_event_id} | Total Duration: {transition.duration:.1f}s | "
+            f"Peak Risk: {transition.max_risk_level}"
+        )
+        resolved_event = create_alert_event(
+            confidence=0.0,
+            event_id=transition.resolved_event_id,
+            risk_info={
+                "risk_level": "LOW",
+                "risk_score": 0,
+                "event_state": "RESOLVED",
+                "is_resolved": True,
+                "resolution_time": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "duration_seconds": round(transition.duration, 1),
+            },
+        )
+        dispatch_alert(resolved_event, send_telegram=False, verbose=False)
+
+    # ------------------------------------------------------------------
+    # Rendering & display
+    # ------------------------------------------------------------------
+
+    def _render(self, frame, active_tracks, low_conf, others, now: float) -> None:
+        for track in active_tracks:
+            x1, y1, x2, y2 = map(int, track.bbox)
+            mov = track.movement
+            draw_bounding_box(
+                frame=frame,
+                x1=x1,
+                y1=y1,
+                x2=x2,
+                y2=y2,
+                label=f"ELEPHANT #{track.track_id} | {int(track.confidence * 100)}%",
+                color=config.COLOR_ALERT_RED,
+                is_target=True,
+                sub_label=f"MOVING {mov}" if mov in MOVING_DIRECTIONS else mov,
+                trajectory=list(track.history),
+            )
+        for low in low_conf:
+            x1, y1, x2, y2 = low["bbox"]
+            draw_bounding_box(
+                frame,
+                x1,
+                y1,
+                x2,
+                y2,
+                label=f"elephant (low conf): {int(low['conf'] * 100)}%",
+                color=config.COLOR_WARN_YELLOW,
+                is_target=False,
+            )
+        for obj in others:
+            x1, y1, x2, y2 = obj["bbox"]
+            draw_bounding_box(
+                frame,
+                x1,
+                y1,
+                x2,
+                y2,
+                label=f"{obj['name']}: {int(obj['conf'] * 100)}%",
+                color=config.COLOR_OTHER_OBJ,
+                is_target=False,
+            )
+
+    def _draw_status(self, frame, active_tracks, now: float, health_snapshot) -> None:
+        n = self.consecutive_elephant_frames
+        risk = self.current_risk_assessment
+        if n >= config.REQUIRED_DETECTIONS:
+            if risk and risk.level in (RISK_CRITICAL, RISK_HIGH):
+                status_text = f"ELEPHANT CONFIRMED — RISK: {risk.level}"
+            else:
+                status_text = "ELEPHANT CONFIRMED"
+            status_color = config.COLOR_ALERT_RED
+        elif n > 0:
+            status_text = f"POSSIBLE ELEPHANT ({n}/{config.REQUIRED_DETECTIONS})"
+            status_color = config.COLOR_WARN_YELLOW
+        else:
+            status_text = "MONITORING (No Elephant Detected)"
+            status_color = config.COLOR_SAFE_GREEN
+
+        since_alert = now - self.last_alert_time
+        draw_hud(
+            frame=frame,
+            status_text=status_text,
+            status_color=status_color,
+            detection_count=n,
+            fps=self.fps,
+            cooldown_remaining=max(0.0, config.ALERT_COOLDOWN_SECONDS - since_alert),
+            model_name=self.model_label,
+            tracking_summary=self.tracker.get_hud_summary(),
+            tracked_count=len(active_tracks),
+            risk_assessment=risk,
+            geo_mode=self.geo_mode,
+            health_snapshot=health_snapshot,
+        )
+        if now < self.alert_banner_until:
+            draw_alert_banner(frame, risk_level=risk.level if risk else None)
+
+    def _show(self, frame, announce_quit: bool = True) -> bool:
+        """Displays the frame when not headless. Returns False if the user pressed Q."""
+        if not self.show:
+            return True
+        cv2.imshow(WINDOW_TITLE, frame)
+        if (cv2.waitKey(1) & 0xFF) in (ord("q"), ord("Q")):
+            if announce_quit:
+                print("\n[INFO] User requested shutdown. Exiting...")
+            return False
+        return True

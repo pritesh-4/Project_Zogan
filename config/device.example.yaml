@@ -1,0 +1,32 @@
+# =============================================================================
+# 🐘 PROJECT ZOGAN — PER-DEVICE SETTINGS (EXAMPLE)
+# =============================================================================
+# Copy to config/device.yaml on each edge device (git-ignored), or point
+# $ZOGAN_DEVICE_CONFIG at a file elsewhere. Keys are setting names from
+# config/settings.py (case-insensitive); anything not listed keeps its default.
+# Unknown keys or wrong types stop the program at startup on purpose.
+#
+# Note: derived paths are not recomputed. Override ALERT_LOG_FILE and
+# ALERT_QUEUE_FILE directly rather than only LOG_DIR.
+# =============================================================================
+
+# Camera
+CAMERA_INDEX: 0
+
+# Detection
+CONFIDENCE_THRESHOLD: 0.70
+REQUIRED_DETECTIONS: 5
+
+# Alerting
+ALERT_COOLDOWN_SECONDS: 30
+
+# Site location (demo values; replace with surveyed coordinates)
+# CAMERA_LATITUDE: 20.123456
+# CAMERA_LONGITUDE: 85.123456
+# VILLAGE_CENTER_LAT: 20.119000
+# VILLAGE_CENTER_LON: 85.119000
+# VILLAGE_RADIUS_METERS: 300.0
+
+# Storage
+# ALERT_LOG_FILE: /var/lib/zogan/alerts.jsonl
+# ALERT_QUEUE_FILE: /var/lib/zogan/delivery_queue.jsonl

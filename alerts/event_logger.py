@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
+import config
 from alerts.models import AlertEvent
 
 DEFAULT_LOG_FILE: str = "logs/alerts.jsonl"
@@ -29,8 +30,9 @@ class AlertEventLogger:
     Manages local persistent recording of alert events in JSON Lines format.
     """
 
-    def __init__(self, log_file: Union[str, Path] = DEFAULT_LOG_FILE):
-        self.log_file = Path(log_file)
+    def __init__(self, log_file: Optional[Union[str, Path]] = None):
+        # Read at call time so per-device ALERT_LOG_FILE overrides apply.
+        self.log_file = Path(log_file or config.ALERT_LOG_FILE)
 
     def _ensure_directory(self) -> None:
         """
@@ -76,5 +78,5 @@ def log_alert(
     """
     Convenience function to log an alert event using AlertEventLogger.
     """
-    logger = AlertEventLogger(log_file=log_file or DEFAULT_LOG_FILE)
+    logger = AlertEventLogger(log_file=log_file)
     return logger.log(event)
