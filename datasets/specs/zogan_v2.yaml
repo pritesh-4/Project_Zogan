@@ -1,0 +1,83 @@
+# =============================================================================
+# 🐘 PROJECT ZOGAN — DATASET SPEC v2 (first real training set)
+# =============================================================================
+# Build (Colab):
+#   python ai/data/build_dataset.py datasets/specs/zogan_v2.yaml --out /content/datasets/zogan_v2
+# How to download each source: docs/DATASETS.md
+#
+# Every active source below is commercially usable (CC BY / CDLA-permissive).
+# Licenses and sizes were checked on the source pages on 2026-12-14.
+# =============================================================================
+
+name: zogan_v2
+
+splits:
+  train: 0.8
+  val: 0.1
+  test: 0.1
+
+sources:
+  # 1,463 images, buffalo/elephant/rhino/zebra, daytime photos (~100 MB).
+  # The current Ultralytics release is CC BY 4.0 (de-duplicated, crops grouped).
+  - name: african_wildlife
+    path: /content/drive/MyDrive/zogan/sources/african-wildlife
+    license: CC-BY-4.0
+    url: https://docs.ultralytics.com/datasets/detect/african-wildlife
+    domain: day
+    class_map:
+      buffalo: other_wildlife
+      rhino: other_wildlife
+
+  # Open Images V7 subset (Elephant, Person, Cattle) exported to YOLO with
+  # FiftyOne. Annotations CC BY 4.0; images listed as CC BY 2.0 (Google does
+  # not verify every image). Adds varied elephants plus people and cattle
+  # as hard negatives.
+  - name: open_images_v7
+    path: /content/drive/MyDrive/zogan/sources/open-images-v7
+    license: CC-BY-4.0 (annotations) / CC-BY-2.0 (images)
+    url: https://storage.googleapis.com/openimages/web/factsfigures_v7.html
+    domain: day
+    class_map:
+      Man: person
+      Woman: person
+      Boy: person
+      Girl: person
+      Bull: cattle
+
+  # ---------------------------------------------------------------------------
+  # Next stage: these need a converter to YOLO format first (not written yet).
+  # ---------------------------------------------------------------------------
+
+  # BIRDSAI: aerial long-wave THERMAL night video, Southern Africa. 48 real
+  # videos (~62k frames, includes elephants and humans), MOT-format CSV boxes.
+  # Real train 2.1 GB + real test 1.6 GB; skip the 39.5 GB synthetic set.
+  # Aerial view, not ground level, but the only public thermal elephant data found.
+  # - name: birdsai_real
+  #   path: /content/drive/MyDrive/zogan/sources/birdsai-real-yolo
+  #   license: CDLA-Permissive-1.0
+  #   url: https://lila.science/datasets/conservationdrones/
+  #   domain: thermal
+  #   group_regex: '^(.+?)_frame'   # one video per group
+
+  # Snapshot Serengeti: camera traps, day + night IR. About 150k human-drawn
+  # boxes on about 78k images. Download only the boxed images for elephant
+  # and a few look-alike species, never the multi-TB seasons. Human images
+  # were removed for privacy. COCO Camera Traps JSON.
+  # - name: snapshot_serengeti
+  #   path: /content/drive/MyDrive/zogan/sources/serengeti-yolo
+  #   license: CDLA-Permissive-1.0
+  #   url: https://lila.science/datasets/snapshot-serengeti/
+  #   (domain comes from the converter's manifest.csv: day or night_ir per image)
+
+  # WCS Camera Traps: 12 countries, includes forest elephants and cattle.
+  # About 375k boxes on about 300k images; human images not included.
+  # COCO Camera Traps JSON.
+  # - name: wcs_camera_traps
+  #   path: /content/drive/MyDrive/zogan/sources/wcs-yolo
+  #   license: CDLA-Permissive-1.0
+  #   url: https://lila.science/datasets/wcscameratraps
+
+  # Your own footage: extract_frames.py → autolabel.py → corrected in CVAT.
+  # - name: field_videos_2027
+  #   path: /content/drive/MyDrive/zogan/sources/field_videos_2027
+  #   license: proprietary (own footage)

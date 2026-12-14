@@ -29,7 +29,7 @@ sources:
   # https://github.com/ultralytics/assets/releases/download/v0.0.0/african-wildlife.zip
   - name: african_wildlife
     path: /content/drive/MyDrive/zogan/sources/african-wildlife
-    license: AGPL-3.0
+    license: CC-BY-4.0
     url: https://docs.ultralytics.com/datasets/detect/african-wildlife
     domain: day
     class_map:
