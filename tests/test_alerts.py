@@ -481,3 +481,12 @@ def test_log_alert_defaults_to_configured_log_file(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "ALERT_LOG_FILE", str(target))
     log_alert(AlertEvent(alert_level="HIGH"))
     assert json.loads(target.read_text(encoding="utf-8").strip())["alert_level"] == "HIGH"
+
+
+def test_alert_event_logger_defaults_to_configured_log_file(tmp_path, monkeypatch):
+    import config
+
+    target = tmp_path / "direct.jsonl"
+    monkeypatch.setattr(config, "ALERT_LOG_FILE", str(target))
+    AlertEventLogger().log(AlertEvent(alert_level="HIGH"))
+    assert target.is_file()
