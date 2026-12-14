@@ -36,6 +36,7 @@ from ultralytics import YOLO
 
 PRETRAINED_PATH = Path("models/yolo26n.pt") if Path("models/yolo26n.pt").exists() else Path("yolo26n.pt")
 CUSTOM_PATHS = [
+    Path("models/elephant_v2/best.pt"),
     Path("models/elephant_v1/best.pt"),
     Path("runs/detect/elephant_v1/weights/best.pt"),
 ]
@@ -50,7 +51,7 @@ def resolve_custom_model(explicit_path: str = None) -> Path:
     for p in CUSTOM_PATHS:
         if p.exists():
             return p
-    raise FileNotFoundError("No custom elephant model found! Expected models/elephant_v1/best.pt")
+    raise FileNotFoundError("No custom elephant model found! Expected models/elephant_v2/best.pt")
 
 
 def run_inference(model, image_path: Path, conf_threshold: float = 0.50):
@@ -68,7 +69,7 @@ def run_inference(model, image_path: Path, conf_threshold: float = 0.50):
             c_id = int(b.cls[0])
             conf = float(b.conf[0])
             name = r.names.get(c_id, f"class_{c_id}").lower()
-            if name == "elephant" or (len(r.names) == 1 and c_id == 0):
+            if name == "elephant":
                 box = [int(v) for v in b.xyxy[0].tolist()]
                 detections.append({"conf": conf, "box": box})
 

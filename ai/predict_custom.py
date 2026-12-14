@@ -32,6 +32,7 @@ from ultralytics import YOLO
 
 
 DEFAULT_WEIGHTS_CANDIDATES = [
+    Path("models/elephant_v2/best.pt"),
     Path("models/elephant_v1/best.pt"),
     Path("runs/detect/elephant_v1/weights/best.pt"),
 ]
@@ -110,8 +111,8 @@ def predict_image(
             xyxy = b.xyxy[0].tolist()
             x1, y1, x2, y2 = [int(v) for v in xyxy]
 
-            # In single-class model, class 0 is elephant
-            if c_name == "elephant" or c_id == 0:
+            # Match by name: class ids differ between models
+            if c_name == "elephant":
                 elephant_detections.append((conf, (x1, y1, x2, y2)))
 
                 # Draw bounding box and label

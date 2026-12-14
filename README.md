@@ -90,7 +90,7 @@ Project Zogan addresses these issues at a software architecture level:
 
 | Goal | Engineering Focus | Implementation Status |
 |:---|:---|:---|
-| **Elephant Detection** | Detect elephants from RGB video and still imagery using specialized deep learning. | Implemented (`ai/detector.py`, `models/elephant_v1/best.pt`) |
+| **Elephant Detection** | Detect elephants from RGB video and still imagery using specialized deep learning. | Implemented (`ai/detector.py`, `models/elephant_v2/best.pt`) |
 | **Persistence Filtering** | Prevent transient false alarms by requiring consecutive positive detection frames. | Implemented (`config.REQUIRED_DETECTIONS = 5`) |
 | **Multi-Object Tracking** | Maintain persistent session IDs and historical trajectories across video frames. | Implemented via ByteTrack (`ai/tracking.py`) |
 | **Movement Analysis** | Estimate 2D image-space velocity vectors with deadband jitter suppression. | Implemented (`DIRECTION_RIGHT`, `LEFT`, `UP`, `DOWN`) |
@@ -105,7 +105,8 @@ Project Zogan addresses these issues at a software architecture level:
 | Component | Status | Description | Implementation Details |
 |:---|:---:|:---|:---|
 | **YOLO Elephant Detection** | **Implemented** | Single-class elephant detection using custom weights and fallback COCO baseline. | `ai/detector.py`, `ai/model_manager.py` |
-| **Custom Model (`elephant_v1`)** | **Implemented** | Fine-tuned YOLO26n model trained on 456 images with background negative samples. | `models/elephant_v1/best.pt` (mAP@50: 88.2%) |
+| **Default Model (`elephant_v2`)** | **Implemented** | 4-class YOLO26n trained on African Wildlife; alerts on elephants only. | `models/elephant_v2/best.pt` ([details](models/elephant_v2/README.md)) |
+| **Previous Model (`elephant_v1`)** | **Implemented** | Fine-tuned YOLO26n model trained on 456 images with background negative samples. | `models/elephant_v1/best.pt` (mAP@50: 88.2%) |
 | **Image CLI Detection** | **Implemented** | Standalone command-line inference tool for single images with annotated outputs. | `scripts/detect_image.py`, `ai/predict_custom.py` |
 | **Real-Time Video Orchestrator** | **Implemented** | Multi-threaded video loop supporting webcams, RTSP streams, and local video files. | `scripts/run_camera.py` |
 | **Object Tracking (ByteTrack)** | **Implemented** | Two-stage bipartite matching using LAP linear assignment solver for session tracking. | `ai/tracking.py` (via `lap`) |
@@ -154,7 +155,7 @@ graph TD
     subgraph DetectionLayer ["2. Detection & Model Management"]
         ORCH["scripts/run_camera.py"] --> MM["ai.model_manager"]
         MM -->|"Resolve Priority"| DET["ai.detector.Detector"]
-        DET -->|"Load"| WTS["models/elephant_v1/best.pt<br/>(Fallback: models/yolo26n.pt)"]
+        DET -->|"Load"| WTS["models/elephant_v2/best.pt<br/>(Fallback: models/yolo26n.pt)"]
         DET -->|"BBoxes + Conf"| FILT{"Confidence Gate<br/>(conf >= 0.70)"}
         FILT -->|"Pass"| PERS{"Persistence Gate<br/>(>= 5 Consecutive Frames)"}
     end
@@ -195,7 +196,7 @@ graph TD
 - **`ai/pipeline.py`**: `Pipeline` class, the per-frame orchestrator. Captures frames (with camera reconnection), runs inference and tracking, evaluates spatial drift and risk, renders the HUD, and triggers alerts.
 - **`scripts/run_camera.py`**: CLI entry point. Resolves the model and video source, then runs a `Pipeline`.
 - **`ai/detector.py`**: Model abstraction layer encapsulating YOLO loading and inference into clean `Detection` dataclasses.
-- **`ai/model_manager.py`**: Centralized resolution hierarchy: explicit user override $\to$ fine-tuned `elephant_v1` $\to$ fallback training checkpoint $\to$ pretrained COCO baseline.
+- **`ai/model_manager.py`**: Centralized resolution hierarchy: explicit user override $\to$ fine-tuned `elephant_v2` $\to$ fallback training checkpoint $\to$ pretrained COCO baseline.
 - **`ai/tracking.py`**: Multi-object ByteTrack tracker maintaining bounding box centroids, session track IDs, and image-space motion vectors.
 - **`ai/geofence.py`**: Great-circle Haversine calculations and point-in-zone boundary algorithms for circular and polygonal geofences.
 - **`ai/risk_engine.py`**: Multi-factor heuristic risk scoring engine calculating an integer score ($0\text{--}100$) mapped to operational levels.
@@ -372,7 +373,7 @@ PROJECT ZOGAN SYSTEM CHECK
   ✓ OpenCV          OK (4.8.x)
   ✓ Ultralytics     OK (8.x.x)
   ✓ PyTorch         OK (2.x.x, CPU)
-  ✓ Model           OK (elephant_v1 (Custom), 5.1 MB)
+  ✓ Model           OK (elephant_v2 (Custom), 5.2 MB)
   ✓ Model Class     OK (elephant, class_id=0)
   ✓ Config          OK
   ✓ Dataset         AVAILABLE (train=315, val=68, test=73)
@@ -418,7 +419,7 @@ python scripts/run_camera.py --source data/wildlife_clip.mp4
 python scripts/run_camera.py --pretrained
 
 # Run with custom model weights
-python scripts/run_camera.py --model models/elephant_v1/best.pt
+python scripts/run_camera.py --model models/elephant_v2/best.pt
 
 # Adjust detection confidence and pixel movement threshold
 python scripts/run_camera.py --conf 0.75 --thresh-px 15.0
@@ -513,7 +514,9 @@ python ai/validate_dataset.py
 
 The repository includes two model configurations:
 
-1. **`elephant_v1` (Primary Custom Model)**:
+The default is now **`elephant_v2`** (`models/elephant_v2/best.pt`, see [its README](models/elephant_v2/README.md)). The earlier models:
+
+1. **`elephant_v1` (previous custom model)**:
    - **Path**: `models/elephant_v1/best.pt` (5.1 MB)
    - **Base Architecture**: YOLO26n (Ultralytics Nano)
    - **Training Parameters**: 15 epochs, input resolution $416 \times 416$, batch size 16, AdamW optimizer.
@@ -756,7 +759,7 @@ System behavior is configured through `config/settings.py`. Key operational para
 
 | Category | Parameter | Default Value | Description |
 |:---|:---|:---:|:---|
-| **Model** | `CUSTOM_MODEL_PATH` | `models/elephant_v1/best.pt` | Path to primary custom fine-tuned weights |
+| **Model** | `CUSTOM_MODEL_PATH` | `models/elephant_v2/best.pt` | Path to primary custom fine-tuned weights |
 | | `PRETRAINED_MODEL_PATH` | `models/yolo26n.pt` | Path to fallback baseline weights |
 | | `USE_CUSTOM_MODEL` | `True` | Whether to load custom model by default |
 | | `TARGET_CLASS` | `"elephant"` | Target class name to monitor |

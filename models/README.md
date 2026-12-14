@@ -15,7 +15,12 @@ models/
 
 ## 📋 Model Changelog & Specifications
 
-### 1. `elephant_v1` (Primary Custom Model — Research / Prototype)
+### `elephant_v2` (default)
+
+4-class YOLO26n trained on African Wildlife. Metrics and limits: [elephant_v2/README.md](elephant_v2/README.md).
+To go back: `--model models/elephant_v1/best.pt`, or set `CUSTOM_MODEL_PATH` in `config/device.yaml`.
+
+### 1. `elephant_v1` (previous model)
 
 * **Model Name**: `elephant_v1`
 * **Architecture**: YOLO26n (Ultralytics Nano Object Detector)

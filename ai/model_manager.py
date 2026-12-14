@@ -46,7 +46,7 @@ def resolve_model_path(
         fallback = Path(config.FALLBACK_CUSTOM_PATH)
 
         if primary.exists():
-            return str(primary), "elephant_v1 (Custom)"
+            return str(primary), f"{primary.parent.name} (Custom)"
         if fallback.exists():
             return str(fallback), "elephant_v1 (Custom)"
 
@@ -55,7 +55,7 @@ def resolve_model_path(
             config.CUSTOM_MODEL_PATH,
             config.FALLBACK_CUSTOM_PATH,
         )
-        return None, "elephant_v1 (Custom)"
+        return None, "Custom"
 
     pretrained = Path(config.PRETRAINED_MODEL_PATH)
     if pretrained.exists():

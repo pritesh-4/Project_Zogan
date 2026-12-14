@@ -60,7 +60,7 @@ def run_cmd(cmd_list, cwd=None):
 
 def test_custom_model_weights():
     print("\n--- TEST 1: Model Checkpoint Existence ---")
-    custom_weights = Path("models/elephant_v1/best.pt")
+    custom_weights = Path("models/elephant_v2/best.pt")
     runs_weights = Path("runs/detect/elephant_v1/weights/best.pt")
 
     assert custom_weights.exists() or runs_weights.exists(), (
@@ -77,15 +77,14 @@ def test_model_class_mapping():
 
     names = model.names
     print(f"  Model classes: {names}")
-    assert 0 in names or "0" in names, "Model must have class 0"
-    assert names.get(0, names.get("0")) == "elephant", f"Expected class 0: elephant, got {names}"
-    print("  ✓ Verified: class 0 is 'elephant'")
+    assert "elephant" in names.values(), f"Expected an elephant class, got {names}"
+    print("  ✓ Verified: model has an 'elephant' class")
 
 
 def test_model_resolution_and_switching():
     print("\n--- TEST 3: Model Resolution & Switching ---")
     custom_path, custom_label = ec.resolve_active_model(use_custom=True)
-    assert "elephant_v1" in custom_label
+    assert "elephant_v2" in custom_label
     assert Path(custom_path).exists()
     print(f"  ✓ Custom model active: {custom_label} -> {custom_path}")
 
