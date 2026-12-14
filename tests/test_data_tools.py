@@ -1,0 +1,240 @@
+"""Tests for the data platform tools in ai/data/ (no network, no GPU)."""
+
+import csv
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+import pytest
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from ai.data import autolabel, build_dataset, extract_frames
+from ai.data.taxonomy import CLASS_IDS, map_class_name
+from ai.validate_dataset import DatasetValidator
+
+
+# ---------------------------------------------------------------------------
+# taxonomy
+# ---------------------------------------------------------------------------
+def test_taxonomy_maps_coco_and_own_names():
+    assert map_class_name("Elephant") == "elephant"
+    assert map_class_name("cow") == "cattle"
+    assert map_class_name("zebra") == "other_wildlife"
+    assert map_class_name("car") is None
+
+
+# ---------------------------------------------------------------------------
+# extract_frames
+# ---------------------------------------------------------------------------
+def _write_video(path: Path, frames):
+    h, w = frames[0].shape[:2]
+    vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10, (w, h))
+    for f in frames:
+        vw.write(f)
+    vw.release()
+
+
+def _noise(seed, shape=(96, 128, 3), gray=False):
+    img = np.random.default_rng(seed).integers(0, 255, shape, dtype=np.uint8)
+    if gray:
+        img = cv2.cvtColor(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    return cv2.GaussianBlur(img, (9, 9), 0)
+
+
+def test_extract_frames_dedupes_static_scenes_and_writes_manifest(tmp_path):
+    # 10 identical frames, then 10 frames of a different scene → 2 kept frames at full rate
+    video = tmp_path / "clip.avi"
+    _write_video(video, [_noise(1)] * 10 + [_noise(2)] * 10)
+    out = tmp_path / "frames"
+
+    assert extract_frames.main([str(video), "--out", str(out), "--fps", "10"]) == 0
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 2
+    assert {r["group"] for r in rows} == {extract_frames.group_id(video)}
+    assert all((out / r["file"]).is_file() for r in rows)
+
+    # Re-running skips videos already in the manifest
+    assert extract_frames.main([str(video), "--out", str(out), "--fps", "10"]) == 0
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as f:
+        assert len(list(csv.DictReader(f))) == 2
+
+
+def test_extract_frames_keeps_all_with_dedupe_off(tmp_path):
+    video = tmp_path / "clip.avi"
+    _write_video(video, [_noise(1)] * 6)
+    rows = extract_frames.extract_video(video, tmp_path / "out", fps=10, dedupe_threshold=-1)
+    assert len(rows) == 6
+
+
+def test_group_id_is_content_based(tmp_path):
+    a, b = tmp_path / "a" / "clip.avi", tmp_path / "b" / "clip.avi"
+    for p, seed in ((a, 1), (b, 2)):
+        p.parent.mkdir()
+        _write_video(p, [_noise(seed)] * 3)
+    assert extract_frames.group_id(a) != extract_frames.group_id(b)
+    copy = tmp_path / "copy.avi"
+    copy.write_bytes(a.read_bytes())
+    assert extract_frames.group_id(copy).split("-")[-1] == extract_frames.group_id(a).split("-")[-1]
+
+
+def test_guess_domain_from_saturation():
+    colour = np.zeros((10, 10, 3), np.uint8)
+    colour[:, :, 2] = 200  # saturated red
+    assert extract_frames.guess_domain(colour) == "day"
+    assert extract_frames.guess_domain(_noise(3, gray=True)) == "night_ir"
+
+
+# ---------------------------------------------------------------------------
+# autolabel (model output conversion only; no inference)
+# ---------------------------------------------------------------------------
+class _Tensor(list):
+    def tolist(self):
+        return list(self)
+
+
+def test_autolabel_maps_coco_classes_and_drops_unknown():
+    class_map = autolabel.build_class_map({0: "person", 2: "car", 19: "cow", 20: "elephant"})
+    assert class_map == {0: CLASS_IDS["person"], 19: CLASS_IDS["cattle"], 20: CLASS_IDS["elephant"]}
+
+    boxes = SimpleNamespace(
+        cls=_Tensor([20, 2, 0]),
+        xywhn=_Tensor([[0.5, 0.5, 0.2, 0.3], [0.1, 0.1, 0.1, 0.1], [0.9, 1.02, 0.1, 0.2]]),
+    )
+    lines = autolabel.to_yolo_lines(boxes, class_map)
+    assert lines == ["0 0.500000 0.500000 0.200000 0.300000", "1 0.900000 1.000000 0.100000 0.200000"]
+
+
+def test_autolabel_rejects_model_without_known_classes():
+    with pytest.raises(ValueError):
+        autolabel.build_class_map({0: "car", 1: "truck"})
+
+
+# ---------------------------------------------------------------------------
+# build_dataset + group leakage validation
+# ---------------------------------------------------------------------------
+def _make_source(root: Path, names, items, data_yaml=True, manifest=None):
+    """items: list of (relative image path, label lines)."""
+    for rel, lines in items:
+        img = root / rel
+        img.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(img), np.zeros((8, 8, 3), np.uint8))
+        lbl = build_dataset.label_path_for(img)
+        lbl.parent.mkdir(parents=True, exist_ok=True)
+        lbl.write_text("\n".join(lines), encoding="utf-8")
+    if data_yaml:
+        (root / "data.yaml").write_text(yaml.safe_dump({"names": dict(enumerate(names))}), encoding="utf-8")
+    else:
+        (root / "classes.txt").write_text("\n".join(names), encoding="utf-8")
+    if manifest:
+        with open(root / "manifest.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=["file", "group", "domain"])
+            w.writeheader()
+            w.writerows(manifest)
+
+
+def test_assign_split_is_deterministic_and_respects_ratios():
+    ratios = {"train": 0.8, "val": 0.1, "test": 0.1}
+    splits = [build_dataset.assign_split("src", f"g{i}", ratios) for i in range(2000)]
+    assert splits == [build_dataset.assign_split("src", f"g{i}", ratios) for i in range(2000)]
+    assert 0.75 < splits.count("train") / 2000 < 0.85
+
+
+def test_build_dataset_remaps_classes_groups_frames_and_validates(tmp_path):
+    wild = tmp_path / "wild"
+    _make_source(
+        wild,
+        ["buffalo", "elephant", "rhino", "zebra"],
+        [(f"train/images/w{i}.jpg", [f"{i % 4} 0.5 0.5 0.2 0.2"]) for i in range(12)]
+        + [("valid/images/empty.jpg", [])],
+    )
+    frames = tmp_path / "frames"
+    items, manifest = [], []
+    for v in range(6):
+        for f in range(5):
+            name = f"vid{v}_f{f}.jpg"
+            items.append((f"images/{name}", ["0 0.5 0.5 0.1 0.1"]))
+            manifest.append({"file": f"images/{name}", "group": f"vid{v}", "domain": "night_ir" if v % 2 else "day"})
+    _make_source(frames, ["elephant"], items, data_yaml=False, manifest=manifest)
+
+    spec = {
+        "name": "t",
+        "sources": [
+            {
+                "name": "wild",
+                "path": str(wild),
+                "license": "AGPL-3.0",
+                "class_map": {"buffalo": "other_wildlife", "rhino": None},
+            },
+            {"name": "frames", "path": str(frames), "license": "own"},
+        ],
+    }
+    out = tmp_path / "out"
+    meta = build_dataset.build(spec, out)
+
+    total = sum(s["images"] for s in meta["statistics"].values())
+    assert total == 13 + 30
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    groups = {}
+    for r in rows:
+        groups.setdefault(r["group"], set()).add(r["split"])
+    assert all(len(s) == 1 for s in groups.values()), "a video was split across splits"
+
+    # buffalo→other_wildlife(3), elephant→0, rhino dropped, zebra→other_wildlife(3)
+    all_labels = [line for p in (out / "labels").rglob("*.txt") for line in p.read_text().splitlines()]
+    assert {line.split()[0] for line in all_labels} <= {"0", "3"}
+    assert json.loads((out / "metadata.json").read_text())["sources"][0]["license"] == "AGPL-3.0"
+    data = yaml.safe_load((out / "data.yaml").read_text())
+    assert data["nc"] == 4 and "path" not in data
+    slices = sorted(out.glob("test_*.txt"))
+    assert slices, "expected at least one per-domain test slice"
+    for txt in slices:
+        domain = txt.stem[len("test_") :]
+        assert yaml.safe_load((out / f"data_test_{domain}.yaml").read_text())["test"] == txt.name
+
+    assert DatasetValidator(out / "data.yaml").run() is True
+
+    # Introduce leakage → validator fails
+    with open(out / "manifest.csv", "a", newline="", encoding="utf-8") as f:
+        moved = "val" if rows[0]["split"] != "val" else "train"
+        f.write(f"x.jpg,{moved},{rows[0]['group']},frames,day,own,x\n")
+    v = DatasetValidator(out / "data.yaml")
+    assert v.run() is False
+    assert any("Group leakage" in e for e in v.errors)
+
+
+def test_build_dataset_rejects_unmapped_classes_and_missing_license(tmp_path):
+    src = tmp_path / "src"
+    _make_source(src, ["elephant", "truck"], [("images/a.jpg", ["0 0.5 0.5 0.1 0.1"])])
+    with pytest.raises(ValueError, match="truck"):
+        build_dataset.build({"sources": [{"name": "s", "path": str(src), "license": "x"}]}, tmp_path / "o1")
+    with pytest.raises(ValueError, match="license"):
+        build_dataset.build({"sources": [{"name": "s", "path": str(src)}]}, tmp_path / "o2")
+
+
+def test_build_dataset_group_regex_and_overwrite_guard(tmp_path):
+    src = tmp_path / "src"
+    items = [(f"images/clip{c}_mp4-{f:04d}.jpg", ["0 0.5 0.5 0.1 0.1"]) for c in range(5) for f in range(4)]
+    _make_source(src, ["elephant"], items)
+    spec = {"sources": [{"name": "s", "path": str(src), "license": "x", "group_regex": r"^(.+?)_mp4"}]}
+    out = tmp_path / "out"
+    build_dataset.build(spec, out)
+    with open(out / "manifest.csv", newline="", encoding="utf-8") as f:
+        assert len({r["group"] for r in csv.DictReader(f)}) == 5
+
+    with pytest.raises(FileExistsError):
+        build_dataset.build(spec, out)
+    build_dataset.build(spec, out, overwrite=True)  # rebuilds its own output
+
+    foreign = tmp_path / "not_a_dataset"
+    foreign.mkdir()
+    (foreign / "precious.txt").write_text("keep me")
+    with pytest.raises(FileExistsError, match="Refusing"):
+        build_dataset.build(spec, foreign, overwrite=True)
+    assert (foreign / "precious.txt").exists()
