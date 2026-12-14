@@ -263,7 +263,7 @@ class Pipeline:
         self.sim_coords = SimulatedElephantCoordinates(base_lat, base_lon)
 
         # Runtime state
-        self.fallback_track_id = 1
+        self.fallback_track_id = -1  # negative: never collides with tracker-assigned IDs (1, 2, ...)
         self.consecutive_elephant_frames = 0
         self.detector_consecutive_failures = 0
         self.detector_total_failures = 0
@@ -510,13 +510,13 @@ class Pipeline:
         return candidates, low_conf, others
 
     def _assign_track_ids(self, candidates):
-        """Gives untracked candidates a local fallback ID so the tracker can follow them."""
+        """Gives untracked candidates a negative local ID that cannot clash with tracker IDs."""
         detections = []
         for cand in candidates:
             tid = cand["id"]
             if tid is None:
                 tid = self.fallback_track_id
-                self.fallback_track_id += 1
+                self.fallback_track_id -= 1
             detections.append({"id": tid, "bbox": cand["bbox"], "conf": cand["conf"]})
         return detections
 

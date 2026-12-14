@@ -161,7 +161,7 @@ def main(
     print(f"Model:                {model_label}")
     print(f"Weights:              {model_path}")
     print(f"Target Class:         {config.TARGET_CLASS} (Class ID: {target_class_id})")
-    print(f"Confidence Threshold: {int(conf_thresh * 100)}%")
+    print(f"Confidence Threshold: {round(conf_thresh * 100)}%")
     print(f"Tracker:              ByteTrack ({tracker_config})")
     print(f"Movement Threshold:   {movement_threshold} pixels")
     print(f"Geofencing Mode:      {'SOFTWARE SIMULATION' if sim_mode else 'DISABLED'}")

@@ -109,7 +109,7 @@ def test_untracked_detections_get_fallback_ids(alerts):
     dets = p._assign_track_ids(
         [{"id": None, "bbox": (0, 0, 1, 1), "conf": 0.9}, {"id": 5, "bbox": (0, 0, 1, 1), "conf": 0.9}]
     )
-    assert [d["id"] for d in dets] == [1, 5]
+    assert [d["id"] for d in dets] == [-1, 5]
 
 
 def test_no_sim_mode_skips_risk_and_alerts(alerts):
@@ -187,3 +187,22 @@ def test_cli_rejects_empty_or_directory_source(bad_source, capsys):
 
     assert rc.main(source=bad_source, no_show=True) is False
     assert "not found" in capsys.readouterr().out
+
+
+def test_fallback_ids_never_collide_with_tracker_ids(alerts):
+    p = make_pipeline(FakeModel())
+    first = p._assign_track_ids([{"id": None, "bbox": (0, 0, 1, 1), "conf": 0.9}])
+    second = p._assign_track_ids(
+        [{"id": 1, "bbox": (0, 0, 1, 1), "conf": 0.9}, {"id": None, "bbox": (0, 0, 1, 1), "conf": 0.9}]
+    )
+    ids = [d["id"] for d in first + second]
+    assert ids == [-1, 1, -2]
+    assert len(set(ids)) == len(ids)
+
+
+def test_confidence_banner_rounds_percentage(capsys, monkeypatch):
+    import scripts.run_camera as rc
+
+    monkeypatch.setattr(rc, "Pipeline", lambda *a, **k: type("P", (), {"run": lambda self: True})())
+    assert rc.main(source="tests/fixtures/elephant.jpg", conf_thresh=0.29, no_show=True) is True
+    assert "Confidence Threshold: 29%" in capsys.readouterr().out
