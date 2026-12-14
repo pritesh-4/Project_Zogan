@@ -48,12 +48,13 @@ logs/*.jsonl
 *.jsonl
 !logs/.gitkeep
 
-# Generated prediction/comparison images (output artifacts)
-predicted_*.jpg
-comparison_*.jpg
-test_output_*.jpg
-*_hud_preview.jpg
-*_tracking_preview.jpg
+# Generated prediction/comparison/test preview images written to repo root
+/*.jpg
+/*.png
+
+# Local Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md
 
 # Sensitive credentials & environment variables
 .env

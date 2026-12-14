@@ -240,7 +240,6 @@ Elephant_detector/
 │   ├── renderer.py                # Visual rendering: bounding boxes, HUD, alerts
 │   ├── risk_engine.py             # Rule-based early warning risk assessment heuristics
 │   ├── simulate_risk.py           # Spatial trajectory and approach risk simulation demo
-│   ├── tracker.py                 # Tracking alias module exposing tracker interface
 │   ├── tracking.py                # ByteTrack multi-object tracking and movement estimation
 │   ├── train.py                   # Transfer learning fine-tuning pipeline
 │   ├── validate_dataset.py        # Dataset structure and annotation integrity validator
