@@ -151,3 +151,39 @@ def test_live_camera_gives_up_after_max_reconnects(alerts):
 def test_unopened_source_returns_false(alerts):
     p = make_pipeline(FakeModel(), FakeCamera(opened=False))
     assert p.run() is False
+
+
+def test_failed_reconnect_attempts_release_their_camera(alerts):
+    opened = []
+
+    def factory(src):
+        cam = FakeCamera(fail_after_frames=1) if not opened else FakeCamera(fail_after_frames=0)
+        opened.append(cam)
+        return cam
+
+    p = make_pipeline(FakeModel(), source=0)
+    p.camera_factory = factory
+    p.run()
+    assert len(opened) == 1 + config.CAMERA_MAX_RECONNECT_ATTEMPTS
+    assert all(not cam.isOpened() for cam in opened), "a camera handle was left open"
+
+
+def test_stream_url_is_treated_as_live_camera(alerts):
+    from ai.pipeline import is_stream_url
+
+    assert is_stream_url("rtsp://cam/stream") and not is_stream_url("clip.mp4") and not is_stream_url(0)
+    cameras = [FakeCamera(fail_after_frames=2), FakeCamera()]
+    model = FakeModel()
+    p = make_pipeline(model, source="rtsp://cam/stream", max_frames=4)
+    p.camera_factory = lambda src: cameras.pop(0)
+    assert p.is_video_file is False
+    assert p.run() is True
+    assert model.calls == 4  # reconnected instead of stopping at "end of file"
+
+
+@pytest.mark.parametrize("bad_source", ["", "ai"])
+def test_cli_rejects_empty_or_directory_source(bad_source, capsys):
+    import scripts.run_camera as rc
+
+    assert rc.main(source=bad_source, no_show=True) is False
+    assert "not found" in capsys.readouterr().out

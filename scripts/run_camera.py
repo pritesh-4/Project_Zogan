@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import config
 from ai.model_manager import resolve_model_path
-from ai.pipeline import Pipeline, SimulatedElephantCoordinates, build_health_monitor, trigger_alert
+from ai.pipeline import Pipeline, SimulatedElephantCoordinates, build_health_monitor, is_stream_url, trigger_alert
 from ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud
 from ai.risk_engine import RISK_CRITICAL, RISK_HIGH, RISK_LOW, RISK_MEDIUM
 from monitoring import SUBSYSTEM_FAILED, SUBSYSTEM_READY
@@ -145,9 +145,11 @@ def main(
     input_source = source if source is not None else camera_idx
     if isinstance(input_source, str) and input_source.isdigit():
         input_source = int(input_source)
-    if isinstance(input_source, str):
-        if not Path(input_source).exists():
-            print(f"\nERROR: Video source file not found: {input_source}")
+    if is_stream_url(input_source):
+        source_desc = f"Network Stream: {input_source}"
+    elif isinstance(input_source, str):
+        if not Path(input_source).is_file():
+            print(f"\nERROR: Video source file not found: {input_source!r}")
             return False
         source_desc = f"Video Replay: {input_source}"
     else:
@@ -190,7 +192,12 @@ def main(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Real-Time Elephant Detection, Tracking & Risk System")
-    parser.add_argument("--source", type=str, default=None, help="Video source: camera index (0) or video file path")
+    parser.add_argument(
+        "--source",
+        type=str,
+        default=None,
+        help="Video source: camera index (0), video file path, or stream URL (rtsp://...)",
+    )
     parser.add_argument("--pretrained", action="store_true", help="Force using pretrained yolo26n.pt model")
     parser.add_argument("--model", type=str, default=None, help="Explicit custom weights path")
     parser.add_argument(
