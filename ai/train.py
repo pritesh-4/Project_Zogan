@@ -17,6 +17,7 @@ Usage:
     python ai/train.py
     python ai/train.py --epochs 20 --imgsz 416 --batch 16
     python ai/train.py --epochs 50 --imgsz 640 --batch 16
+    python ai/train.py --data DATA.yaml --project /content/drive/MyDrive/zogan/runs --name zogan_v2 --resume
 
 =============================================================================
 """
@@ -110,6 +111,7 @@ BATCH_SIZE = 16  # Appropriate batch size for stability
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 PROJECT_DIR = DEFAULT_PROJECT_DIR
 EXPERIMENT_NAME = "elephant_v1"
+PATIENCE = 50  # Early stopping: epochs without val improvement before stopping
 
 
 def run_preflight_checks(model_path: Path, data_path: Path) -> bool:
@@ -154,6 +156,8 @@ def train_custom_model(
     device: str = DEVICE,
     project_dir: str = DEFAULT_PROJECT_DIR,
     exp_name: str = EXPERIMENT_NAME,
+    resume: bool = False,
+    patience: int = PATIENCE,
 ) -> Path:
     """Runs the YOLO fine-tuning pipeline."""
     # Resolve paths before anchoring CWD
@@ -164,14 +168,18 @@ def train_custom_model(
     if Path.cwd() != REPO_ROOT:
         os.chdir(REPO_ROOT)
 
-    if not run_preflight_checks(model_path, data_path):
-        sys.exit(1)
-
     # Resolve project directory as absolute path to avoid Ultralytics nested prefixing
     if Path(project_dir).is_absolute():
         resolved_project_dir = Path(project_dir)
     else:
         resolved_project_dir = (REPO_ROOT / project_dir).resolve()
+
+    if resume:
+        t_start = time.time()
+        return finish_training(resume_training(resolved_project_dir, exp_name), resolved_project_dir, exp_name, t_start)
+
+    if not run_preflight_checks(model_path, data_path):
+        sys.exit(1)
 
     print("=" * 60)
     print("🚀 STARTING CUSTOM ELEPHANT MODEL TRAINING")
@@ -191,16 +199,14 @@ def train_custom_model(
 
     t_start = time.time()
 
-    # Load pretrained YOLO model
     model = YOLO(str(model_path))
-
-    # Train model on custom elephant dataset
     results = model.train(
         data=str(data_path),
         epochs=epochs,
         imgsz=imgsz,
         batch=batch,
         device=device,
+        patience=patience,
         project=str(resolved_project_dir),
         name=exp_name,
         exist_ok=True,
@@ -208,6 +214,41 @@ def train_custom_model(
         plots=True,
         verbose=True,
     )
+    return finish_training(results, resolved_project_dir, exp_name, t_start)
+
+
+def resume_training(project_dir: Path, exp_name: str):
+    """Continues an interrupted run (e.g. Colab disconnect) with the settings saved in its checkpoint."""
+    last_weights = project_dir / exp_name / "weights" / "last.pt"
+    if not last_weights.exists():
+        print(f"❌ Error: --resume given but no checkpoint at {last_weights}")
+        sys.exit(1)
+    model = YOLO(str(last_weights))
+    ckpt = model.ckpt if isinstance(model.ckpt, dict) else {}
+    if ckpt.get("optimizer") is None or ckpt.get("epoch", -1) < 0:
+        # Ultralytics strips resume state when a run finishes; resuming then silently starts a NEW
+        # 100-epoch run on its default coco8 dataset. Refuse instead.
+        print(f"❌ Error: {last_weights} has no resume state: this run already finished (or was not saved mid-run).")
+        print("   Start a new run with a different --name to train further.")
+        sys.exit(1)
+    saved = ckpt.get("train_args", {})
+    print("=" * 60)
+    print(f"🔁 RESUMING: {last_weights}")
+    print(
+        f"Original settings: data={saved.get('data')} epochs={saved.get('epochs')} "
+        f"imgsz={saved.get('imgsz')} batch={saved.get('batch')}"
+    )
+    print("Command-line --data/--model/--epochs/--imgsz/--batch/--device/--patience are ignored when resuming.")
+    print("=" * 60 + "\n")
+    saved_data = saved.get("data")
+    if saved_data and not Path(saved_data).exists():
+        print(f"❌ Error: the run's dataset is missing at {saved_data}. Restore it to that path, then resume.")
+        sys.exit(1)
+    return model.train(resume=True)
+
+
+def finish_training(results, resolved_project_dir: Path, exp_name: str, t_start: float) -> Path:
+    """Locates best weights, copies them to models/<exp_name>/ and prints a summary."""
 
     t_duration = time.time() - t_start
     mins = int(t_duration // 60)
@@ -295,6 +336,17 @@ def main():
         default=EXPERIMENT_NAME,
         help=f"Experiment run name (default: {EXPERIMENT_NAME})",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume <project>/<name>/weights/last.pt with its original settings (after a disconnect)",
+    )
+    parser.add_argument(
+        "--patience",
+        type=int,
+        default=PATIENCE,
+        help=f"Early-stopping patience in epochs (default: {PATIENCE})",
+    )
     args = parser.parse_args()
 
     train_custom_model(
@@ -306,6 +358,8 @@ def main():
         device=args.device,
         project_dir=args.project,
         exp_name=args.name,
+        resume=args.resume,
+        patience=args.patience,
     )
 
 

@@ -21,6 +21,7 @@ Exit Codes:
 =============================================================================
 """
 
+import csv
 import sys
 import argparse
 from pathlib import Path
@@ -303,6 +304,25 @@ class DatasetValidator:
 
             self.boxes_per_image.append(box_count_for_file)
 
+    def validate_group_leakage(self) -> None:
+        """Errors if one group (e.g. a source video) has images in more than one split (manifest.csv)."""
+        manifest = self.dataset_root / "manifest.csv"
+        if not manifest.is_file():
+            return
+        with open(manifest, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            if not {"group", "split"} <= set(reader.fieldnames or []):
+                return
+            splits_by_group: Dict[str, set] = {}
+            for line_no, row in enumerate(reader, start=2):
+                if not row.get("group") or not row.get("split"):
+                    self.log_error(f"manifest.csv line {line_no}: missing group or split")
+                    continue
+                splits_by_group.setdefault(row["group"], set()).add(row["split"])
+        for group, splits in splits_by_group.items():
+            if len(splits) > 1:
+                self.log_error(f"Group leakage: '{group}' has images in splits {sorted(splits)}")
+
     def run(self) -> bool:
         """Executes full validation pipeline and prints formatted report."""
         print("=" * 60)
@@ -327,6 +347,7 @@ class DatasetValidator:
         # Step 3: Validate each split
         for split in REQUIRED_SPLITS:
             self.validate_split(split)
+        self.validate_group_leakage()
 
         # Step 4: Output results
         self.print_report()
