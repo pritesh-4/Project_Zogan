@@ -464,6 +464,29 @@ python alerts/history_cli.py --log-file logs/alerts.jsonl --limit 5
 
 ---
 
+## Training at Scale (Google Colab)
+
+The next model generation trains on Colab with data on Google Drive. Open [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) in Colab and follow its cells. The tools it uses also run locally:
+
+```bash
+# 1. Videos → de-duplicated frames (+ manifest.csv tying each frame to its video)
+python ai/data/extract_frames.py videos/ --out sources/batch1 --fps 1 --domain auto
+
+# 2. Pre-label with a COCO model, then correct every box in CVAT / Label Studio
+python ai/data/autolabel.py sources/batch1/images --model yolo26x.pt --conf 0.2
+
+# 3. Merge labeled sources into a versioned dataset, split by video
+python ai/data/build_dataset.py datasets/specs/example.yaml --out datasets/zogan_v2
+
+# 4. Train (resumable), then evaluate per domain (day / night IR / thermal)
+python ai/train.py --data datasets/zogan_v2/data.yaml --name zogan_v2 --epochs 150 --imgsz 640
+python ai/evaluate_slices.py --weights runs/detect/zogan_v2/weights/best.pt --dataset datasets/zogan_v2
+```
+
+Classes: `elephant`, `person`, `cattle`, `other_wildlife`. Every dataset source must declare its license in the spec; AGPL or non-commercial sources limit commercial use of the resulting model.
+
+---
+
 ## Machine Learning & Computer Vision Pipeline
 
 ```

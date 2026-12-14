@@ -238,3 +238,21 @@ def test_build_dataset_group_regex_and_overwrite_guard(tmp_path):
     with pytest.raises(FileExistsError, match="Refusing"):
         build_dataset.build(spec, foreign, overwrite=True)
     assert (foreign / "precious.txt").exists()
+
+
+# ---------------------------------------------------------------------------
+# evaluate_slices (no inference)
+# ---------------------------------------------------------------------------
+def test_evaluate_slices_finds_slices_and_formats_metrics(tmp_path):
+    from ai import evaluate_slices
+
+    with pytest.raises(FileNotFoundError):
+        evaluate_slices.slice_yamls(tmp_path)
+    for name in ("data.yaml", "data_test_day.yaml", "data_test_thermal.yaml"):
+        (tmp_path / name).write_text("{}")
+    assert list(evaluate_slices.slice_yamls(tmp_path)) == ["all", "day", "thermal"]
+
+    box = SimpleNamespace(mp=0.9, mr=0.8, map50=0.85, map=0.6, ap50=[0.85, 0.5], ap_class_index=[0, 2])
+    row = evaluate_slices.metrics_row("day", SimpleNamespace(box=box, names={0: "elephant", 2: "cattle"}))
+    assert row["per_class_mAP50"] == {"elephant": 0.85, "cattle": 0.5}
+    assert "day" in evaluate_slices.format_table([row])

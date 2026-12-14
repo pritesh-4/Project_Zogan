@@ -17,6 +17,7 @@ Usage:
     python ai/train.py
     python ai/train.py --epochs 20 --imgsz 416 --batch 16
     python ai/train.py --epochs 50 --imgsz 640 --batch 16
+    python ai/train.py --data DATA.yaml --project /content/drive/MyDrive/zogan/runs --name zogan_v2 --resume
 
 =============================================================================
 """
@@ -110,6 +111,7 @@ BATCH_SIZE = 16  # Appropriate batch size for stability
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 PROJECT_DIR = DEFAULT_PROJECT_DIR
 EXPERIMENT_NAME = "elephant_v1"
+PATIENCE = 50  # Early stopping: epochs without val improvement before stopping
 
 
 def run_preflight_checks(model_path: Path, data_path: Path) -> bool:
@@ -154,6 +156,8 @@ def train_custom_model(
     device: str = DEVICE,
     project_dir: str = DEFAULT_PROJECT_DIR,
     exp_name: str = EXPERIMENT_NAME,
+    resume: bool = False,
+    patience: int = PATIENCE,
 ) -> Path:
     """Runs the YOLO fine-tuning pipeline."""
     # Resolve paths before anchoring CWD
@@ -191,23 +195,30 @@ def train_custom_model(
 
     t_start = time.time()
 
-    # Load pretrained YOLO model
-    model = YOLO(str(model_path))
-
-    # Train model on custom elephant dataset
-    results = model.train(
-        data=str(data_path),
-        epochs=epochs,
-        imgsz=imgsz,
-        batch=batch,
-        device=device,
-        project=str(resolved_project_dir),
-        name=exp_name,
-        exist_ok=True,
-        save=True,
-        plots=True,
-        verbose=True,
-    )
+    if resume:
+        # Continue an interrupted run (e.g. Colab disconnect) with its original settings.
+        last_weights = resolved_project_dir / exp_name / "weights" / "last.pt"
+        if not last_weights.exists():
+            print(f"❌ Error: --resume given but no checkpoint at {last_weights}")
+            sys.exit(1)
+        print(f"Resuming from checkpoint: {last_weights}")
+        results = YOLO(str(last_weights)).train(resume=True)
+    else:
+        model = YOLO(str(model_path))
+        results = model.train(
+            data=str(data_path),
+            epochs=epochs,
+            imgsz=imgsz,
+            batch=batch,
+            device=device,
+            patience=patience,
+            project=str(resolved_project_dir),
+            name=exp_name,
+            exist_ok=True,
+            save=True,
+            plots=True,
+            verbose=True,
+        )
 
     t_duration = time.time() - t_start
     mins = int(t_duration // 60)
@@ -295,6 +306,17 @@ def main():
         default=EXPERIMENT_NAME,
         help=f"Experiment run name (default: {EXPERIMENT_NAME})",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume <project>/<name>/weights/last.pt with its original settings (after a disconnect)",
+    )
+    parser.add_argument(
+        "--patience",
+        type=int,
+        default=PATIENCE,
+        help=f"Early-stopping patience in epochs (default: {PATIENCE})",
+    )
     args = parser.parse_args()
 
     train_custom_model(
@@ -306,6 +328,8 @@ def main():
         device=args.device,
         project_dir=args.project,
         exp_name=args.name,
+        resume=args.resume,
+        patience=args.patience,
     )
 
 
