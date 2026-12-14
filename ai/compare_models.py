@@ -4,7 +4,7 @@
 =============================================================================
 
 Compares the baseline pretrained YOLO model (yolo26n.pt) and the fine-tuned
-custom elephant model (models/elephant_v1/best.pt) on the same input image.
+custom elephant model (models/elephant_v2/best.pt) on the same input image.
 
 Compares:
 - Elephant detection status
@@ -14,7 +14,7 @@ Compares:
 
 Usage:
     python ai/compare_models.py elephant.jpg
-    python ai/compare_models.py datasets/elephant/images/test/elephant_test_0001.jpg
+    python ai/compare_models.py tests/fixtures/elephant.jpg
     python ai/compare_models.py <image_path> --save comparison.jpg --no-show
 =============================================================================
 """
@@ -37,8 +37,6 @@ from ultralytics import YOLO
 PRETRAINED_PATH = Path("models/yolo26n.pt") if Path("models/yolo26n.pt").exists() else Path("yolo26n.pt")
 CUSTOM_PATHS = [
     Path("models/elephant_v2/best.pt"),
-    Path("models/elephant_v1/best.pt"),
-    Path("runs/detect/elephant_v1/weights/best.pt"),
 ]
 
 
@@ -137,7 +135,7 @@ def compare_models(
         print("  • Elephants Detected: None (0)")
     print(f"  • Inference Latency:  {orig_time:.1f} ms")
 
-    print("\nCUSTOM ELEPHANT MODEL (elephant_v1):")
+    print("\nCUSTOM ELEPHANT MODEL (elephant_v2):")
     if cust_dets:
         print(f"  • Elephants Detected: {len(cust_dets)}")
         for idx, d in enumerate(cust_dets, start=1):
@@ -183,7 +181,7 @@ def compare_models(
         )
         cv2.putText(
             p2,
-            "Custom: elephant_v1",
+            "Custom: elephant_v2",
             (20, 35),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,

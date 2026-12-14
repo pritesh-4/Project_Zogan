@@ -196,7 +196,7 @@ The compact system health indicator is integrated into Row 2 of the video overla
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ STATUS: MONITORING (No Elephant Detected)                            MODEL: elephant_v1│
+│ STATUS: MONITORING (No Elephant Detected)                            MODEL: elephant_v2│
 │ Target: ELEPHANT | Min Conf: 70% | Press 'Q' to exit           SYS: HEALTHY | FPS: 29.8│
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```

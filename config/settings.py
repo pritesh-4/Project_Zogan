@@ -26,7 +26,7 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 # 🤖 MODEL CONFIGURATION
 # =============================================================================
 CUSTOM_MODEL_PATH: str = "models/elephant_v2/best.pt"
-FALLBACK_CUSTOM_PATH: str = "runs/detect/elephant_v1/weights/best.pt"
+FALLBACK_CUSTOM_PATH: str = "runs/detect/elephant_v2/weights/best.pt"
 PRETRAINED_MODEL_PATH: str = "models/yolo26n.pt"
 USE_CUSTOM_MODEL: bool = True
 

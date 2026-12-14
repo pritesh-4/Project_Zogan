@@ -48,7 +48,7 @@ def resolve_model_path(
         if primary.exists():
             return str(primary), f"{primary.parent.name} (Custom)"
         if fallback.exists():
-            return str(fallback), "elephant_v1 (Custom)"
+            return str(fallback), "elephant_v2 (Custom)"
 
         logger.warning(
             "Custom model not found at '%s' or '%s'",

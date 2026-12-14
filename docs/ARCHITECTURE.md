@@ -11,7 +11,7 @@
 Project Zogan is designed to mitigate human-elephant conflict along forest-village fringes by combining edge computer vision (YOLO), multi-target tracking (ByteTrack), spatial intelligence (geofencing and geodesic distance analysis), and multi-channel alerting (JSON Lines event logging and Telegram messaging).
 
 ### Engineering Truthfulness Protocol
-* **Computer Vision**: Real YOLO models (Ultralytics YOLO26n base + custom fine-tuned `elephant_v1` on 456 images).
+* **Computer Vision**: Real YOLO models (Ultralytics YOLO26n base + custom fine-tuned `elephant_v2` on African Wildlife).
 * **Multi-Object Tracking**: Real ByteTrack tracking assigning frame-to-frame session IDs.
 * **Spatial Intelligence**: **Simulated** in software. An RGB monocular camera cannot compute real-world GPS coordinates without calibrated depth/ranging sensors. Camera GPS $\neq$ Elephant GPS.
 * **Risk Engine**: Deterministic, rule-based decision support heuristics. **Not** a biologically validated animal behavior model.
@@ -33,7 +33,7 @@ graph TD
         MM["ai.model_manager<br/>(resolve_model_path)"] --> ORCH
         CFG["config/<br/>(Central Settings)"] --> ORCH
         DET["ai.detector<br/>(Detector Abstraction)"] --> ORCH
-        YOLO["Ultralytics YOLO<br/>(elephant_v1 / models/yolo26n.pt)"] --- DET
+        YOLO["Ultralytics YOLO<br/>(elephant_v2 / models/yolo26n.pt)"] --- DET
     end
 
     subgraph TrackingLayer ["Tracking & Motion Analysis"]
@@ -73,7 +73,7 @@ Prior to this engineering refactor, the orchestrator was a monolithic 987-line G
 
 ### A. Central Configuration (`config/settings.py`)
 Single source of truth for all operating parameters:
-* **Model settings**: Model paths (`models/elephant_v1/best.pt`, `models/yolo26n.pt`), fallback paths, target class.
+* **Model settings**: Model paths (`models/elephant_v2/best.pt`, `models/yolo26n.pt`), fallback paths, target class.
 * **Detection parameters**: Confidence threshold (`0.70`), required detection persistence (`5` frames), minimum pixel area (`400` px).
 * **Alert parameters**: Cooldown duration (`30` seconds), banner display duration (`4.0` seconds).
 * **Geolocation defaults**: Simulated camera coordinates (`20.123456, 85.123456`), village center, zone radii (Village: 300m, Buffer: 800m, Forest: 2000m).
@@ -88,7 +88,7 @@ Single source of truth for all operating parameters:
 5. **`ai.geofence.GeoZone`**: Implements Great-Circle Haversine geodesic distance calculations and point-in-zone classification for concentric circular zones and arbitrary polygonal perimeters.
 6. **`ai.risk_engine.RiskEngine`**: Multi-factor scoring engine evaluating zone proximity, approach trend (APPROACHING / RECEDING / STABLE), herd group size, and detection confidence into a bounded 0–100 integer score.
 7. **`ai.simulate_risk`**: Standalone simulation test harness verifying risk engine transitions across approaching, receding, and stable animal trajectories.
-8. **`ai.evaluate`**: Generates precision, recall, and mAP metrics against held-out validation and test sets with dynamically calculated dataset statistics.
+8. **`ai.evaluate_slices`**: Reports precision, recall and mAP per domain (day, night IR, thermal).
 
 ### C. Alert Subsystem (`alerts/`)
 1. **`alerts.models.AlertEvent`**: Strict dataclass representing an incident. Emits clean JSON dictionaries without fabricated or placeholder values for missing optional fields.
@@ -106,7 +106,7 @@ A fast pre-flight diagnostic tool checking Python runtime, OpenCV build, Ultraly
 
 | Component | Status | Reality vs. Simulation Boundary |
 |:---|:---:|:---|
-| **YOLO Elephant Detection** | **REAL** | Runs real neural network inference on RGB frames using fine-tuned weights (`elephant_v1`). |
+| **YOLO Elephant Detection** | **REAL** | Runs real neural network inference on RGB frames using fine-tuned weights (`elephant_v2`). |
 | **ByteTrack Tracking** | **REAL** | Bipartite matching associating bounding boxes frame-to-frame. |
 | **Camera GPS Coordinates** | **SIMULATED** | Pre-configured demo coordinates (`20.123456, 85.123456`). In production, this requires an active NMEA GPS receiver. |
 | **Elephant GPS Coordinates** | **SIMULATED** | Monocular RGB cameras cannot measure absolute latitude/longitude. Software uses `SimulatedElephantCoordinates` with spatial drift to demonstrate risk engine behavior. |

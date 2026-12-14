@@ -3,20 +3,9 @@
 🐘 PROJECT ZOGAN — AUTOMATED TEST SUITE FOR PHASE 3.1
 =============================================================================
 
-Verifies:
-1. Dataset directory structure (images/train, val, test and labels/train, val, test)
-2. data.yaml structure and schema (nc: 1, class 0 = elephant)
-3. datasets/elephant/README.md documentation presence
-4. Dataset validator on the clean repository (STATUS: PASSED, exit code 0)
-5. Dataset validator error detection capabilities (mocked cases):
-   - Missing label detection
-   - Orphaned label detection
-   - Malformed annotation line detection
-   - Out-of-bounds coordinate detection
-   - Invalid class ID detection
-   - Valid background image handling (empty label)
-6. Dataset visualizer execution on sample image + annotation
-7. Clean workspace teardown after mock testing
+Verifies the dataset tools on temporary mock data:
+1. Validator error detection (missing/orphaned labels, bad lines, bad class ids, backgrounds)
+2. Visualizer execution on a sample image + annotation
 
 Usage:
     python test_phase3_1.py
@@ -55,72 +44,6 @@ def run_cmd(cmd_list, cwd=None):
         errors="replace",
     )
     return res.returncode, res.stdout, res.stderr
-
-
-def test_directory_structure():
-    print("\n--- TEST 1: Dataset Directory Structure ---")
-    base = Path("datasets/elephant")
-    assert base.exists(), f"Missing dataset base directory: {base}"
-
-    expected_dirs = [
-        base / "images" / "train",
-        base / "images" / "val",
-        base / "images" / "test",
-        base / "labels" / "train",
-        base / "labels" / "val",
-        base / "labels" / "test",
-    ]
-    for d in expected_dirs:
-        assert d.exists() and d.is_dir(), f"Missing required directory: {d}"
-        print(f"  ✓ Found directory: {d}")
-    print("✓ All dataset directories exist.")
-
-
-def test_data_yaml():
-    print("\n--- TEST 2: data.yaml Configuration ---")
-    yaml_path = Path("datasets/elephant/data.yaml")
-    assert yaml_path.exists(), f"Missing {yaml_path}"
-
-    with open(yaml_path, "r", encoding="utf-8") as f:
-        config = yaml.safe_load(f)
-
-    assert isinstance(config, dict), "data.yaml must be a dictionary"
-    assert "train" in config, "data.yaml missing 'train'"
-    assert "val" in config, "data.yaml missing 'val'"
-    assert "test" in config, "data.yaml missing 'test'"
-    assert config.get("nc") == 1, f"Expected nc: 1, got {config.get('nc')}"
-
-    names = config.get("names")
-    if isinstance(names, dict):
-        assert names.get(0) == "elephant" or names.get("0") == "elephant", f"Expected class 0: elephant, got {names}"
-    elif isinstance(names, list):
-        assert len(names) == 1 and names[0] == "elephant", f"Expected ['elephant'], got {names}"
-    else:
-        raise AssertionError(f"Unexpected 'names' type: {type(names)}")
-
-    print(f"  ✓ data.yaml is valid: nc={config['nc']}, names={config['names']}")
-
-
-def test_readme_docs():
-    print("\n--- TEST 3: Dataset Documentation ---")
-    readme_path = Path("datasets/elephant/README.md")
-    assert readme_path.exists(), f"Missing {readme_path}"
-
-    content = readme_path.read_text(encoding="utf-8")
-    assert "elephant" in content.lower(), "README should mention elephant"
-    assert "0" in content, "README should explain class 0"
-    assert "x_center" in content or "x_center" in content.lower(), "README should explain YOLO format"
-    assert "train" in content and "val" in content and "test" in content, "README should explain splits"
-    print(f"  ✓ datasets/elephant/README.md verified ({len(content)} characters).")
-
-
-def test_validator_on_clean_repo():
-    print("\n--- TEST 4: Dataset Validator on Clean Dataset ---")
-    code, stdout, stderr = run_cmd([sys.executable, "ai/validate_dataset.py"])
-    print(stdout)
-    assert code == 0, f"Validator failed on clean repo! Exit code: {code}\n{stderr}"
-    assert "STATUS: PASSED" in stdout, "Expected STATUS: PASSED in validator output"
-    print("✓ Validator passed successfully on clean repository.")
 
 
 def test_validator_error_cases():
@@ -242,10 +165,6 @@ def main():
     print("============================================================")
     print("🐘 RUNNING PROJECT ZOGAN PHASE 3.1 TEST SUITE")
     print("============================================================")
-    test_directory_structure()
-    test_data_yaml()
-    test_readme_docs()
-    test_validator_on_clean_repo()
     test_validator_error_cases()
     test_visualizer()
     print("\n============================================================")

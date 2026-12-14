@@ -65,10 +65,6 @@ jobs:
         run: |
           git ls-files | grep -E "(\.env|\.pem|\.key|credentials\.json)$" && { echo "ERROR: Secret file found tracked in repository!"; exit 1; } || echo "No secret files tracked."
 
-      - name: Validate dataset integrity and configuration
-        run: |
-          python ai/validate_dataset.py
-
       - name: Run full test suite
         run: |
           python -m pytest -q

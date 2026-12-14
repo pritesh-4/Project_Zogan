@@ -4,7 +4,7 @@
 =============================================================================
 
 This script fine-tunes a pretrained YOLO model (yolo26n.pt) on the custom
-elephant detection dataset (datasets/elephant/data.yaml) using transfer learning.
+dataset built by ai/data/build_dataset.py using transfer learning.
 
 Features:
 - Auto-detects device (CUDA GPU if available, otherwise multi-core CPU)
@@ -14,9 +14,7 @@ Features:
 - Organizes best weights into models/<experiment_name>/ for deployment
 
 Usage:
-    python ai/train.py
-    python ai/train.py --epochs 20 --imgsz 416 --batch 16
-    python ai/train.py --epochs 50 --imgsz 640 --batch 16
+    python ai/train.py --data DATA.yaml --epochs 150 --imgsz 640 --batch 16
     python ai/train.py --data DATA.yaml --project /content/drive/MyDrive/zogan/runs --name zogan_v2 --resume
 
 =============================================================================
@@ -77,40 +75,25 @@ def resolve_model_path(requested_model: str | Path | None = None) -> Path:
     return (REPO_ROOT / "models" / "yolo26n.pt").resolve()
 
 
-def resolve_dataset_path(requested_data: str | Path | None = None) -> Path:
+def resolve_dataset_path(requested_data: str | Path) -> Path:
     """Resolves dataset YAML configuration from cwd or repo root."""
-    if requested_data:
-        p = Path(requested_data)
-        if p.is_absolute() and p.exists():
-            return p
-        if (Path.cwd() / p).exists():
-            return (Path.cwd() / p).resolve()
-        if (REPO_ROOT / p).exists():
-            return (REPO_ROOT / p).resolve()
-        return p
-
-    candidates = [
-        REPO_ROOT / "datasets" / "elephant" / "data.yaml",
-        Path.cwd() / "datasets" / "elephant" / "data.yaml",
-    ]
-    for c in candidates:
-        if c.exists():
-            return c.resolve()
-    return (REPO_ROOT / "datasets" / "elephant" / "data.yaml").resolve()
+    p = Path(requested_data)
+    for candidate in (p, Path.cwd() / p, REPO_ROOT / p):
+        if candidate.exists():
+            return candidate.resolve()
+    return p
 
 
 DEFAULT_MODEL_STR = "models/yolo26n.pt"
-DEFAULT_DATASET_STR = "datasets/elephant/data.yaml"
 DEFAULT_PROJECT_DIR = "runs/detect"
 
 MODEL_PATH = str(resolve_model_path())
-DATASET_PATH = str(resolve_dataset_path())
 EPOCHS = 15  # Transfer learning converges rapidly from pretrained weights
 IMAGE_SIZE = 416  # High-throughput resolution for CPU/Edge; use 640 for GPU
 BATCH_SIZE = 16  # Appropriate batch size for stability
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 PROJECT_DIR = DEFAULT_PROJECT_DIR
-EXPERIMENT_NAME = "elephant_v1"
+EXPERIMENT_NAME = "zogan"
 PATIENCE = 50  # Early stopping: epochs without val improvement before stopping
 
 
@@ -149,7 +132,7 @@ def run_preflight_checks(model_path: Path, data_path: Path) -> bool:
 
 def train_custom_model(
     model_str: str = DEFAULT_MODEL_STR,
-    data_str: str = DEFAULT_DATASET_STR,
+    data_str: str | None = None,
     epochs: int = EPOCHS,
     imgsz: int = IMAGE_SIZE,
     batch: int = BATCH_SIZE,
@@ -162,7 +145,7 @@ def train_custom_model(
     """Runs the YOLO fine-tuning pipeline."""
     # Resolve paths before anchoring CWD
     model_path = resolve_model_path(model_str)
-    data_path = resolve_dataset_path(data_str)
+    data_path = resolve_dataset_path(data_str) if data_str else None
 
     # Anchor CWD to repository root for consistent relative paths and YOLO dataset resolution
     if Path.cwd() != REPO_ROOT:
@@ -177,6 +160,10 @@ def train_custom_model(
     if resume:
         t_start = time.time()
         return finish_training(resume_training(resolved_project_dir, exp_name), resolved_project_dir, exp_name, t_start)
+
+    if data_path is None:
+        print("❌ Error: --data is required to start a new run (see ai/data/build_dataset.py).")
+        sys.exit(1)
 
     if not run_preflight_checks(model_path, data_path):
         sys.exit(1)
@@ -280,7 +267,7 @@ def finish_training(results, resolved_project_dir: Path, exp_name: str, t_start:
     print(f"Deployment Model Weights: {deploy_best}")
     print("-" * 60)
     print("Next step: Evaluate the model on held-out test data:")
-    print(f"    python ai/evaluate.py --weights {deploy_best}")
+    print(f"    python ai/evaluate_slices.py --weights {deploy_best} --dataset <dataset folder>")
     print("=" * 60)
 
     return best_weights
@@ -297,8 +284,8 @@ def main():
     parser.add_argument(
         "--data",
         type=str,
-        default=DEFAULT_DATASET_STR,
-        help=f"Path to dataset data.yaml (default: {DEFAULT_DATASET_STR})",
+        default=None,
+        help="Path to dataset data.yaml (required unless --resume)",
     )
     parser.add_argument(
         "--epochs",

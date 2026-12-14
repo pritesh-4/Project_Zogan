@@ -4,8 +4,8 @@
 =============================================================================
 
 Verifies:
-1. Custom model existence (models/elephant_v1/best.pt and runs/detect/elephant_v1/weights/best.pt)
-2. Custom model architecture and class names (class 0 = elephant)
+1. Custom model existence (models/elephant_v2/best.pt)
+2. Custom model architecture and class names (has an elephant class)
 3. Model resolution and switching in elephant_camera.py (custom vs pretrained)
 4. Missing-model handling (clean error exit without traceback)
 5. Custom single-image prediction (ai/predict_custom.py)
@@ -61,13 +61,9 @@ def run_cmd(cmd_list, cwd=None):
 def test_custom_model_weights():
     print("\n--- TEST 1: Model Checkpoint Existence ---")
     custom_weights = Path("models/elephant_v2/best.pt")
-    runs_weights = Path("runs/detect/elephant_v1/weights/best.pt")
 
-    assert custom_weights.exists() or runs_weights.exists(), (
-        f"Missing custom model weights! Checked {custom_weights} and {runs_weights}"
-    )
+    assert custom_weights.exists(), f"Missing custom model weights: {custom_weights}"
     print(f"  ✓ Found deployed weights: {custom_weights}")
-    print(f"  ✓ Found runs weights:     {runs_weights}")
 
 
 def test_model_class_mapping():

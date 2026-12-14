@@ -6,9 +6,9 @@ This directory manages trained, fine-tuned, and deployed model checkpoints for P
 models/
 ├── README.md              # Model changelog, specifications, and deployment guide
 ├── yolo26n.pt             # Pretrained baseline weights
-└── elephant_v1/
-    ├── best.pt            # Deployed fine-tuned custom elephant model weights
-    └── README.md          # Experiment-specific documentation
+└── elephant_v2/
+    ├── best.pt            # Default model
+    └── README.md          # Metrics and limits
 ```
 
 ---
@@ -18,34 +18,8 @@ models/
 ### `elephant_v2` (default)
 
 4-class YOLO26n trained on African Wildlife. Metrics and limits: [elephant_v2/README.md](elephant_v2/README.md).
-To go back: `--model models/elephant_v1/best.pt`, or set `CUSTOM_MODEL_PATH` in `config/device.yaml`.
 
-### 1. `elephant_v1` (previous model)
-
-* **Model Name**: `elephant_v1`
-* **Architecture**: YOLO26n (Ultralytics Nano Object Detector)
-* **Base Weights**: `yolo26n.pt` (Pretrained COCO transfer learning)
-* **Status**: Fine-tuned prototype for evaluation (not certified for unsupervised production deployment)
-* **Dataset Version**: Phase 3.2 African Wildlife Dataset (456 images [315 train / 68 val / 73 test], 747 boxes)
-* **Training Configuration**:
-  * Epochs: 15
-  * Resolution: $416 \times 416$
-  * Batch Size: 16
-  * Optimizer: AdamW
-  * Device: 12-core CPU
-* **Evaluation Metrics (Held-Out Test Set)**:
-  * **Precision**: 83.3%
-  * **Recall**: 76.8%
-  * **mAP@50**: 88.2%
-  * **mAP@50-95**: 72.4%
-  * **Inference Latency**: ~21–50 ms/frame
-* **Intended Use**: Real-time daytime elephant early-warning detection for webcam and field cameras.
-* **Current Limitations**:
-  * Trained on African bush elephants; Asian elephants not yet explicitly represented.
-  * Daytime RGB only; night/infrared imagery not included.
-  * Heavily obscured elephants behind dense foliage show lower confidence.
-
-### 2. `yolo26n.pt` (Baseline Fallback Model)
+### `yolo26n.pt` (Baseline Fallback Model)
 
 * **Model Name**: Pretrained YOLO26n (COCO)
 * **Target Class**: Elephant (COCO class ID 20)
@@ -74,7 +48,7 @@ python scripts/run_camera.py
 python scripts/run_camera.py --pretrained
 
 # Explicit weights path
-python scripts/run_camera.py --model models/elephant_v1/best.pt
+python scripts/run_camera.py --model models/elephant_v2/best.pt
 ```
 
 ---

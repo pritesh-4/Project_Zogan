@@ -12,8 +12,7 @@ This script inspects a YOLO-formatted dataset to verify its integrity:
 - Provides clear, actionable error messages for beginners
 
 Usage:
-    python ai/validate_dataset.py
-    python ai/validate_dataset.py --data datasets/elephant/data.yaml
+    python ai/validate_dataset.py --data datasets/zogan_v2/data.yaml
 
 Exit Codes:
     0 = Validation Passed
@@ -417,8 +416,8 @@ def main():
     parser.add_argument(
         "--data",
         type=str,
-        default="datasets/elephant/data.yaml",
-        help="Path to dataset data.yaml file (default: datasets/elephant/data.yaml)",
+        required=True,
+        help="Path to dataset data.yaml file",
     )
     args = parser.parse_args()
 

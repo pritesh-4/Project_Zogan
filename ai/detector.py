@@ -9,7 +9,7 @@ camera code, tracker, risk engine, or alert engine.
 
 Usage:
     detector = Detector()
-    detector.load("models/elephant_v1/best.pt")
+    detector.load("models/elephant_v2/best.pt")
     detections = detector.predict(frame, conf_threshold=0.70)
 =============================================================================
 """

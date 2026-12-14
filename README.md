@@ -6,7 +6,6 @@
 [![CI Status](https://github.com/pritesh-4/Project_Z-gan/actions/workflows/ci.yml/badge.svg)](https://github.com/pritesh-4/Project_Z-gan/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/tests-144%20passed-brightgreen.svg)](tests/)
 [![Code Style](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![Dataset](https://img.shields.io/badge/dataset-456%20images%20%7C%20AGPL--3.0-orange.svg)](datasets/elephant/)
 
 ---
 
@@ -47,7 +46,7 @@ The project is structured as a modular Python pipeline that bridges deep learnin
 Visual Input (Camera / Video)
            │
            ▼
-  YOLO Elephant Detector (Custom elephant_v1 / COCO Baseline)
+  YOLO Elephant Detector (Custom elephant_v2 / COCO Baseline)
            │
            ▼
   Temporal Persistence Gate (>= 5 Consecutive Frames)
@@ -106,7 +105,6 @@ Project Zogan addresses these issues at a software architecture level:
 |:---|:---:|:---|:---|
 | **YOLO Elephant Detection** | **Implemented** | Single-class elephant detection using custom weights and fallback COCO baseline. | `ai/detector.py`, `ai/model_manager.py` |
 | **Default Model (`elephant_v2`)** | **Implemented** | 4-class YOLO26n trained on African Wildlife; alerts on elephants only. | `models/elephant_v2/best.pt` ([details](models/elephant_v2/README.md)) |
-| **Previous Model (`elephant_v1`)** | **Implemented** | Fine-tuned YOLO26n model trained on 456 images with background negative samples. | `models/elephant_v1/best.pt` (mAP@50: 88.2%) |
 | **Image CLI Detection** | **Implemented** | Standalone command-line inference tool for single images with annotated outputs. | `scripts/detect_image.py`, `ai/predict_custom.py` |
 | **Real-Time Video Orchestrator** | **Implemented** | Multi-threaded video loop supporting webcams, RTSP streams, and local video files. | `scripts/run_camera.py` |
 | **Object Tracking (ByteTrack)** | **Implemented** | Two-stage bipartite matching using LAP linear assignment solver for session tracking. | `ai/tracking.py` (via `lap`) |
@@ -235,7 +233,7 @@ Elephant_detector/
 │   ├── __init__.py                # Package exports and module definitions
 │   ├── compare_models.py          # Side-by-side inference comparison utility
 │   ├── detector.py                # Detector abstraction and dataclass interfaces
-│   ├── evaluate.py                # Model evaluation with dynamic dataset calculation
+│   ├── evaluate_slices.py         # Per-domain evaluation of a trained model
 │   ├── geofence.py                # Haversine geodesic distance and zone classification
 │   ├── model_manager.py           # Model path resolution, fallback, and validation
 │   ├── predict_custom.py          # Single-image custom model prediction CLI
@@ -261,13 +259,8 @@ Elephant_detector/
 │   ├── settings.py                # Central system parameters, thresholds, and paths
 │   └── zones.example.yaml         # Example YAML schema for spatial zone perimeters
 │
-├── datasets/                      # Training, validation, and evaluation datasets
-│   └── elephant/
-│       ├── images/                # Disjoint dataset images (train: 315, val: 68, test: 73)
-│       ├── labels/                # Matching YOLO annotation files (train: 315, val: 68, test: 73)
-│       ├── data.yaml              # Ultralytics dataset configuration file
-│       ├── metadata.json          # Dataset manifest and split provenance
-│       └── README.md              # Dataset documentation and YOLO annotation guide
+├── datasets/
+│   └── specs/                     # Dataset recipes (data itself lives on Google Drive, not in git)
 │
 ├── docs/                          # Comprehensive technical documentation
 │   ├── ARCHITECTURE.md            # System architecture and engineering specifications
@@ -283,7 +276,7 @@ Elephant_detector/
 ├── models/                        # Trained model checkpoints and baseline weights
 │   ├── README.md                  # Model catalog, evaluation benchmarks, and deployment notes
 │   ├── yolo26n.pt                 # Pretrained COCO baseline weights
-│   └── elephant_v1/
+│   └── elephant_v2/
 │       ├── best.pt                # Custom fine-tuned elephant detector weights
 │       └── README.md              # Version-specific training and performance notes
 │
@@ -299,8 +292,7 @@ Elephant_detector/
 │   │   └── elephant.jpg           # Standard test fixture image
 │   ├── test_alerts.py             # Alert subsystem pytest suite
 │   ├── test_phase2.py             # Phase 2 test suite (Persistence & Cooldown)
-│   ├── test_phase3_1.py           # Phase 3.1 test suite (Dataset Structure & Validator)
-│   ├── test_phase3_2.py           # Phase 3.2 test suite (Data Integrity & Splits)
+│   ├── test_phase3_1.py           # Phase 3.1 test suite (Validator & Visualizer)
 │   ├── test_phase3_4.py           # Phase 3.4 test suite (Custom Model Pipeline)
 │   ├── test_phase4.py             # Phase 4 test suite (ByteTrack Tracking & Motion)
 │   ├── test_phase5.py             # Phase 5 test suite (Geofencing & Risk Engine)
@@ -376,7 +368,6 @@ PROJECT ZOGAN SYSTEM CHECK
   ✓ Model           OK (elephant_v2 (Custom), 5.2 MB)
   ✓ Model Class     OK (elephant, class_id=0)
   ✓ Config          OK
-  ✓ Dataset         AVAILABLE (train=315, val=68, test=73)
   ✓ Telegram        DISABLED (no credentials in environment)
   ✓ GPS             SIMULATION (20.123456, 85.123456)
 ==================================================
@@ -494,66 +485,31 @@ Classes: `elephant`, `person`, `cattle`, `other_wildlife`. Every dataset source 
 Raw Image ──► Resize (416x416) ──► YOLO26n Backbone ──► Detection Head ──► NMS Post-Processing ──► Conf Gate (>= 0.70)
 ```
 
-### Dataset Architecture
+### Datasets
 
-The project dataset resides under `datasets/elephant/` and is derived from the open-access African Wildlife Detection Dataset (AGPL-3.0), remapped to a single class: `0: elephant`. Non-elephant wildlife samples (buffalo, rhino, zebra) have been systematically curated as background negative samples (empty annotation files) to minimize false positives against other large fauna.
-
-| Split | Total Images | Positive Images (Elephants) | Negative Background Images | Total Bounding Boxes |
-|:---|:---:|:---:|:---:|:---:|
-| **Train** | 315 | 271 | 44 | 557 |
-| **Validation** | 68 | 53 | 15 | 91 |
-| **Test (Held-Out)** | 73 | 58 | 15 | 99 |
-| **Total** | **456** | **382** | **74** | **747** |
-
-Validate dataset structure, label bounds, and 1:1 image-annotation parity:
+No training data is committed to this repository. Datasets are built from a spec in `datasets/specs/` (see [docs/DATASETS.md](docs/DATASETS.md)) and checked with:
 ```bash
-python ai/validate_dataset.py
+python ai/validate_dataset.py --data datasets/zogan_v2/data.yaml
 ```
 
 ### Model Checkpoints & Specifications
 
 The repository includes two model configurations:
 
-The default is now **`elephant_v2`** (`models/elephant_v2/best.pt`, see [its README](models/elephant_v2/README.md)). The earlier models:
+The default is **`elephant_v2`** (`models/elephant_v2/best.pt`, see [its README](models/elephant_v2/README.md)). The fallback:
 
-1. **`elephant_v1` (previous custom model)**:
-   - **Path**: `models/elephant_v1/best.pt` (5.1 MB)
-   - **Base Architecture**: YOLO26n (Ultralytics Nano)
-   - **Training Parameters**: 15 epochs, input resolution $416 \times 416$, batch size 16, AdamW optimizer.
-   - **Held-Out Test Set Metrics**:
-     - **Precision**: 83.3%
-     - **Recall**: 76.8%
-     - **mAP@50**: 88.2%
-     - **mAP@50-95**: 72.4%
-   - **Primary Use**: Daytime visual detection of elephants on edge and workstation devices.
-
-2. **`yolo26n.pt` (Baseline Pretrained Model)**:
+1. **`yolo26n.pt` (Baseline Pretrained Model)**:
    - **Path**: `models/yolo26n.pt` (5.1 MB)
    - **Source**: COCO-pretrained weights (Class 20: elephant).
    - **Primary Use**: Baseline regression benchmarking and fallback testing.
 
-### Training Pipeline
+### Training and Evaluation
 
-Fine-tune or retrain the custom elephant detector via transfer learning:
-
-```bash
-# Train with default hyperparameters (15 epochs, imgsz 416, batch 16)
-python ai/train.py
-
-# Customize training parameters
-python ai/train.py --epochs 25 --imgsz 640 --batch 16 --name elephant_v2
-```
-
-### Evaluation Pipeline
-
-Evaluate model metrics across validation and held-out test splits:
+Train in Colab with `notebooks/train_colab.ipynb`, or directly:
 
 ```bash
-# Evaluate active weights and output prediction images
-python ai/evaluate.py
-
-# Evaluate explicit weights against dataset configuration
-python ai/evaluate.py --weights models/elephant_v1/best.pt --data datasets/elephant/data.yaml
+python ai/train.py --data datasets/zogan_v2/data.yaml --name zogan_v2 --epochs 150 --imgsz 640
+python ai/evaluate_slices.py --weights runs/detect/zogan_v2/weights/best.pt --dataset datasets/zogan_v2
 ```
 
 Compare baseline vs. custom model inference side-by-side on an image:
@@ -814,7 +770,6 @@ All 144 tests pass across 11 focused test modules:
 tests/test_alerts.py ................                                    [ 11%]
 tests/test_phase2.py .                                                   [ 11%]
 tests/test_phase3_1.py ......                                            [ 15%]
-tests/test_phase3_2.py .......                                           [ 20%]
 tests/test_phase3_4.py ........                                          [ 26%]
 tests/test_phase4.py ..............                                      [ 36%]
 tests/test_phase5.py ..............                                      [ 45%]
@@ -829,8 +784,7 @@ tests/test_phase9.py ....................                                [100%]
 Individual test suites verify:
 - **`test_alerts.py`**: Model serialization, dictionary exports, parameter equivalence, and log parsing.
 - **`test_phase2.py`**: Multi-frame detection persistence logic and cooldown timers.
-- **`test_phase3_1.py`**: Dataset directory structure, split counts, and `data.yaml` schema validity.
-- **`test_phase3_2.py`**: Bounding box coordinate bounds, no-data-leakage verification, and label format.
+- **`test_phase3_1.py`**: Dataset validator error detection and label visualizer.
 - **`test_phase3_4.py`**: Custom model loading, inference shapes, and detector fallback resolution.
 - **`test_phase4.py`**: ByteTrack session assignment, position history bounds, and 2D image motion vectors.
 - **`test_phase5.py`**: Haversine distance accuracy, circular/polygonal zone containment, and risk scoring.
@@ -859,7 +813,6 @@ The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push and 
 3. Executes `scripts/health_check.py`.
 4. Runs `ruff check` and `ruff format --check`.
 5. Enforces tracked secret screening (ensuring no `.env` or credential files are committed).
-6. Runs `ai/validate_dataset.py`.
 7. Executes all 81 automated tests and simulation scenarios.
 
 ---

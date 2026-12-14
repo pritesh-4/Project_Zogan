@@ -4,7 +4,7 @@
 =============================================================================
 
 Runs single-image inference using our custom fine-tuned elephant detection model:
-- Loads custom weights (models/elephant_v1/best.pt or runs/detect/elephant_v1/weights/best.pt)
+- Loads custom weights (models/elephant_v2/best.pt)
 - Performs inference on a target image
 - Prints detection coordinates and confidence scores
 - Displays or saves the annotated output image
@@ -12,7 +12,7 @@ Runs single-image inference using our custom fine-tuned elephant detection model
 
 Usage:
     python ai/predict_custom.py elephant.jpg
-    python ai/predict_custom.py datasets/elephant/images/test/elephant_test_0001.jpg
+    python ai/predict_custom.py tests/fixtures/elephant.jpg
     python ai/predict_custom.py elephant.jpg --conf 0.60 --save output.jpg --no-show
 =============================================================================
 """
@@ -33,8 +33,6 @@ from ultralytics import YOLO
 
 DEFAULT_WEIGHTS_CANDIDATES = [
     Path("models/elephant_v2/best.pt"),
-    Path("models/elephant_v1/best.pt"),
-    Path("runs/detect/elephant_v1/weights/best.pt"),
 ]
 
 
@@ -184,7 +182,7 @@ def main():
         "--weights",
         type=str,
         default=None,
-        help="Path to custom model weights (default: models/elephant_v1/best.pt)",
+        help="Path to custom model weights (default: models/elephant_v2/best.pt)",
     )
     parser.add_argument(
         "--conf",

@@ -7,7 +7,7 @@ Loads an image and its corresponding YOLO label (.txt) file, calculates pixel
 coordinates from normalized bounding boxes, and visualizes the annotations.
 
 Usage:
-    python ai/visualize_dataset.py datasets/elephant/images/train/elephant_001.jpg
+    python ai/visualize_dataset.py datasets/zogan_v2/images/train/frame.jpg
     python ai/visualize_dataset.py <image_path> --save output.jpg
     python ai/visualize_dataset.py <image_path> --no-show
 

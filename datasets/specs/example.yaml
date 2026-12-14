@@ -24,8 +24,7 @@ splits:
   test: 0.1
 
 sources:
-  # Ultralytics African Wildlife (original 4-class download, not the repo's
-  # elephant-only copy, whose "background" images contain unlabeled animals).
+  # Ultralytics African Wildlife (original 4-class download).
   # https://github.com/ultralytics/assets/releases/download/v0.0.0/african-wildlife.zip
   - name: african_wildlife
     path: /content/drive/MyDrive/zogan/sources/african-wildlife

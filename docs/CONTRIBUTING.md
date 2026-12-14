@@ -42,13 +42,12 @@ ruff check .
 # 3. Check code formatting
 ruff format --check .
 
-# 4. Verify dataset and configuration
-python ai/validate_dataset.py
+# 4. Verify environment and configuration
+python scripts/health_check.py
 
 # 5. Run automated test suites
 python tests/test_phase2.py
 python tests/test_phase3_1.py
-python tests/test_phase3_2.py
 python tests/test_phase3_4.py
 python tests/test_phase4.py
 python tests/test_phase5.py
@@ -73,7 +72,7 @@ git push origin feature/your-feature-name
 
 ### 5. Automated CI Verification
 - Opening a PR against `main` automatically triggers GitHub Actions workflow (`.github/workflows/ci.yml`).
-- If any check fails (syntax, lint, format, dataset, or test), inspect the CI failure logs and fix it locally.
+- If any check fails (syntax, lint, format, or test), inspect the CI failure logs and fix it locally.
 - Pushing new commits to your branch automatically cancels outdated runs and re-runs CI on the latest commit.
 
 ### 6. Merge Requirements

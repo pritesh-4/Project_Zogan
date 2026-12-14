@@ -16,7 +16,7 @@ Elephant_detector/
 │   ├── __init__.py                # Package exports and module definitions
 │   ├── compare_models.py          # Side-by-side inference comparison utility
 │   ├── detector.py                # Detector abstraction and dataclass interfaces
-│   ├── evaluate.py                # Model evaluation with dynamic dataset calculation
+│   ├── evaluate_slices.py         # Per-domain evaluation of a trained model
 │   ├── geofence.py                # Haversine geodesic distance and zone classification
 │   ├── model_manager.py           # Model path resolution, fallback, and validation
 │   ├── predict_custom.py          # Single-image custom model prediction CLI
@@ -42,19 +42,8 @@ Elephant_detector/
 │   ├── settings.py                # Central system parameters, thresholds, and paths
 │   └── zones.example.yaml         # Example YAML schema for spatial zone perimeters
 │
-├── datasets/                      # Training, validation, and evaluation datasets
-│   └── elephant/
-│       ├── images/
-│       │   ├── train/             # 315 training images
-│       │   ├── val/               # 68 validation images
-│       │   └── test/              # 73 test images
-│       ├── labels/
-│       │   ├── train/             # 315 YOLO annotation text files
-│       │   ├── val/               # 68 YOLO annotation text files
-│       │   └── test/              # 73 YOLO annotation text files
-│       ├── data.yaml              # Ultralytics dataset configuration file
-│       ├── metadata.json          # Dataset manifest and split provenance
-│       └── README.md              # Dataset documentation and YOLO annotation guide
+├── datasets/
+│   └── specs/                     # Dataset recipes
 │
 ├── docs/                          # Comprehensive project documentation
 │   ├── ARCHITECTURE.md            # System architecture and engineering specifications
@@ -70,7 +59,7 @@ Elephant_detector/
 ├── models/                        # Trained model checkpoints and baseline weights
 │   ├── README.md                  # Model catalog, evaluation benchmarks, and deployment notes
 │   ├── yolo26n.pt                 # Pretrained COCO baseline weights
-│   └── elephant_v1/
+│   └── elephant_v2/
 │       ├── best.pt                # Custom fine-tuned elephant detector weights
 │       └── README.md              # Version-specific training and performance notes
 │
@@ -86,8 +75,7 @@ Elephant_detector/
 │   │   └── elephant.jpg           # Standard test fixture image
 │   ├── test_alerts.py             # Alert subsystem pytest suite
 │   ├── test_phase2.py             # Phase 2 test suite (Persistence & Cooldown)
-│   ├── test_phase3_1.py           # Phase 3.1 test suite (Dataset Structure & Validator)
-│   ├── test_phase3_2.py           # Phase 3.2 test suite (Data Integrity & Splits)
+│   ├── test_phase3_1.py           # Phase 3.1 test suite (Validator & Visualizer)
 │   ├── test_phase3_4.py           # Phase 3.4 test suite (Custom Model Pipeline)
 │   ├── test_phase4.py             # Phase 4 test suite (ByteTrack Tracking & Motion)
 │   ├── test_phase5.py             # Phase 5 test suite (Geofencing & Risk Engine)
@@ -110,7 +98,7 @@ Contains all algorithmic components for computer vision inference, object tracki
 * **Detection (`detector.py`, `model_manager.py`)**: Encapsulates YOLO model loading, fallback resolution, and inference abstractions.
 * **Tracking (`tracking.py`)**: Multi-object ByteTrack tracking, trajectory history, and image-space movement estimation.
 * **Spatial & Risk (`geofence.py`, `risk_engine.py`, `simulate_risk.py`)**: Haversine distance calculations, multi-tier zone classification (Village, Buffer, Forest), and deterministic rule-based threat evaluation.
-* **Dataset & Training Utilities (`train.py`, `evaluate.py`, `validate_dataset.py`, `visualize_dataset.py`)**: End-to-end model training, dynamic metric evaluation, dataset integrity verification, and bounding box visualization.
+* **Dataset & Training Utilities (`train.py`, `evaluate_slices.py`, `validate_dataset.py`, `visualize_dataset.py`)**: End-to-end model training, dynamic metric evaluation, dataset integrity verification, and bounding box visualization.
 
 ### `alerts/` — Alerting & Incident Notification
 Provides structured incident event generation and multi-channel delivery:
@@ -123,10 +111,8 @@ Houses central configuration:
 * **Settings (`settings.py`, `__init__.py`)**: Parameterized thresholds, camera settings, zone radii, and file paths. Re-exported at package root (`import config`).
 * **Zone Schema (`zones.example.yaml`)**: Example declarative YAML configuration for spatial boundaries.
 
-### `datasets/` — Training & Validation Data
-Maintains dataset files isolated by domain:
-* **Images & Labels (`images/`, `labels/`)**: Strictly disjoint train, validation, and test splits.
-* **Dataset Config (`data.yaml`, `metadata.json`, `README.md`)**: Ultralytics YOLO configuration, provenance tracking, and annotation guidelines.
+### `datasets/` — Dataset Recipes
+Holds only the specs in `datasets/specs/`. Images and labels live on Google Drive, not in git.
 
 ### `docs/` — Project Documentation
 Project-wide documentation migrated out of repository root:
@@ -139,7 +125,7 @@ Project-wide documentation migrated out of repository root:
 ### `models/` — Trained Model Checkpoints
 Stores model weights and evaluation documentation:
 * `yolo26n.pt`: Pretrained baseline YOLO model.
-* `elephant_v1/best.pt`: Custom fine-tuned weights for elephant detection.
+* `elephant_v2/best.pt`: Custom fine-tuned weights for elephant detection.
 * `README.md`: Version specifications, benchmark numbers, and deployment guides.
 
 ### `scripts/` — Executable Utilities & Entrypoints

@@ -115,29 +115,6 @@ def check_config() -> str:
         return f"ERROR ({e})"
 
 
-def check_dataset() -> str:
-    try:
-        data_yaml = Path("datasets/elephant/data.yaml")
-        if not data_yaml.exists():
-            return "NOT FOUND"
-
-        train_dir = Path("datasets/elephant/images/train")
-        val_dir = Path("datasets/elephant/images/val")
-        test_dir = Path("datasets/elephant/images/test")
-
-        counts = []
-        for name, d in [("train", train_dir), ("val", val_dir), ("test", test_dir)]:
-            if d.exists():
-                n = len(list(d.glob("*.jpg")))
-                counts.append(f"{name}={n}")
-            else:
-                counts.append(f"{name}=MISSING")
-
-        return f"AVAILABLE ({', '.join(counts)})"
-    except Exception as e:
-        return f"ERROR ({e})"
-
-
 def check_telegram() -> str:
     try:
         from alerts.telegram import is_telegram_configured
@@ -213,7 +190,6 @@ def run_health_check() -> bool:
         ("Model", check_model),
         ("Model Class", check_model_class),
         ("Config", check_config),
-        ("Dataset", check_dataset),
         ("Risk Engine", check_risk_engine),
         ("Health Monitor", check_health_monitor),
         ("Offline Queue", check_offline_queue),

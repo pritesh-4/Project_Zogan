@@ -6,6 +6,8 @@ YOLO26n trained in Colab on the full Ultralytics African Wildlife dataset (CC-BY
 - Training: 50 epochs, 640 px, batch 8, base `yolo26n.pt`.
 - Validation (all 4 classes): precision 0.97, recall 0.89, mAP50 0.96, mAP50-95 0.80.
 
+`elephant_v1` was removed after this comparison; it is in git history before this change.
+
 ## Elephants found at the live threshold (confidence 0.70, IoU 0.5)
 
 | Images not used to train either model | elephant_v1 | elephant_v2 |
