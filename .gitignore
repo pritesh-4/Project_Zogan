@@ -52,6 +52,9 @@ logs/*.jsonl
 /*.jpg
 /*.png
 
+# Per-device settings (template: config/device.example.yaml)
+config/device.yaml
+
 # Local Claude Code settings
 .claude/settings.local.json
 CLAUDE.local.md

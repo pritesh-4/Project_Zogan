@@ -1,0 +1,153 @@
+"""
+Pipeline tests: ai.pipeline.Pipeline driven by FakeCamera and a fake model,
+with no real camera, GPU, display, log files or network.
+"""
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import config
+import ai.pipeline as pipeline_mod
+from ai.pipeline import Pipeline
+from monitoring.test_doubles import FakeCamera
+
+VILLAGE = (config.VILLAGE_CENTER_LAT, config.VILLAGE_CENTER_LON)
+
+
+def _box(cls_id, conf, xyxy, track_id=None):
+    return SimpleNamespace(cls=[cls_id], conf=[conf], xyxy=[xyxy], id=None if track_id is None else [track_id])
+
+
+class FakeModel:
+    """Ultralytics-style model: track() returns one result with the given boxes each call."""
+
+    names = {0: "elephant", 1: "person"}
+
+    def __init__(self, boxes=None, fail=False):
+        self.boxes = boxes or []
+        self.fail = fail
+        self.calls = 0
+
+    def track(self, frame, **kwargs):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("injected inference failure")
+        return [SimpleNamespace(boxes=self.boxes, names=self.names)]
+
+
+@pytest.fixture
+def alerts(monkeypatch):
+    """Captures alerts instead of writing logs or calling Telegram."""
+    sent = {"alerts": [], "dispatched": []}
+    monkeypatch.setattr(pipeline_mod, "trigger_alert", lambda conf, **kw: sent["alerts"].append(kw))
+    monkeypatch.setattr(pipeline_mod, "dispatch_alert", lambda event, **kw: sent["dispatched"].append(event))
+    monkeypatch.setattr(config, "OFFLINE_QUEUE_ENABLED", False)
+    monkeypatch.setattr(config, "CAMERA_RECONNECT_DELAY_SECONDS", 0.0)
+    return sent
+
+
+def make_pipeline(model, camera=None, source="clip.mp4", **kwargs):
+    camera = camera or FakeCamera()
+    kwargs.setdefault("show", False)
+    return Pipeline(
+        model,
+        "fake-model",
+        source,
+        f"test source {source}",
+        conf_thresh=0.7,
+        movement_threshold=10.0,
+        tracker_config="bytetrack.yaml",
+        camera_factory=lambda src: camera,
+        **kwargs,
+    )
+
+
+def test_video_file_stops_at_end_of_stream(alerts):
+    model = FakeModel()
+    p = make_pipeline(model, FakeCamera(fail_after_frames=4))
+    assert p.run() is True
+    assert model.calls == 4
+    assert p.frame_number == 4
+    assert alerts["alerts"] == []
+
+
+def test_max_frames_limits_run(alerts):
+    model = FakeModel()
+    p = make_pipeline(model, max_frames=3)
+    assert p.run() is True
+    assert model.calls == 3
+
+
+def test_confirmed_elephant_near_village_triggers_one_alert(alerts):
+    model = FakeModel([_box(0, 0.95, (100, 100, 300, 300), track_id=7)])
+    p = make_pipeline(model, max_frames=20, sim_lat=VILLAGE[0], sim_lon=VILLAGE[1])
+    assert p.run() is True
+
+    assert p.consecutive_elephant_frames == 20
+    assert p.current_risk_assessment is not None
+    # Cooldown (30s) allows exactly one alert in a short run.
+    assert len(alerts["alerts"]) == 1
+    assert alerts["alerts"][0]["tracked_info"][0]["id"] == 7
+
+
+def test_low_confidence_and_other_classes_are_not_tracked(alerts):
+    model = FakeModel([_box(0, 0.40, (0, 0, 50, 50)), _box(1, 0.99, (10, 10, 90, 90))])
+    p = make_pipeline(model, max_frames=10, sim_lat=VILLAGE[0], sim_lon=VILLAGE[1])
+    p.run()
+    assert p.consecutive_elephant_frames == 0
+    assert p.current_risk_assessment is None
+    assert alerts["alerts"] == []
+
+
+def test_untracked_detections_get_fallback_ids(alerts):
+    p = make_pipeline(FakeModel())
+    dets = p._assign_track_ids(
+        [{"id": None, "bbox": (0, 0, 1, 1), "conf": 0.9}, {"id": 5, "bbox": (0, 0, 1, 1), "conf": 0.9}]
+    )
+    assert [d["id"] for d in dets] == [1, 5]
+
+
+def test_no_sim_mode_skips_risk_and_alerts(alerts):
+    model = FakeModel([_box(0, 0.95, (100, 100, 300, 300), track_id=1)])
+    p = make_pipeline(model, max_frames=10, sim_mode=False)
+    p.run()
+    assert p.consecutive_elephant_frames == 10
+    assert p.current_risk_assessment is None
+    assert alerts["alerts"] == []
+
+
+def test_detector_failure_halts_safely_without_all_clear(alerts):
+    model = FakeModel(fail=True)
+    p = make_pipeline(model)
+    p.consecutive_elephant_frames = 4  # elephant was being followed before the failure
+    assert p.run() is True
+    assert model.calls == config.DETECTOR_MAX_CONSECUTIVE_FAILURES
+    assert p.consecutive_elephant_frames == 4  # not reset to an invented all-clear
+
+
+def test_live_camera_reconnects_after_drop(alerts):
+    cameras = [FakeCamera(fail_after_frames=2), FakeCamera()]
+    model = FakeModel()
+    p = make_pipeline(model, source=0, max_frames=5)
+    p.camera_factory = lambda src: cameras.pop(0) if cameras else FakeCamera()
+    assert p.run() is True
+    assert model.calls == 5
+    assert cameras == []
+
+
+def test_live_camera_gives_up_after_max_reconnects(alerts):
+    model = FakeModel()
+    p = make_pipeline(model, source=0)
+    p.camera_factory = lambda src: FakeCamera(opened=False) if p.camera else FakeCamera(fail_after_frames=1)
+    assert p.run() is True
+    assert model.calls == 1
+
+
+def test_unopened_source_returns_false(alerts):
+    p = make_pipeline(FakeModel(), FakeCamera(opened=False))
+    assert p.run() is False

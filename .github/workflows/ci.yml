@@ -69,34 +69,9 @@ jobs:
         run: |
           python ai/validate_dataset.py
 
-      - name: Run Phase 2 tests (Persistence & Alerting)
+      - name: Run full test suite
         run: |
-          python tests/test_phase2.py
-
-      - name: Run Phase 3.1 tests (Dataset Architecture & Validator)
-        run: |
-          python tests/test_phase3_1.py
-
-      - name: Run Phase 3.2 tests (Dataset Integrity & Split Validation)
-        run: |
-          python tests/test_phase3_2.py
-
-      - name: Run Phase 3.4 tests (Custom Model Detection & Pipeline)
-        run: |
-          python tests/test_phase3_4.py
-
-      - name: Run Phase 4 tests (Object Tracking & Movement Analysis)
-        run: |
-          python tests/test_phase4.py
-
-      - name: Run Phase 5 tests (Geofencing & Risk Engine)
-        run: |
-          python tests/test_phase5.py
-
-      - name: Run Phase 6 tests (Alert Event Logging & Telegram Dispatcher)
-        run: |
-          python tests/test_phase6.py
-          python -m pytest tests/test_alerts.py
+          python -m pytest -q
 
       - name: Run Risk Simulation scenario
         run: |

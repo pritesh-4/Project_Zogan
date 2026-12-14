@@ -468,3 +468,16 @@ if __name__ == "__main__":
     print("\n" + "=" * 65)
     print("🎉 ALL 17 ALERTS TESTS PASSED SUCCESSFULLY!")
     print("=" * 65)
+
+
+# ---------------------------------------------------------------------------
+# Configured log path is honoured (per-device ALERT_LOG_FILE override)
+# ---------------------------------------------------------------------------
+def test_log_alert_defaults_to_configured_log_file(tmp_path, monkeypatch):
+    import config
+    from alerts.event_logger import log_alert
+
+    target = tmp_path / "device_alerts.jsonl"
+    monkeypatch.setattr(config, "ALERT_LOG_FILE", str(target))
+    log_alert(AlertEvent(alert_level="HIGH"))
+    assert json.loads(target.read_text(encoding="utf-8").strip())["alert_level"] == "HIGH"

@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
+import config
 from alerts.models import AlertEvent
 
 DEFAULT_LOG_FILE: str = "logs/alerts.jsonl"
@@ -76,5 +77,5 @@ def log_alert(
     """
     Convenience function to log an alert event using AlertEventLogger.
     """
-    logger = AlertEventLogger(log_file=log_file or DEFAULT_LOG_FILE)
+    logger = AlertEventLogger(log_file=log_file or config.ALERT_LOG_FILE)
     return logger.log(event)

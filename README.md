@@ -192,7 +192,8 @@ graph TD
 
 ### Module Responsibilities
 
-- **`scripts/run_camera.py`**: Main orchestrator. Captures video frames, coordinates inference, updates tracking, evaluates spatial drift, renders the HUD, and triggers alerts.
+- **`ai/pipeline.py`**: `Pipeline` class, the per-frame orchestrator. Captures frames (with camera reconnection), runs inference and tracking, evaluates spatial drift and risk, renders the HUD, and triggers alerts.
+- **`scripts/run_camera.py`**: CLI entry point. Resolves the model and video source, then runs a `Pipeline`.
 - **`ai/detector.py`**: Model abstraction layer encapsulating YOLO loading and inference into clean `Detection` dataclasses.
 - **`ai/model_manager.py`**: Centralized resolution hierarchy: explicit user override $\to$ fine-tuned `elephant_v1` $\to$ fallback training checkpoint $\to$ pretrained COCO baseline.
 - **`ai/tracking.py`**: Multi-object ByteTrack tracker maintaining bounding box centroids, session track IDs, and image-space motion vectors.
@@ -425,9 +426,11 @@ python scripts/run_camera.py --conf 0.75 --thresh-px 15.0
 # Set custom simulated elephant coordinates
 python scripts/run_camera.py --sim-lat 20.1205 --sim-lon 85.1205
 
-# Run headless (without rendering OpenCV GUI windows)
-python scripts/run_camera.py --source clip.mp4 --no-show
+# Run headless (no OpenCV window, e.g. on an edge device); --no-show is an alias
+python scripts/run_camera.py --source clip.mp4 --headless
 ```
+
+**Per-device settings:** copy `config/device.example.yaml` to `config/device.yaml` (git-ignored) or set `ZOGAN_DEVICE_CONFIG=/path/to/device.yaml`. Any setting from `config/settings.py` can be overridden; unknown keys or wrong types stop the program at startup.
 
 ### 3. Spatial Risk Simulation Demo
 
