@@ -168,14 +168,18 @@ def train_custom_model(
     if Path.cwd() != REPO_ROOT:
         os.chdir(REPO_ROOT)
 
-    if not run_preflight_checks(model_path, data_path):
-        sys.exit(1)
-
     # Resolve project directory as absolute path to avoid Ultralytics nested prefixing
     if Path(project_dir).is_absolute():
         resolved_project_dir = Path(project_dir)
     else:
         resolved_project_dir = (REPO_ROOT / project_dir).resolve()
+
+    if resume:
+        t_start = time.time()
+        return finish_training(resume_training(resolved_project_dir, exp_name), resolved_project_dir, exp_name, t_start)
+
+    if not run_preflight_checks(model_path, data_path):
+        sys.exit(1)
 
     print("=" * 60)
     print("🚀 STARTING CUSTOM ELEPHANT MODEL TRAINING")
@@ -195,30 +199,56 @@ def train_custom_model(
 
     t_start = time.time()
 
-    if resume:
-        # Continue an interrupted run (e.g. Colab disconnect) with its original settings.
-        last_weights = resolved_project_dir / exp_name / "weights" / "last.pt"
-        if not last_weights.exists():
-            print(f"❌ Error: --resume given but no checkpoint at {last_weights}")
-            sys.exit(1)
-        print(f"Resuming from checkpoint: {last_weights}")
-        results = YOLO(str(last_weights)).train(resume=True)
-    else:
-        model = YOLO(str(model_path))
-        results = model.train(
-            data=str(data_path),
-            epochs=epochs,
-            imgsz=imgsz,
-            batch=batch,
-            device=device,
-            patience=patience,
-            project=str(resolved_project_dir),
-            name=exp_name,
-            exist_ok=True,
-            save=True,
-            plots=True,
-            verbose=True,
-        )
+    model = YOLO(str(model_path))
+    results = model.train(
+        data=str(data_path),
+        epochs=epochs,
+        imgsz=imgsz,
+        batch=batch,
+        device=device,
+        patience=patience,
+        project=str(resolved_project_dir),
+        name=exp_name,
+        exist_ok=True,
+        save=True,
+        plots=True,
+        verbose=True,
+    )
+    return finish_training(results, resolved_project_dir, exp_name, t_start)
+
+
+def resume_training(project_dir: Path, exp_name: str):
+    """Continues an interrupted run (e.g. Colab disconnect) with the settings saved in its checkpoint."""
+    last_weights = project_dir / exp_name / "weights" / "last.pt"
+    if not last_weights.exists():
+        print(f"❌ Error: --resume given but no checkpoint at {last_weights}")
+        sys.exit(1)
+    model = YOLO(str(last_weights))
+    ckpt = model.ckpt if isinstance(model.ckpt, dict) else {}
+    if ckpt.get("optimizer") is None or ckpt.get("epoch", -1) < 0:
+        # Ultralytics strips resume state when a run finishes; resuming then silently starts a NEW
+        # 100-epoch run on its default coco8 dataset. Refuse instead.
+        print(f"❌ Error: {last_weights} has no resume state: this run already finished (or was not saved mid-run).")
+        print("   Start a new run with a different --name to train further.")
+        sys.exit(1)
+    saved = ckpt.get("train_args", {})
+    print("=" * 60)
+    print(f"🔁 RESUMING: {last_weights}")
+    print(
+        f"Original settings: data={saved.get('data')} epochs={saved.get('epochs')} "
+        f"imgsz={saved.get('imgsz')} batch={saved.get('batch')}"
+    )
+    print("Command-line --data/--model/--epochs/--imgsz/--batch/--device/--patience are ignored when resuming.")
+    print("=" * 60 + "\n")
+    saved_data = saved.get("data")
+    if saved_data and not Path(saved_data).exists():
+        print(f"❌ Error: the run's dataset is missing at {saved_data}. Restore it to that path, then resume.")
+        sys.exit(1)
+    return model.train(resume=True)
+
+
+def finish_training(results, resolved_project_dir: Path, exp_name: str, t_start: float) -> Path:
+    """Locates best weights, copies them to models/<exp_name>/ and prints a summary."""
 
     t_duration = time.time() - t_start
     mins = int(t_duration // 60)

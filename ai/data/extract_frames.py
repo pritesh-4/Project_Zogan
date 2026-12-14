@@ -52,10 +52,14 @@ def guess_domain(frame: np.ndarray) -> str:
 
 
 def group_id(video: Path) -> str:
-    """Stable ID for a video on any machine: name plus a hash of its size and first 1 MB of content."""
-    sha = hashlib.sha1(str(video.stat().st_size).encode("utf-8"))
-    with open(video, "rb") as f:
-        sha.update(f.read(1 << 20))
+    """Stable ID for a video on any machine: name plus a hash of its size and first, middle and last 1 MB."""
+    chunk = 1 << 20
+    size = video.stat().st_size
+    sha = hashlib.sha1(str(size).encode("utf-8"))
+    with open(video, "rb") as f:  # sampling, not hashing GBs: different recordings differ in content somewhere
+        for offset in (0, max(0, size // 2 - chunk // 2), max(0, size - chunk)):
+            f.seek(offset)
+            sha.update(f.read(chunk))
     digest = sha.hexdigest()[:8]
     return f"{video.stem}-{digest}"
 

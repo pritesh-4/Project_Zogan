@@ -143,7 +143,11 @@ def remap_labels(label_file: Path, class_map: Dict[int, Optional[int]]) -> List[
 
 def build(spec: dict, out_dir: Path, overwrite: bool = False) -> dict:
     ratios = spec.get("splits", DEFAULT_RATIOS)
-    if set(ratios) != set(SPLITS) or abs(sum(ratios.values()) - 1.0) > 1e-6:
+    if (
+        set(ratios) != set(SPLITS)
+        or any(not isinstance(v, (int, float)) or not 0 <= v <= 1 for v in ratios.values())
+        or abs(sum(ratios.values()) - 1.0) > 1e-6
+    ):
         raise ValueError(f"splits must define {SPLITS} summing to 1.0, got {ratios}")
     if out_dir.exists() and any(out_dir.iterdir()):
         if not overwrite:
@@ -175,6 +179,11 @@ def build(spec: dict, out_dir: Path, overwrite: bool = False) -> dict:
         images = sorted(p for p in root.rglob("*") if p.suffix.lower() in IMAGE_EXTS and "images" in p.parts)
         if not images:
             raise FileNotFoundError(f"Source '{name}': no images under an images/ folder in {root}")
+        seen_labels: Dict[Path, Path] = {}
+        for img in images:  # YOLO pairs labels by stem: a.jpg and a.png in one folder would share a.txt
+            other = seen_labels.setdefault(label_path_for(img), img)
+            if other != img:
+                raise ValueError(f"Source '{name}': {other.name} and {img.name} share one label file")
         for img in images:
             meta = manifest.get(img.relative_to(root).as_posix(), {})
             domain = meta.get("domain") or domain_default

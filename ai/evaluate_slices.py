@@ -15,12 +15,18 @@ import sys
 from pathlib import Path
 from typing import Dict, List
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from ai.data.taxonomy import DOMAINS
+
 
 def slice_yamls(dataset: Path) -> Dict[str, Path]:
     """'all' → data.yaml, plus one entry per data_test_<domain>.yaml."""
     out = {"all": dataset / "data.yaml"}
-    for p in sorted(dataset.glob("data_test_*.yaml")):
-        out[p.stem[len("data_test_") :]] = p
+    for domain in DOMAINS:  # known domains only, so no stray file can replace the full-test-set "all" entry
+        p = dataset / f"data_test_{domain}.yaml"
+        if p.is_file():
+            out[domain] = p
     if not out["all"].is_file():
         raise FileNotFoundError(f"No data.yaml in {dataset}")
     return out

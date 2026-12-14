@@ -14,6 +14,7 @@ Usage:
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 from typing import Dict, Optional
@@ -64,19 +65,26 @@ def autolabel(
     labels_dir.mkdir(parents=True, exist_ok=True)
     (labels_dir / "classes.txt").write_text("\n".join(CLASSES) + "\n", encoding="utf-8")
 
-    model = YOLO(model_path)
-    class_map = build_class_map(model.names)
     all_images = sorted(p for p in images_dir.iterdir() if p.suffix.lower() in IMAGE_EXTS)
+    stems = [p.stem for p in all_images]
+    clashes = sorted({s for s in stems if stems.count(s) > 1})
+    if clashes:  # YOLO pairs labels by stem: a.jpg and a.png would share (and overwrite) a.txt
+        raise ValueError(f"Images share a name with different extensions in {images_dir}: {clashes[:10]}")
     images = all_images
     if not overwrite:  # never clobber labels a human may already have corrected
         images = [p for p in all_images if not (labels_dir / f"{p.stem}.txt").exists()]
 
     stats = {"images": 0, "boxes": 0, "empty": 0, "skipped_existing": len(all_images) - len(images)}
+    model = YOLO(model_path)
+    class_map = build_class_map(model.names)
     for i in range(0, len(images), batch):
         chunk = images[i : i + batch]
         for img, result in zip(chunk, model.predict([str(p) for p in chunk], conf=conf, imgsz=imgsz, verbose=False)):
             lines = to_yolo_lines(result.boxes, class_map)
-            (labels_dir / f"{img.stem}.txt").write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+            # Write then rename, so an interrupted run never leaves a partial file that a rerun would skip.
+            tmp = labels_dir / f"{img.stem}.txt.tmp"
+            tmp.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+            os.replace(tmp, labels_dir / f"{img.stem}.txt")
             stats["images"] += 1
             stats["boxes"] += len(lines)
             stats["empty"] += not lines

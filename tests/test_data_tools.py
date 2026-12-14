@@ -324,3 +324,115 @@ def test_group_regex_optional_group_falls_back_to_whole_match(tmp_path):
         groups = sorted({r["group"] for r in csv.DictReader(f)})
     assert "s:None" not in groups
     assert groups == ["s:clip9", "s:seq_"]
+
+
+# ---------------------------------------------------------------------------
+# Regression tests for the remaining Graphify findings
+# ---------------------------------------------------------------------------
+def test_validator_reports_manifest_rows_missing_split(tmp_path):
+    src = tmp_path / "src"
+    _make_source(src, ["elephant"], [("images/a.jpg", ["0 0.5 0.5 0.1 0.1"])])
+    out = tmp_path / "out"
+    build_dataset.build({"sources": [{"name": "s", "path": str(src), "license": "x"}]}, out)
+    with open(out / "manifest.csv", "a", newline="", encoding="utf-8") as f:
+        f.write("images/train/x.jpg\n")  # row with no split / group
+    v = DatasetValidator(out / "data.yaml")
+    assert v.run() is False  # reported, not a TypeError crash
+    assert any("missing group or split" in e for e in v.errors)
+
+
+@pytest.mark.parametrize(
+    "ratios", [{"train": 1.2, "val": -0.2, "test": 0.0}, {"train": 0.5, "val": "0.3", "test": 0.2}]
+)
+def test_invalid_split_ratios_are_rejected(tmp_path, ratios):
+    with pytest.raises(ValueError, match="splits"):
+        build_dataset.build({"splits": ratios, "sources": []}, tmp_path / "out")
+
+
+def test_same_stem_different_extension_is_rejected(tmp_path):
+    src = tmp_path / "src"
+    _make_source(src, ["elephant"], [("images/a.jpg", []), ("images/a.png", [])])
+    with pytest.raises(ValueError, match="share one label file"):
+        build_dataset.build({"sources": [{"name": "s", "path": str(src), "license": "x"}]}, tmp_path / "out")
+    with pytest.raises(ValueError, match="different extensions"):
+        autolabel.autolabel(src / "images", "unused.pt")  # fails before loading any model
+
+
+def test_group_id_differs_when_only_the_end_of_the_file_differs(tmp_path):
+    head = b"\0" * (3 << 20)
+    a, b = tmp_path / "a" / "rec.mp4", tmp_path / "b" / "rec.mp4"
+    for p, tail in ((a, b"AAAA"), (b, b"BBBB")):
+        p.parent.mkdir()
+        p.write_bytes(head + tail)
+    assert extract_frames.group_id(a) != extract_frames.group_id(b)
+
+
+def test_evaluate_slices_ignores_unknown_slice_files(tmp_path):
+    from ai import evaluate_slices
+
+    for name in ("data.yaml", "data_test_all.yaml", "data_test_bogus.yaml", "data_test_night_ir.yaml"):
+        (tmp_path / name).write_text("{}")
+    slices = evaluate_slices.slice_yamls(tmp_path)
+    assert slices == {"all": tmp_path / "data.yaml", "night_ir": tmp_path / "data_test_night_ir.yaml"}
+
+
+class _FakeYOLO:
+    def __init__(self, path, train_args=None):
+        self.path, self.trained = path, False
+        self.ckpt = {"train_args": train_args or {}, "optimizer": {"state": 1}, "epoch": 3}
+
+    def train(self, **kwargs):
+        self.trained = kwargs
+        return SimpleNamespace(save_dir=str(Path(self.path).parent.parent))
+
+
+def _resume_env(tmp_path, monkeypatch, saved_data):
+    from ai import train
+
+    weights = tmp_path / "runs" / "exp" / "weights"
+    weights.mkdir(parents=True)
+    (weights / "last.pt").write_bytes(b"x")
+    (weights / "best.pt").write_bytes(b"x")
+    made = []
+    monkeypatch.setattr(train, "YOLO", lambda p: made.append(_FakeYOLO(p, {"data": str(saved_data)})) or made[-1])
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(train, "REPO_ROOT", tmp_path)
+    return train, made
+
+
+def test_resume_ignores_missing_base_model_and_data_args(tmp_path, monkeypatch):
+    saved = tmp_path / "ds" / "data.yaml"
+    saved.parent.mkdir()
+    saved.write_text("{}")
+    train, made = _resume_env(tmp_path, monkeypatch, saved)
+    best = train.train_custom_model(
+        model_str="no_such_base.pt",
+        data_str="no_such_data.yaml",
+        project_dir=str(tmp_path / "runs"),
+        exp_name="exp",
+        resume=True,
+    )
+    assert made[0].trained == {"resume": True}
+    assert best.name == "best.pt"
+
+
+def test_resume_fails_clearly_when_checkpoint_dataset_is_missing(tmp_path, monkeypatch, capsys):
+    train, made = _resume_env(tmp_path, monkeypatch, tmp_path / "gone" / "data.yaml")
+    with pytest.raises(SystemExit):
+        train.train_custom_model(project_dir=str(tmp_path / "runs"), exp_name="exp", resume=True)
+    assert "dataset is missing" in capsys.readouterr().out
+    assert made[0].trained is False
+
+
+def test_resume_refuses_a_finished_run(tmp_path, monkeypatch, capsys):
+    saved = tmp_path / "ds" / "data.yaml"
+    saved.parent.mkdir()
+    saved.write_text("{}")
+    train, made = _resume_env(tmp_path, monkeypatch, saved)
+    finished = _FakeYOLO("x", {"data": str(saved)})
+    finished.ckpt.update(optimizer=None, epoch=-1)  # what Ultralytics leaves after a completed run
+    monkeypatch.setattr(train, "YOLO", lambda p: finished)
+    with pytest.raises(SystemExit):
+        train.train_custom_model(project_dir=str(tmp_path / "runs"), exp_name="exp", resume=True)
+    assert "already finished" in capsys.readouterr().out
+    assert finished.trained is False

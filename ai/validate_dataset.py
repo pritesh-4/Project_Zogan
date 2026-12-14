@@ -314,7 +314,10 @@ class DatasetValidator:
             if not {"group", "split"} <= set(reader.fieldnames or []):
                 return
             splits_by_group: Dict[str, set] = {}
-            for row in reader:
+            for line_no, row in enumerate(reader, start=2):
+                if not row.get("group") or not row.get("split"):
+                    self.log_error(f"manifest.csv line {line_no}: missing group or split")
+                    continue
                 splits_by_group.setdefault(row["group"], set()).add(row["split"])
         for group, splits in splits_by_group.items():
             if len(splits) > 1:
