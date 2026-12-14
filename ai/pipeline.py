@@ -148,6 +148,11 @@ class SimulatedElephantCoordinates:
 # =============================================================================
 
 
+def is_stream_url(source) -> bool:
+    """True for network sources such as rtsp://, http:// or udp:// URLs."""
+    return isinstance(source, str) and "://" in source
+
+
 def build_health_monitor() -> SystemHealthMonitor:
     return SystemHealthMonitor(
         fps_minimum=config.HEALTH_FPS_MINIMUM_HEALTHY,
@@ -192,7 +197,8 @@ class Pipeline:
         self.model_label = model_label
         self.source = source
         self.source_desc = source_desc
-        self.is_video_file = isinstance(source, str)
+        # Network streams behave like live cameras (reconnect on failure); files end at EOF.
+        self.is_video_file = isinstance(source, str) and not is_stream_url(source)
         self.conf_thresh = conf_thresh
         self.tracker_config = tracker_config
         self.show = show
@@ -379,16 +385,16 @@ class Pipeline:
             )
             self.camera.release()
             time.sleep(config.CAMERA_RECONNECT_DELAY_SECONDS)
-            print(f"[CAMERA RECOVERY] Reconnect attempt {attempt}/{max_attempts} on index {self.source}...")
+            print(f"[CAMERA RECOVERY] Reconnect attempt {attempt}/{max_attempts} on {self.source}...")
             new_cam = self.camera_factory(self.source)
-            if new_cam.isOpened():
-                ok, frame = new_cam.read()
-                if ok:
-                    self.camera = new_cam
-                    self.health.record_camera_open(True, self.source_desc, now=time.time())
-                    self.health.record_frame_read(True, now=time.time())
-                    print(f"[CAMERA RECOVERY SUCCESS] Camera reconnected on attempt {attempt}.")
-                    return frame
+            ok, frame = new_cam.read() if new_cam.isOpened() else (False, None)
+            if ok:
+                self.camera = new_cam
+                self.health.record_camera_open(True, self.source_desc, now=time.time())
+                self.health.record_frame_read(True, now=time.time())
+                print(f"[CAMERA RECOVERY SUCCESS] Camera reconnected on attempt {attempt}.")
+                return frame
+            new_cam.release()  # don't leak a handle per failed attempt
 
         self.health.record_camera_open(False, self.source_desc, now=time.time())
         self._report_health_transition(time.time())

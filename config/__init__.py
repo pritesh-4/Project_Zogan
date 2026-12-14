@@ -10,12 +10,10 @@ Usage:
     import config
     print(config.CONFIDENCE_THRESHOLD)
 
-    from config import settings
-    from config.settings import VILLAGE_RADIUS_METERS
-
 Per-device overrides (config/device.yaml or $ZOGAN_DEVICE_CONFIG) are applied
-to this package's attributes, so always read settings as `config.NAME`;
-`config.settings.NAME` keeps the unmodified defaults.
+to this package's attributes, so always read settings as `config.NAME` at call time.
+`config.settings.NAME` and `from config.settings import NAME` give the
+unmodified defaults and ignore the device file.
 =============================================================================
 """
 
