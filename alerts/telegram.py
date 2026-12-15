@@ -19,12 +19,14 @@ Security & Architecture Rules:
 
 import json
 import os
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
+import config
 from alerts.models import AlertEvent
 
 # Environment variable keys
@@ -33,6 +35,8 @@ ENV_CHAT_ID: str = "TELEGRAM_CHAT_ID"
 
 # Telegram Bot API Endpoint base URL
 TELEGRAM_API_URL_TEMPLATE: str = "https://api.telegram.org/bot{token}/sendMessage"
+TELEGRAM_PHOTO_URL_TEMPLATE: str = "https://api.telegram.org/bot{token}/sendPhoto"
+TELEGRAM_CAPTION_LIMIT: int = 1024  # Bot API limit for photo captions
 
 
 def load_env(env_file: Union[str, Path] = ".env") -> None:
@@ -229,8 +233,54 @@ def send_telegram_message(
 
     url = TELEGRAM_API_URL_TEMPLATE.format(token=token)
     payload = urllib.parse.urlencode({"chat_id": chat_id, "text": message}).encode("utf-8")
+    return _post(url, payload, "application/x-www-form-urlencoded", timeout)
+
+
+def send_telegram_photo(
+    photo_path: Union[str, Path],
+    caption: str,
+    token: Optional[str] = None,
+    chat_id: Optional[str] = None,
+    timeout: float = 20.0,
+) -> Dict[str, Any]:
+    """Sends a JPEG with a caption (sendPhoto). Same result dictionary and fail-safe rules as send_telegram_message."""
+    if not token or not chat_id:
+        env_token, env_chat_id = get_telegram_credentials()
+        token = token or env_token
+        chat_id = chat_id or env_chat_id
+    if not token or not chat_id:
+        return {
+            "success": False,
+            "status": "not_configured",
+            "error": "Telegram credentials missing: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set.",
+        }
+    try:
+        photo = Path(photo_path).read_bytes()
+    except OSError as e:
+        return {"success": False, "status": "photo_error", "error": f"Cannot read photo {photo_path}: {e}"}
+
+    if len(caption) > TELEGRAM_CAPTION_LIMIT:
+        caption = caption[: TELEGRAM_CAPTION_LIMIT - 3] + "..."
+    boundary = uuid.uuid4().hex
+    parts = []
+    for name, value in (("chat_id", str(chat_id)), ("caption", caption)):
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8")
+        )
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{Path(photo_path).name}"\r\n'
+        "Content-Type: image/jpeg\r\n\r\n".encode("utf-8")
+        + photo
+        + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    )
+    url = TELEGRAM_PHOTO_URL_TEMPLATE.format(token=token)
+    return _post(url, b"".join(parts), f"multipart/form-data; boundary={boundary}", timeout)
+
+
+def _post(url: str, payload: bytes, content_type: str, timeout: float) -> Dict[str, Any]:
+    """POSTs to the Bot API and maps every outcome to a result dictionary; never raises."""
     req = urllib.request.Request(url, data=payload, method="POST")
-    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    req.add_header("Content-Type", content_type)
 
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -285,6 +335,10 @@ def send_telegram_alert(
     """
     try:
         msg = format_telegram_message(event)
+        thumb = event.thumbnail_path if isinstance(event, AlertEvent) else event.get("thumbnail_path")
+        # The thumbnail may be gone (disk quota) by the time a queued alert is retried: then send text only.
+        if config.TELEGRAM_SEND_THUMBNAIL and thumb and Path(thumb).is_file():
+            return send_telegram_photo(thumb, msg, token=token, chat_id=chat_id, timeout=max(timeout, 20.0))
         return send_telegram_message(msg, token=token, chat_id=chat_id, timeout=timeout)
     except Exception as e:
         return {

@@ -55,6 +55,10 @@ MIN_BOX_AREA_PIXELS: int = 400
 # Seconds to wait before allowing another alert (prevents spam)
 ALERT_COOLDOWN_SECONDS: int = 30
 
+# Attach the event thumbnail (raw frame at confirmation) to Telegram alerts, so the recipient can see the
+# animal. Falls back to a text alert if the image is missing. Set False on very slow / metered links.
+TELEGRAM_SEND_THUMBNAIL: bool = True
+
 # Duration in seconds to display visual alert banner on screen
 ALERT_BANNER_DURATION_SECONDS: float = 4.0
 
