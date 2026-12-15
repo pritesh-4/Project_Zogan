@@ -586,6 +586,7 @@ def test_secrets_in_error_text_are_redacted_but_the_message_stays_readable():
     snap = json.dumps(monitor.evaluate(now=1.0).to_dict())
     assert "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" not in monitor._last_error_message + snap
     assert "sendMessage failed" in monitor._last_error_message
+    assert monitor._error_history, "the error must be stored for this check to mean anything"
     assert all("AAHdq" not in entry[2] for entry in monitor._error_history)
 
     assert (
@@ -620,3 +621,11 @@ def test_header_json_and_quoted_secrets_are_fully_redacted():
     assert "abc123" not in out and '"chat_id": 5' in out
     out = redact_secrets("password=\"open sesame please\" rejected; secret='two words'")
     assert "sesame" not in out and "please" not in out and "words" not in out and out.endswith("secret='[REDACTED]'")
+
+
+def test_unclosed_quotes_and_other_key_names_are_redacted():
+    from zogan.monitoring.health import redact_secrets
+
+    assert "hunter2" not in redact_secrets('login failed: password="hunter2 extra')
+    assert "abc123" not in redact_secrets("private_key=abc123 could not be parsed")
+    assert "s3cr3t" not in redact_secrets("db_pwd: s3cr3t")

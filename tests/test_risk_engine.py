@@ -587,10 +587,6 @@ def run_all_tests():
     print("=" * 70)
 
 
-if __name__ == "__main__":
-    run_all_tests()
-
-
 def test_single_frame_cap_keeps_score_and_level_consistent():
     engine = RiskEngine(single_frame_risk_cap=RISK_LOW)
     a = engine.evaluate(ZONE_TYPE_PROTECTED, 0.0, TREND_APPROACHING, 1, 0.99, persistence_frames=1)
@@ -605,3 +601,9 @@ def test_minimum_alert_level_includes_everything_at_or_above_it():
     assert not risk_at_least(RISK_HIGH, RISK_CRITICAL)  # a CRITICAL-only camera stays quiet on HIGH
     assert risk_at_least(RISK_MEDIUM, RISK_LOW)  # a LOW minimum no longer drops MEDIUM
     assert risk_at_least("high", "medium")
+
+
+if __name__ == "__main__":  # running the file directly runs every test in it, through pytest
+    import pytest
+
+    raise SystemExit(pytest.main([__file__, "-v"]))

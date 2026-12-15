@@ -26,7 +26,7 @@ from zogan.monitoring.metrics import RollingFPS, RuntimeMetrics
 
 
 # Secrets that can appear inside error text. Each match keeps its label and loses its value.
-_SECRET_KEY = r"[\w-]*(?:token|password|passwd|secret|api[_-]?key|apikey|auth)[\w-]*"
+_SECRET_KEY = r"[\w-]*(?:token|password|passwd|pwd|secret|key|auth|credential|cookie|session)[\w-]*"
 _SECRET_PATTERNS = (
     (re.compile(r"bot\d{5,}:[A-Za-z0-9_-]{20,}"), "bot[REDACTED]"),  # Telegram Bot API URL token
     (re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b"), "[REDACTED]"),  # bare Telegram token
@@ -35,7 +35,7 @@ _SECRET_PATTERNS = (
     (re.compile(r"(?i)\b(authorization[\"']?\s*[=:]\s*[\"']?)(?:(bearer|basic|token)\s+)?[^\s\"',;&]+"), None),
     # key=value, key: value, "key": "value", key='two words'
     (
-        re.compile(r"(?i)\b(" + _SECRET_KEY + r")([\"']?\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|[^\s&,;\"']+)"),
+        re.compile(r"(?i)\b(" + _SECRET_KEY + r")([\"']?\s*[=:]\s*)(\"[^\"]*\"?|'[^']*'?|[^\s&,;\"']+)"),
         None,
     ),
 )

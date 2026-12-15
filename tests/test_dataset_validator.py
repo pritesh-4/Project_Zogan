@@ -183,10 +183,6 @@ def main():
     print("============================================================")
 
 
-if __name__ == "__main__":
-    main()
-
-
 def _make_dataset(root, train="images/train"):
     for split in ("train", "val", "test"):
         (root / "images" / split).mkdir(parents=True, exist_ok=True)
@@ -237,3 +233,9 @@ def test_split_path_that_is_a_file_is_reported_not_a_crash(tmp_path):
     v = DatasetValidator(data)
     assert v.run() is False
     assert any("is a file, not a folder" in e for e in v.errors)
+
+
+if __name__ == "__main__":  # running the file directly runs every test in it, through pytest
+    import pytest
+
+    raise SystemExit(pytest.main([__file__, "-v"]))

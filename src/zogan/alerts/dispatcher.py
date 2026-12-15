@@ -201,7 +201,7 @@ def _execute_remote_attempt(
 
             error_msg = res.get("error") or "Unknown delivery error"
             channels[label] = res.get("status", "failed")
-            if channel == "telegram":
+            if channel == "telegram" and recipient is None:
                 result["telegram_error"] = error_msg
             outcomes.append(DELIVERY_FAILED if crashed else DELIVERY_PENDING)
             if getattr(config, "OFFLINE_QUEUE_ENABLED", True) and active_queue:
