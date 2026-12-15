@@ -109,6 +109,11 @@ TELEGRAM_BUTTONS: bool = True
 TELEGRAM_BOT_MAX_COMMAND_AGE_SECONDS: float = 600.0  # Commands queued while the device was off are not replayed
 # Who acknowledged which incident, when (append-only audit next to the alert log)
 ALERT_ACK_FILE: str = os.path.join("logs", "acks.jsonl")
+# Other people and groups can link to the bot with /subscribe and receive alerts (no buttons, no SYSTEM messages).
+# Alerts reveal where elephants are, so an admin approves each request unless TELEGRAM_SUBSCRIBE_APPROVAL is False.
+TELEGRAM_SUBSCRIPTIONS_ENABLED: bool = True
+TELEGRAM_SUBSCRIBE_APPROVAL: bool = True
+TELEGRAM_SUBSCRIBERS_FILE: str = os.path.join("logs", "telegram_subscribers.json")  # personal data: stays local
 
 # Duration in seconds to display visual alert banner on screen
 ALERT_BANNER_DURATION_SECONDS: float = 4.0

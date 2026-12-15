@@ -106,11 +106,11 @@ def test_verdict_buttons_write_reviews(chat):
     assert bot.offset == 7  # confirmed: Telegram will not resend them
 
 
-def test_strangers_get_nothing_but_their_chat_id(chat):
+def test_strangers_can_only_ask_to_subscribe(chat):
     api = FakeApi([_command("/status", chat_id="999"), _press("rv:f:zogan-e1", chat_id="999", update_id=2)])
     TelegramBot(api=api).poll_once()
     [reply] = api.sent("sendMessage")
-    assert reply["chat_id"] == "999" and reply["text"].endswith("This chat's ID is 999.")
+    assert reply["chat_id"] == "999" and "not linked" in reply["text"] and "/subscribe" in reply["text"]
     assert api.sent("answerCallbackQuery")[0]["text"] == "Not authorised."
     assert not Path(config.ALERT_REVIEW_FILE).exists()
 

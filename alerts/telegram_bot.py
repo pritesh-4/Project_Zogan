@@ -22,7 +22,6 @@ Only one process may poll a bot token at a time; a second gets HTTP 409 and back
 
 import argparse
 import json
-import os
 import sys
 import threading
 import time
@@ -40,26 +39,53 @@ import config
 from alerts.history import load_alerts
 from alerts.messages import local_time, parse_time, render_long
 from alerts.models import AlertEvent
-from alerts.telegram import alert_keyboard, call_api, get_telegram_credentials
+from alerts.subscribers import APPROVED, PENDING, REJECTED, SubscriberStore
+from alerts.telegram import admin_chat_ids, alert_keyboard, call_api, get_telegram_credentials
 
-COMMANDS = [
+# Who may do what. Anyone: learn about the bot and ask to link. Subscribers (approved): read-only views.
+# Admins (TELEGRAM_CHAT_ID / TELEGRAM_EXTRA_CHAT_IDS): everything, including the alert buttons and approvals.
+PUBLIC_COMMANDS = [("help", "What this bot does"), ("subscribe", "Ask to receive elephant alerts")]
+SUBSCRIBER_COMMANDS = [
     ("status", "Device health, model and alert delivery"),
     ("incident", "The elephant incident happening now"),
     ("last", "Latest elephant alert, with photo"),
     ("clip", "Video clip of the latest alert"),
-    ("stats", "Reviewed alerts: real vs false alarms"),
+    ("unsubscribe", "Stop receiving alerts"),
     ("help", "What this bot does"),
 ]
+ADMIN_COMMANDS = [c for c in SUBSCRIBER_COMMANDS if c[0] != "unsubscribe"] + [
+    ("stats", "Reviewed alerts: real vs false alarms"),
+    ("subscribers", "Linked chats and pending requests"),
+    ("remove", "Unlink a chat: /remove <chat id>"),
+]
+COMMANDS = ADMIN_COMMANDS
+ROLE_COMMANDS = {
+    "admin": {c for c, _ in ADMIN_COMMANDS} | {"start"},
+    "subscriber": {c for c, _ in SUBSCRIBER_COMMANDS} | {"start", "subscribe"},
+    None: {"start", "help", "subscribe"},
+}
 VERDICT_CODES = {"e": "elephant", "f": "false_alarm", "u": "unsure"}
 VERDICT_LABELS = {"elephant": "🐘 real elephant", "false_alarm": "❌ false alarm", "unsure": "❔ unsure"}
 VIDEO_LIMIT_BYTES = 49 * 1024 * 1024  # Bot API upload limit is 50 MB
 
 
-def allowed_chat_ids() -> List[str]:
-    """TELEGRAM_CHAT_ID plus TELEGRAM_EXTRA_CHAT_IDS (comma-separated), from the environment."""
-    main = get_telegram_credentials()[1]
-    extra = [c.strip() for c in (os.getenv("TELEGRAM_EXTRA_CHAT_IDS") or "").split(",") if c.strip()]
-    return [c for c in [main, *extra] if c]
+allowed_chat_ids = admin_chat_ids  # older name
+
+
+def role_of(chat_id: str) -> Optional[str]:
+    """'admin', 'subscriber' (approved link request) or None."""
+    if chat_id in admin_chat_ids():
+        return "admin"
+    if config.TELEGRAM_SUBSCRIPTIONS_ENABLED and (SubscriberStore().get(chat_id) or {}).get("status") == APPROVED:
+        return "subscriber"
+    return None
+
+
+def _chat_name(chat: Dict[str, Any], user: Optional[Dict[str, Any]] = None) -> str:
+    if chat.get("title"):
+        return chat["title"]
+    src = user or chat
+    return " ".join(p for p in (src.get("first_name"), src.get("last_name")) if p) or src.get("username") or "?"
 
 
 def _fmt_ts(ts: Optional[float]) -> str:
@@ -95,8 +121,16 @@ class TelegramBot:
     # ------------------------------------------------------------------ lifecycle
 
     def setup(self) -> Dict[str, Any]:
-        """Registers the command menu shown in Telegram's '/' list."""
-        return self.api("setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMMANDS]})
+        """Command menus ('/' list): the public one for everyone, the full one in admin chats."""
+
+        def menu(cmds):
+            return [{"command": c, "description": d} for c, d in cmds]
+
+        public = PUBLIC_COMMANDS if config.TELEGRAM_SUBSCRIPTIONS_ENABLED else [PUBLIC_COMMANDS[0]]
+        res = self.api("setMyCommands", {"commands": menu(public)})
+        for chat_id in admin_chat_ids():
+            self.api("setMyCommands", {"commands": menu(ADMIN_COMMANDS), "scope": {"type": "chat", "chat_id": chat_id}})
+        return res
 
     def start(self) -> "TelegramBot":
         self._thread = threading.Thread(target=self.run_forever, name="zogan_telegram_bot", daemon=True)
@@ -157,17 +191,23 @@ class TelegramBot:
         chat_id = str(msg.get("chat", {}).get("id"))
         if not text.startswith("/"):
             return
-        if chat_id not in allowed_chat_ids():
-            self._reply(chat_id, f"This bot only answers its registered chats. This chat's ID is {chat_id}.")
-            return
         if self.clock() - msg.get("date", 0) > config.TELEGRAM_BOT_MAX_COMMAND_AGE_SECONDS:
             return  # sent while the device was off; answering now would be confusing
-        command = text.split()[0].split("@")[0][1:].lower()
+        words = text.split()
+        command = words[0].split("@")[0][1:].lower()
+        role = role_of(chat_id)
+        allowed = ROLE_COMMANDS[role]
+        if not config.TELEGRAM_SUBSCRIPTIONS_ENABLED:
+            allowed = allowed - {"subscribe", "unsubscribe"}
         handler = getattr(self, f"cmd_{command}", None)
-        if handler is None:
-            self._reply(chat_id, "Unknown command. Send /help for the list.")
+        if handler is None or command not in allowed:
+            if role is None:
+                hint = "Send /subscribe to ask for elephant alerts." if config.TELEGRAM_SUBSCRIPTIONS_ENABLED else ""
+                self._reply(chat_id, f"This chat is not linked to Project Zogan. {hint}".strip())
+            else:
+                self._reply(chat_id, "Unknown command. Send /help for the list.")
             return
-        handler(chat_id)
+        handler(chat_id, {"msg": msg, "args": words[1:], "role": role})
 
     def _handle_button(self, query: Dict[str, Any]) -> None:
         msg = query.get("message") or {}
@@ -175,11 +215,14 @@ class TelegramBot:
         user = query.get("from") or {}
         who = " ".join(p for p in (user.get("first_name"), user.get("last_name")) if p) or user.get("username") or "?"
         data = query.get("data") or ""
-        if chat_id not in allowed_chat_ids():
+        if role_of(chat_id) != "admin":
             self.api("answerCallbackQuery", {"callback_query_id": query.get("id"), "text": "Not authorised."})
             return
 
-        if data.startswith("ack:"):
+        if data.startswith("sub:"):
+            _, decision, target = data.split(":", 2)
+            self._decide(target, decision == "a", who, query.get("id"), chat_id, msg.get("message_id"))
+        elif data.startswith("ack:"):
             incident_id = data[4:]
             active = bool(self.on_ack and self.on_ack(incident_id, who))
             self._audit_ack(incident_id, who, user.get("id"), active)
@@ -216,26 +259,127 @@ class TelegramBot:
 
     # ------------------------------------------------------------------ commands
 
-    def cmd_start(self, chat_id: str) -> None:
-        self.cmd_help(chat_id)
+    def cmd_start(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        self.cmd_help(chat_id, ctx)
 
-    def cmd_help(self, chat_id: str) -> None:
+    def cmd_help(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        role = (ctx or {}).get("role", "admin")
         lines = ["🐘 Project Zogan elephant early warning", f"Camera: {config.DEVICE_ID}"]
         if config.SITE_NAME:
             lines.append(f"Site: {config.SITE_NAME}")
-        lines += ["", "Commands:"] + [f"/{c} - {d}" for c, d in COMMANDS]
-        lines += [
-            "",
-            "Alert buttons:",
-            "✅ Acknowledge - you are handling it; reminders stop, updates and the all-clear still come",
-            "🐘 Real elephant / ❌ False alarm - helps train a better detector. Mark false alarm only if no "
-            "elephant appears anywhere in the clip (/clip).",
-            "",
-            "This is a research prototype, not a certified safety system.",
-        ]
+        if role is None:
+            lines += ["", "This bot sends alerts when a camera sees an elephant near a village."]
+            if config.TELEGRAM_SUBSCRIPTIONS_ENABLED:
+                lines.append("Send /subscribe to ask the operator to link this chat.")
+        else:
+            cmds = ADMIN_COMMANDS if role == "admin" else SUBSCRIBER_COMMANDS
+            lines += ["", "Commands:"] + [f"/{c} - {d}" for c, d in cmds]
+        if role == "admin":
+            lines += [
+                "",
+                "Alert buttons:",
+                "✅ Acknowledge - you are handling it; reminders stop, updates and the all-clear still come",
+                "🐘 Real elephant / ❌ False alarm - helps train a better detector. Mark false alarm only if no "
+                "elephant appears anywhere in the clip (/clip).",
+            ]
+        lines += ["", "This is a research prototype, not a certified safety system. Always follow forest staff."]
         self._reply(chat_id, "\n".join(lines))
 
-    def cmd_status(self, chat_id: str) -> None:
+    # ------------------------------------------------------------------ linking other chats
+
+    def cmd_subscribe(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        role = (ctx or {}).get("role")
+        if role == "admin":
+            self._reply(chat_id, "This is an operator chat: it already receives every alert.")
+            return
+        msg = (ctx or {}).get("msg") or {}
+        chat, user = msg.get("chat") or {}, msg.get("from") or {}
+        store = SubscriberStore()
+        was = (store.get(chat_id) or {}).get("status")
+        status = store.request(chat_id, _chat_name(chat, user), user.get("username"))
+        if status == APPROVED:
+            if was == APPROVED:
+                self._reply(chat_id, "This chat is already linked. Send /unsubscribe to stop alerts.")
+            else:
+                self._welcome(chat_id)
+        elif status == REJECTED:
+            self._reply(chat_id, "An earlier request from this chat was declined. Please contact the operator.")
+        elif was == PENDING:
+            self._reply(chat_id, "Your request is waiting for the operator's approval.")
+        else:
+            self._reply(chat_id, "Request sent. You will get a message here when the operator approves it.")
+            self._notify_admins_of_request(chat_id, store.get(chat_id) or {}, chat.get("type", "private"))
+
+    def _notify_admins_of_request(self, chat_id: str, rec: Dict[str, Any], chat_type: str) -> None:
+        who = rec.get("name", "?") + (f" (@{rec['username']})" if rec.get("username") else "")
+        text = (
+            f"📝 Linking request\n{who}\nChat ID: {chat_id} ({chat_type})\n\n"
+            f"Approve to send them elephant alerts from {config.DEVICE_ID}"
+            + (f" ({config.SITE_NAME})" if config.SITE_NAME else "")
+            + ". Alerts reveal where elephants are: approve only people you trust."
+        )
+        keyboard = {
+            "inline_keyboard": [
+                [
+                    {"text": "✅ Approve", "callback_data": f"sub:a:{chat_id}"},
+                    {"text": "❌ Reject", "callback_data": f"sub:r:{chat_id}"},
+                ]
+            ]
+        }
+        for admin in admin_chat_ids():
+            self._reply(admin, text, reply_markup=keyboard)
+
+    def _decide(self, target: str, approve: bool, who: str, query_id: Any, admin_chat: str, message_id: Any) -> None:
+        rec = SubscriberStore().decide(target, approve, who)
+        if rec is None:
+            self.api("answerCallbackQuery", {"callback_query_id": query_id, "text": "No such request (removed?)."})
+            return
+        verb = "Approved" if approve else "Rejected"
+        self.api("answerCallbackQuery", {"callback_query_id": query_id, "text": f"{verb}."})
+        self._reply(admin_chat, f"{verb}: {rec.get('name')} ({target}) by {who}.", message_id)
+        if approve:
+            self._welcome(target)
+        else:
+            self._reply(target, "Your request to receive Project Zogan alerts was declined.")
+
+    def _welcome(self, chat_id: str) -> None:
+        place = config.DEVICE_ID + (f" ({config.SITE_NAME})" if config.SITE_NAME else "")
+        self._reply(
+            chat_id,
+            f"✅ Linked. This chat will receive elephant alerts from {place}: the first alert, updates when the risk "
+            "rises, reminders and the all-clear.\n\nSend /help for commands, /unsubscribe to stop.\n"
+            "This is a research prototype, not a certified safety system. Always follow forest staff.",
+        )
+
+    def cmd_unsubscribe(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        SubscriberStore().remove(chat_id, reason="unsubscribed")
+        self._reply(chat_id, "Unlinked. This chat will not receive alerts any more. /subscribe to ask again.")
+
+    def cmd_subscribers(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        store = SubscriberStore()
+        lines = ["👥 Linked chats"]
+        for title, status in (("Approved", APPROVED), ("Waiting for approval", PENDING), ("Declined", REJECTED)):
+            chats = store.by_status(status)
+            lines.append(f"\n{title}: {len(chats)}")
+            lines += [
+                f"{cid}  {r.get('name')}" + (f" @{r['username']}" if r.get("username") else "")
+                for cid, r in chats.items()
+            ]
+        lines.append("\nUnlink with /remove <chat id>.")
+        self._reply(chat_id, "\n".join(lines))
+
+    def cmd_remove(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        args = (ctx or {}).get("args") or []
+        if not args:
+            self._reply(chat_id, "Usage: /remove <chat id> (see /subscribers).")
+            return
+        if SubscriberStore().remove(args[0], reason=f"removed by admin chat {chat_id}"):
+            self._reply(chat_id, f"Unlinked {args[0]}.")
+            self._reply(args[0], "This chat was unlinked from Project Zogan alerts by the operator.")
+        else:
+            self._reply(chat_id, f"{args[0]} is not in the list.")
+
+    def cmd_status(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         lines = [f"📟 Status: {config.DEVICE_ID}" + (f" ({config.SITE_NAME})" if config.SITE_NAME else "")]
         st = self.status_provider() if self.status_provider else None
         if st:
@@ -266,7 +410,7 @@ class TelegramBot:
         )
         self._reply(chat_id, "\n".join(lines))
 
-    def cmd_incident(self, chat_id: str) -> None:
+    def cmd_incident(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         inc = self.incident_provider() if self.incident_provider else None
         if not inc:
             text = "No active elephant incident." if self.incident_provider else "Detection is not running here."
@@ -287,7 +431,7 @@ class TelegramBot:
             ),
         )
 
-    def cmd_last(self, chat_id: str) -> None:
+    def cmd_last(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         rec = latest_sighting()
         if not rec:
             self._reply(chat_id, "No alerts recorded yet.")
@@ -295,7 +439,8 @@ class TelegramBot:
         when = parse_time(rec.get("timestamp"))
         # "Latest alert" instead of a DELAYED note: the reader asked for an old message on purpose.
         text = "🕘 Latest alert\n\n" + render_long(rec, now=when.timestamp() if when else None)
-        keyboard = alert_keyboard({**rec, "incident_id": None})  # acknowledging an old incident is meaningless
+        # Buttons only for admins; acknowledging an old incident is meaningless.
+        keyboard = alert_keyboard({**rec, "incident_id": None}) if (ctx or {}).get("role", "admin") == "admin" else None
         thumb = rec.get("thumbnail_path")
         if thumb and Path(thumb).is_file():
             fields = {"chat_id": chat_id, "caption": text[:1024], "reply_markup": keyboard}
@@ -303,7 +448,7 @@ class TelegramBot:
         else:
             self._reply(chat_id, text, reply_markup=keyboard)
 
-    def cmd_clip(self, chat_id: str) -> None:
+    def cmd_clip(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         rec = latest_sighting()
         clip = rec.get("clip_path") if rec else None
         if not clip or not Path(clip).is_file():
@@ -316,7 +461,7 @@ class TelegramBot:
         caption = f"🎥 {rec.get('risk_level', '')} alert, {local_time(when) if when else rec.get('timestamp')}"
         self.api("sendVideo", {"chat_id": chat_id, "caption": caption}, "video", clip, "video/mp4", timeout=120.0)
 
-    def cmd_stats(self, chat_id: str) -> None:
+    def cmd_stats(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         from alerts.review import load_reviews, stats, unique_alerts
 
         per_model = stats(unique_alerts(load_alerts()), load_reviews())
@@ -386,7 +531,10 @@ def main(argv=None) -> int:
         print("Test alert sent." if res.get("success") else f"Failed: {res.get('error')}")
         return 0 if res.get("success") else 1
 
-    print(f"Zogan bot running for chats {allowed_chat_ids()} (Ctrl+C to stop).")
+    print(
+        f"Zogan bot running; operator chats: {len(admin_chat_ids())}, linked chats: "
+        f"{len(SubscriberStore().approved_ids())} (Ctrl+C to stop)."
+    )
     try:
         TelegramBot().run_forever()
     except KeyboardInterrupt:

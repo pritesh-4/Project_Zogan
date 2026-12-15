@@ -24,7 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import config
 from alerts.messages import render_long
@@ -117,6 +117,15 @@ def format_telegram_message(event: Union[AlertEvent, Dict[str, Any]], now: Optio
 
 
 TELEGRAM_METHOD_URL_TEMPLATE: str = "https://api.telegram.org/bot{token}/{method}"
+
+
+def admin_chat_ids() -> List[str]:
+    """The operator's chats: TELEGRAM_CHAT_ID plus TELEGRAM_EXTRA_CHAT_IDS (comma-separated), from the environment."""
+    main = get_telegram_credentials()[1]
+    extra = [c.strip() for c in (os.getenv("TELEGRAM_EXTRA_CHAT_IDS") or "").split(",") if c.strip()]
+    return [c for c in [main, *extra] if c]
+
+
 # Messages that ask a person to act get buttons; the bot (alerts/telegram_bot.py) handles the presses.
 BUTTON_KINDS = (None, "ALERT", "UPDATE", "REMINDER")
 
@@ -299,14 +308,16 @@ def send_telegram_alert(
     token: Optional[str] = None,
     chat_id: Optional[str] = None,
     timeout: float = 10.0,
+    buttons: bool = True,
 ) -> Dict[str, Any]:
     """
-    Formats the given alert event and delivers it via Telegram.
+    Formats the given alert event and delivers it via Telegram. Subscribers get it without buttons (buttons=False).
+
     Guaranteed fail-safe; never crashes the caller.
     """
     try:
         msg = format_telegram_message(event)
-        keyboard = alert_keyboard(event)
+        keyboard = alert_keyboard(event) if buttons else None
         thumb = event.thumbnail_path if isinstance(event, AlertEvent) else event.get("thumbnail_path")
         # The thumbnail may be gone (disk quota) by the time a queued alert is retried: then send text only.
         if config.TELEGRAM_SEND_THUMBNAIL and thumb and Path(thumb).is_file():

@@ -52,7 +52,8 @@ from alerts.models import (
     AlertEvent,
 )
 from alerts.queue import PersistentAlertQueue
-from alerts.telegram import is_telegram_configured, send_telegram_alert
+from alerts.subscribers import SubscriberStore
+from alerts.telegram import admin_chat_ids, is_telegram_configured, send_telegram_alert
 
 # Numeric priority mapping for alert levels
 LEVEL_PRIORITY: Dict[str, int] = {
@@ -118,13 +119,28 @@ def _configured(channel: str) -> bool:
     return CHANNELS[channel][0]()
 
 
-def _recipients(channel: str) -> List[Optional[str]]:
-    return [None] if channel == "telegram" else CHANNELS[channel][2]()
+def _recipients(channel: str, event: AlertEvent) -> List[Optional[str]]:
+    if channel != "telegram":
+        return CHANNELS[channel][2]()
+    # None is the operator's chat; approved subscribers (alerts/subscribers.py) follow, except for device messages.
+    if not config.TELEGRAM_SUBSCRIPTIONS_ENABLED or event.kind == KIND_SYSTEM:
+        return [None]
+    try:
+        admins = set(admin_chat_ids())
+        return [None] + [c for c in SubscriberStore().approved_ids() if c not in admins]
+    except Exception as e:
+        print(f"[ALERT DISPATCHER] Subscriber list unreadable, operator chat only: {e}")
+        return [None]
 
 
 def _send(channel: str, event: AlertEvent, recipient: Optional[str], timeout: float) -> Dict[str, Any]:
     if channel == "telegram":
-        return send_telegram_alert(event, timeout=timeout)
+        if recipient is None:
+            return send_telegram_alert(event, timeout=timeout)
+        res = send_telegram_alert(event, chat_id=recipient, timeout=timeout, buttons=False)
+        if not res.get("success") and "403" in str(res.get("error")):
+            SubscriberStore().remove(recipient, reason="blocked the bot or left the group")
+        return res
     return CHANNELS[channel][1](event, recipient=recipient, timeout=timeout)
 
 
@@ -158,7 +174,7 @@ def _execute_remote_attempt(
                 result["telegram_status"] = "disabled"
             continue
 
-        for recipient in _recipients(channel):
+        for recipient in _recipients(channel, alert_obj):
             label = channel if recipient is None else f"{channel}:{recipient}"
             crashed = False
             if channel == "telegram":
