@@ -1,63 +1,133 @@
-# Roadmap: from prototype to a field-ready edge system
+# Roadmap: an open-source, field-grade elephant early-warning system for rural India
 
-Last updated: 2026-12-15. Update the status column when a phase item ships.
+Last updated: 2026-12-15. Update the status column when an item ships.
 
 ## Goal
 
-"Industry ready" for Zogan means:
+Zogan is open source, but built to the standard that a forest department, an
+NGO or a company would adopt, and simple enough to run in rural India.
 
-1. Measured **false-alarm rate and recall on real footage**, day and night.
-2. Runs **unattended on edge hardware for weeks**.
-3. Alerts **reach people without internet**.
-4. **No simulated inputs** anywhere in the decision path.
+North-star targets, measured on held-out field footage and in the pilot:
+
+- **Recall ≥ 95%** on elephants inside the monitored zone, day and night.
+- **< 1 false alarm per camera per week** after sensor fusion.
+- **Detection → alert on a phone in < 30 s**, with no internet (SMS / LoRa).
+- **≥ 30 days unattended on solar**, with remote health checks.
+- **No simulated inputs** in the decision path. Every alert carries its
+  evidence (clip, thumbnail, sensor readings).
+- **Adoptable**: Apache-2.0 code and default model, an install guide, a model
+  card, a privacy policy and an EarthRanger integration.
+
+For comparison, the best published field result in India (TrailGuard AI, West
+Bengal) sent alerts in about 42 s and had night detection as its weak point.
 
 ## Decisions
 
 | Topic | Decision |
 |---|---|
-| Deployment | One edge device per camera, offline, at the forest edge |
-| First deployment | Pilot with 1–5 cameras |
-| Model | **Elephant only** (one class). People, cattle and other animals stay in the data as unlabeled background images |
-| Data | Day RGB video, night IR/thermal, camera-trap stills; stored on Google Drive (`MyDrive/zogan/`), never in git |
-| Training | Google Colab (`notebooks/train_colab.ipynb`) |
-| License | Undecided. Ultralytics is AGPL-3.0, so `ai/detector.Detector` stays the only code that touches the model library |
-| Pace | No deadline; one phase per PR, merged and verified before the next |
+| Purpose | Open source, adoption-grade (forest departments, NGOs, companies), practical in rural areas |
+| Region | India, Asian elephants, forest-edge villages |
+| Model | Elephant only (one class); people, cattle and other animals kept as background negatives |
+| Sensors | Camera (RGB + IR) + low-cost thermal + seismic geophone, fused into one decision |
+| Deployment | One solar-powered edge node per site, offline first; a self-hosted command centre is optional |
+| Detector license | Ship an Apache-2.0 detector (RF-DETR or D-FINE) by default; Ultralytics YOLO (AGPL) stays an optional backend behind `ai/detector.Detector` |
+| Data | Own field footage (with partners) + licensed public data; on Google Drive, never in git |
+| Pace | No deadline. About 16 weeks for stages 1–4; one PR per item |
 
-## Status
+**Open decisions:** relicense the repo code to Apache-2.0 (recommended);
+the edge board (decided by the Track F benchmark); a field partner (forest
+division or NGO) for footage and the pilot.
 
-| Phase | Item | Status |
+## Done so far
+
+| Item | Status |
+|---|---|
+| Codebase prep: `ai/pipeline.py`, `--headless`, `config/device.yaml`, full pytest in CI | Done |
+| Data platform: video → frames, split by video, auto-labeling, dataset builder with licenses | Done |
+| Elephant-only taxonomy with background negatives | Done |
+| Colab training with resume, per-domain slice evaluation (`ai/evaluate_slices.py`) | Done |
+| elephant_v2 (African Wildlife) as the default model | Done |
+| Event clips: pre-/post-event video + thumbnail, disk quota (`ai/event_clips.py`) | Done (branch `phase3-event-clips`) |
+
+## Stage 1 (weeks 1–4): foundations for adoption
+
+| Track | Item | Status |
 |---|---|---|
-| 0 Codebase prep | `ai/pipeline.py` split out, `--headless`, `config/device.yaml`, full pytest in CI, pyproject metadata | Done |
-| 1 Data platform | Video → frames (`ai/data/extract_frames.py`), split by video, auto-labeling, dataset builder with licenses | Done |
-| 1 Data platform | Taxonomy: elephant only, look-alikes as background negatives | Done |
-| 2 Training | Colab notebook with resume, per-domain slice evaluation (`ai/evaluate_slices.py`) | Done |
-| 2 Training | First real dataset spec (`datasets/specs/zogan_v2.yaml`), elephant_v2 as the default model | Done |
-| 2 Training | Video-trained elephant-only model (elephant_v3), compared with v2 before it becomes the default | Waiting on the trained weights |
-| 2 Training | Model registry: a model card per `models/elephant_vN/` and a version pin in config | To do |
-| 2 Training | Promotion rule: a new model replaces the old one only if it wins on the fixed test set in every slice | To do |
-| 3 Edge runtime | Event clips: pre-/post-event video + thumbnail, disk quota (`ai/event_clips.py`) | Done (branch `phase3-event-clips`) |
-| 3 Edge runtime | Choose pilot hardware (recommended: Jetson Orin Nano; second choice Raspberry Pi 5 + Hailo-8L) | Decision needed |
-| 3 Edge runtime | Export ONNX → TensorRT (or Hailo HEF) and benchmark FPS and latency on the device | To do, after hardware |
-| 3 Edge runtime | Day/night handling: one model for both domains or switch on the IR signal (decide from slice metrics) | To do |
-| 3 Edge runtime | Unattended operation: systemd service with auto-restart, health heartbeat, disk/thermal checks, log rotation | To do |
-| 4 Alerts | SMS through a GSM modem, behind the same dispatcher as Telegram | To do |
-| 4 Alerts | Optional siren/strobe via GPIO on CRITICAL only, with a manual mute | To do |
-| 4 Alerts | Escalation lists per level in `device.yaml`; thumbnail attached to remote alerts | To do |
-| 5 Real geometry | Zone polygons drawn in image space per camera (small calibration tool) replace simulated GPS | To do |
-| 5 Real geometry | Optional ground-plane homography for approximate metres | To do |
-| 6 Pilot | Shadow mode for 2–4 weeks: log everything, alert nobody | To do |
-| 6 Pilot | Measure false alarms per camera per night, recall against ranger reports, detection-to-alert latency; tune thresholds; then switch alerts on | To do |
+| A. License-free model path | Backend interface in `ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | To do |
+| A | Model registry: model card per `models/elephant_vN/`, version pin in `config/settings.py` | To do |
+| A | Promotion rule: a new model wins on the fixed test set in every slice, or it doesn't ship | To do |
+| B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | To do |
+| B | Image-space zones in `ai/geofence.py` replace simulated GPS in the decision path; optional homography to metres | To do |
+| C. Asian elephant data | Field footage with a partner → `extract_frames.py` → teacher auto-labels (Grounding DINO / OWL in `autolabel.py`) → human review | To do |
+| C | `datasets/specs/zogan_v3.yaml`; video-trained elephant_v3, compared with v2 before it becomes the default | Waiting on footage and weights |
 
-## Later (only after the pilot works)
+## Stage 2 (weeks 5–9): the multi-sensor edge node
 
-- Hard-negative loop: false positives and event clips from deployed devices go back into the next dataset version.
-- A small central server (events, clips, dashboard, device health, remote config), once there are more cameras than SSH can manage.
-- OTA model updates using the registry and promotion rule.
-- License decision: buy an Ultralytics enterprise license, or swap `Detector` for an Apache-2.0 detector (e.g. RT-DETR or YOLOX).
+| Track | Item | Status |
+|---|---|---|
+| D. Hardware reference design | Bill of materials in `docs/HARDWARE.md`: board, RGB+IR camera, radiometric thermal module, geophone + ADC, PIR, solar + battery sizing, enclosure | To do |
+| E. Sensor fusion | `sensors/` package: thermal reader, seismic sampler, with fakes in `monitoring/test_doubles.py` | To do |
+| E | Seismic rumble/footfall classifier (MFCC + light classifier, as in published Raspberry Pi work) | To do |
+| E | Fusion layer in front of `ai/risk_engine.py`: seismic says "possible" early, vision/thermal confirms | To do |
+| F. Edge runtime | TensorRT / Hailo export + FPS/latency/power benchmark that decides Jetson Orin Nano vs Pi 5 + Hailo-8 | To do |
+| F | Night via thermal; PIR/seismic wake for power saving | To do |
+| F | systemd watchdog, signed OTA model updates with rollback, disk/thermal/power health, log rotation | To do |
+| F | 24-hour soak test with the network unplugged: no lost events | To do |
 
-## Verification per phase
+## Stage 3 (weeks 10–13): alerts that reach villages
 
-- Every phase: `pytest`, `ruff check .`, `ruff format --check .` and `python ai/simulate_risk.py` stay green. New modules get tests using `monitoring/test_doubles.py` instead of real hardware or time.
-- Phase 2: a new model is promoted only with its slice table beating the current default.
-- Phase 3: the benchmark reports FPS on the device; a 24-hour headless soak test with the network unplugged loses no events.
-- Phase 6: field metrics from the shadow-mode logs.
+| Track | Item | Status |
+|---|---|---|
+| G. Alert channels | GSM modem: SMS plus voice calls (IVR) in local languages (Tamil, Kannada, Malayalam, Odia, Bengali, Assamese) for low-literacy users | To do |
+| G | LoRa for short alert packets between nodes; escalation lists per level in `device.yaml` | To do |
+| G | Thumbnail with Telegram / WhatsApp alerts; everything behind `alerts/dispatcher.py` and the offline queue | To do |
+| H. Command centre | Self-hosted dashboard: events, clips, device health, map | To do |
+| H | EarthRanger connector through Gundi (events + image attachments) | To do |
+| H | Hard-negative loop: event clips and false alarms flow into the next dataset version | To do |
+| I. Trajectory-aware risk | Per-track paths, approach speed and tortuosity features; risk calibrated on pilot data with uncertainty, still explainable | To do |
+
+## Stage 4 (weeks 14–16+): field validation and openness
+
+| Track | Item | Status |
+|---|---|---|
+| J. Pilot | 1–5 nodes in shadow mode for 2–4 weeks with a partner: log everything, alert nobody | To do |
+| J | Measure recall against ranger logs, false alarms per night and latency; tune thresholds; go live | To do |
+| K. Trust & safety | Privacy aligned with India's DPDP Act 2023: blur people in stored clips, retention limits, consent | To do |
+| K | Secure boot, encrypted storage, signed models, threat model | To do |
+| K | Honesty statement: what Zogan can and cannot detect | To do |
+| L. Open release | Open ground-level Asian-elephant RGB + thermal + seismic dataset (licensed, consented) and model card | To do |
+| L | Optional paper (e.g. Conservation Science and Practice, Remote Sensing in Ecology and Conservation) | To do |
+
+## Later research (after the pilot works)
+
+- Individual re-identification from ear patterns, human-in-the-loop (as in ElephantBook).
+- Herd counting; behaviour cues (calves, musth).
+- Randomised multi-modal deterrent trials, with an ethics review. Evidence shows elephants get used to single deterrents, so alerts to people stay primary.
+- Synthetic thermal data to cover rare night conditions.
+- OTA fleet management once there are more nodes than SSH can handle.
+
+## Verification
+
+- Every PR: `pytest`, `ruff check .`, `ruff format --check .` and `python ai/simulate_risk.py` stay green. New sensors are tested through fakes in `monitoring/test_doubles.py`, never real hardware or time.
+- Models: promoted only with a per-slice table beating the current default.
+- Edge: benchmark numbers on the device; the 24-hour network-off soak test.
+- Pilot: the north-star metrics, measured against shadow-mode logs and ranger reports.
+
+## Research basis
+
+What each source changed in this plan:
+
+- TrailGuard AI camera alerts in West Bengal, 266 events, about 42 s alerts, night was the weak spot: [Conservation Science and Practice 2025](https://conbio.onlinelibrary.wiley.com/doi/10.1111/csp2.70186), [preprint](https://www.preprints.org/manuscript/202406.2065/v2), [JICA project page](https://www.jica.go.jp/english/about/dx/goodpractice/dxlab/1570016_68036.html)
+- Forest departments already run thermal AI command centres (Tamil Nadu, Gudalur): [The Better India](https://thebetterindia.com/wildlife/thermal-cameras-elephants-india-human-wildlife-conflict-11728218)
+- Fibre-optic vibration sensing on Indian Railways (Gajraj): [The Better India](https://thebetterindia.com/wildlife/gajraj-ai-indian-railways-elephant-detection-forest-tracks-12256162), [RDSO specification](https://rdso.indianrailways.gov.in/uploads/2024-10-23-Signed%20specification%20EIDS.pdf)
+- Seismic rumble detection on a Raspberry Pi: [arXiv 2312.02831](https://arxiv.org/pdf/2312.02831); long-range seismic event detection: [arXiv 2509.02920](https://arxiv.org/pdf/2509.02920); lightweight call classification: [Sensors 2025](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11768931/)
+- Thermal elephant data gap: [EleThermal / Elemantra](https://arxiv.org/pdf/2310.15012), [InfraNet](https://djdhillxn.github.io/assets/pdf/InfraNet%20-%20AVSS%202025.pdf), [BIRDSAI](https://openaccess.thecvf.com/content_WACV_2020/papers/Bondi_BIRDSAI_A_Dataset_for_Detection_and_Tracking_in_Aerial_Thermal_WACV_2020_paper.pdf), [synthetic thermal](https://arxiv.org/pdf/2609.32944)
+- Apache-2.0 real-time detectors: [RF-DETR paper](https://arxiv.org/html/2511.09554v2), [RF-DETR benchmarks](https://rfdetr.roboflow.com/develop/learn/benchmarks/), [comparison incl. D-FINE](https://blog.roboflow.com/rf-detr-vs-alternatives/); MegaDetector licensing: [model zoo](https://microsoft.github.io/MegaDetector/model_zoo/)
+- Self-hosted camera-trap alerting with open-weight models: [arXiv 2611.18751](https://arxiv.org/pdf/2611.18751)
+- Open-vocabulary teachers for auto-labeling: [DART](https://arxiv.org/pdf/2407.09174), [OpenWildlife](https://arxiv.org/html/2506.19204v1)
+- Movement "staging" before crop incursions: [arXiv 2404.09024](https://arxiv.org/html/2404.09024v2)
+- Edge power: [YOLO26 on Hailo vs Jetson at about 5 W](https://danieldubinsky.github.io/personal-site/case-studies/yolo26-jetson-vs-hailo/)
+- LoRa mesh limits: [WILDLABS discussion](https://wildlabs.net/en/comment/13693)
+- EarthRanger integration: [camera traps via Gundi](https://earthranger-support.helpjuice.com/en_US/camera-traps), [API](https://earthranger-support.helpjuice.com/en_US/earthranger-api)
+- Deterrents and habituation: [strobe barriers, Botswana](https://cambridge.org/core/services/aop-cambridge-core/content/view/S0030605319001182), [review](https://link.springer.com/article/10.1007/s10344-022-01599-2)
+- Individual re-ID: [ElephantBook](https://arxiv.org/pdf/2106.15083)
