@@ -31,6 +31,8 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - `--min-risk` now means "this level or higher": CRITICAL no longer lets HIGH through, and LOW no longer drops MEDIUM.
 - A single-frame detection capped to a lower level also gets a score inside that level.
 - `telegram_sent` in a dispatch result describes the operator chat, not whichever subscriber was sent last.
+- A subscriber is unlinked only when Telegram answers HTTP 403 (blocked or removed), not when "403" appears
+  anywhere in an error message.
 
 ## [0.9.0] - 2026-12-15
 

@@ -140,7 +140,8 @@ def _send(channel: str, event: AlertEvent, recipient: Optional[str], timeout: fl
         if recipient is None:
             return send_telegram_alert(event, timeout=timeout)
         res = send_telegram_alert(event, chat_id=recipient, timeout=timeout, buttons=False)
-        if not res.get("success") and "403" in str(res.get("error")):
+        # Telegram answers 403 Forbidden when the person blocked the bot or the bot left the group.
+        if not res.get("success") and res.get("http_code") == 403:
             SubscriberStore().remove(recipient, reason="blocked the bot or left the group")
         return res
     return CHANNELS[channel].send(event, recipient, timeout)
