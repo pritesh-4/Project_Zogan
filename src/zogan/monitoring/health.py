@@ -26,9 +26,13 @@ from zogan.monitoring.metrics import RollingFPS, RuntimeMetrics
 
 
 # Secrets that can appear inside error text. Each match keeps its label and loses its value.
-# A key is one word run that contains a secret-sounding word. The lookahead checks for the word once per run, and the
+# A key is one word run that contains a secret-sounding word ("key" and "auth" only as whole parts, so KeyError,
+# keyframes and author are left alone). The lookahead checks for the word once per run, and the
 # run itself is matched without nested repeats, so long text costs linear time.
-_SECRET_KEY = r"(?=[\w-]*(?:token|password|passwd|pwd|secret|key|auth|credential|cookie|session))[\w-]+"
+_SECRET_KEY = (
+    r"(?=[\w-]*(?:token|password|passwd|pwd|secret|credential|cookie|authorization|auth(?![a-z])"
+    r"|session[_-]?(?:id|token)|key(?![a-z])))[\w-]+"
+)
 _SECRET_PATTERNS = (
     (re.compile(r"bot\d{5,}:[A-Za-z0-9_-]{20,}"), "bot[REDACTED]"),  # Telegram Bot API URL token
     (re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b"), "[REDACTED]"),  # bare Telegram token
@@ -41,9 +45,7 @@ _SECRET_PATTERNS = (
     (
         # An unquoted value may be several words, and nothing marks where it ends, so it is redacted up to the
         # next separator (& , ;) or the end of the line. (?<![\w-]) starts the key only at the beginning of a word run.
-        re.compile(
-            r"(?i)(?<![\w-])(" + _SECRET_KEY + r")([\"']?\s*[=:]\s*)(\"[^\"]*\"?|'[^']*'?|[^\"'&,;\n][^&,;\n]*)"
-        ),
+        re.compile(r"(?i)(?<![\w-])(" + _SECRET_KEY + r")([\"']?\s*[=:]\s*)(\"[^\"]*\"?|'[^']*'?|[^\"'\n][^&,;\n]*)"),
         None,
     ),
 )

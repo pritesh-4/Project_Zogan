@@ -157,9 +157,12 @@ class DatasetValidator:
         parts = list(img_dir.parts)
         if "images" in parts:
             i = len(parts) - 1 - parts[::-1].index("images")
-            sibling = Path(*parts[:i], "labels", *parts[i + 1 :])
-            if sibling.is_dir() or not default.is_dir():
-                return sibling
+            images_folder = Path(*parts[: i + 1])
+            # An "images" folder that holds the whole dataset (an ancestor of its root) says nothing about labels.
+            if not (images_folder == self.dataset_root or images_folder in self.dataset_root.parents):
+                sibling = Path(*parts[:i], "labels", *parts[i + 1 :])
+                if sibling.is_dir() or not default.is_dir():
+                    return sibling
         return default
 
     def validate_directories(self) -> bool:

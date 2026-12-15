@@ -644,3 +644,16 @@ def test_multiword_values_url_passwords_with_at_and_long_text():
     start = time.perf_counter()
     redact_secrets("key-" * 20000)  # one long hyphenated word run must not take quadratic time
     assert time.perf_counter() - start < 5.0  # linear takes milliseconds; the old pattern took about 30 s
+
+
+def test_ordinary_words_that_contain_key_or_auth_are_left_alone():
+    import time
+
+    from zogan.monitoring.health import redact_secrets
+
+    for text in ("KeyError: 'camera_id'", "keyframes=120", "session_count: 4", "author: Ravi"):
+        assert redact_secrets(text) == text
+    assert "hunter2" not in redact_secrets("password=;hunter2")
+    start = time.perf_counter()
+    redact_secrets("key-" * 20000 + " " + "keyframes-" * 8000)
+    assert time.perf_counter() - start < 5.0

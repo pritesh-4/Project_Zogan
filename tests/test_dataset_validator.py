@@ -256,6 +256,18 @@ def test_labels_beside_a_custom_image_folder_are_found(tmp_path):
     assert not [e for e in v.errors if "label" in e.lower()], v.errors
 
 
+def test_an_images_folder_above_the_dataset_is_not_used_for_labels(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    root = tmp_path / "images" / "my_dataset"  # the whole dataset lives under a folder named "images"
+    data = _make_dataset(root, train="frames/train")  # and this split's path has no "images" of its own
+    (root / "frames" / "train").mkdir(parents=True)
+    (root / "labels" / "train").rmdir()
+    v = DatasetValidator(data)
+    v.run()
+    assert any(str(root / "labels" / "train") in e for e in v.errors), v.errors
+
+
 if __name__ == "__main__":  # running the file directly runs every test in it, through pytest
     import pytest
 
