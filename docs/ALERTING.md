@@ -44,8 +44,41 @@ Behaviour:
 
 ## Channels
 
-### Telegram (existing)
-Create a bot with @BotFather and put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`. Alerts carry the event thumbnail (`TELEGRAM_SEND_THUMBNAIL`). Good for ranger and NGO groups.
+### Telegram: two-way bot
+**Setup**
+1. Create a bot with @BotFather.
+2. Press **Start** in a chat with it (or add it to a group and send a message).
+3. Put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`.
+   - `python alerts/telegram_bot.py --chats` lists the chats that messaged the bot, which is the easy way to find a group's ID (they start with `-`).
+   - Extra chats that may use the bot go in `TELEGRAM_EXTRA_CHAT_IDS` (comma-separated).
+4. Check it with `python alerts/telegram_bot.py --test`, which sends a labelled test alert.
+
+**Buttons on alerts** (`alerts/telegram_bot.py`):
+- **✅ Acknowledge**: someone is handling it.
+  - Reminders for that incident stop; an UPDATE (risk rose) and the ALL CLEAR still come.
+  - Who and when is recorded in `logs/acks.jsonl`.
+- **🐘 Real elephant / ❌ False alarm**: a review verdict in `logs/reviews.jsonl`, the same file `alerts/review.py` uses. False alarms become training negatives.
+  - Mark false alarm only if no elephant appears anywhere in the clip.
+
+Alerts carry the event thumbnail (`TELEGRAM_SEND_THUMBNAIL`).
+
+**Commands:**
+- `/status`: health, camera, detector, FPS, model, delivery queue, current incident.
+- `/incident`: the incident happening now.
+- `/last`: latest alert with photo.
+- `/clip`: video of the latest alert.
+- `/stats`: real vs false alarms per model.
+- `/help`.
+
+**How it runs**
+- The bot long-polls Telegram, so the device needs no public IP or open port.
+- It starts with the pipeline when Telegram is configured (`TELEGRAM_BOT_ENABLED`).
+- `python alerts/telegram_bot.py` runs it without the camera; status then comes from the logs.
+- Only one process may poll a token at a time: stop the standalone bot before starting the camera, or the second one waits (HTTP 409).
+
+**Security**
+- Only the configured chats can use commands or buttons; anyone else is told their chat ID and nothing more.
+- Commands sent while the device was off are not answered later (`TELEGRAM_BOT_MAX_COMMAND_AGE_SECONDS`).
 
 ### ntfy: phone push that rings through Do Not Disturb
 [ntfy](https://github.com/binwiederhier/ntfy) is open-source push notification (Android, iOS, web), free on ntfy.sh or self-hosted.
@@ -107,6 +140,8 @@ All settings are in `config/settings.py` and can be overridden per device in `co
 | `NTFY_SERVER` / `NTFY_TOPIC` | ntfy.sh / empty | ntfy push |
 | `EXOTEL_*`, `ALERT_SMS_*`, `ALERT_VOICE_RECIPIENTS` | empty | SMS and voice |
 | `HEARTBEAT_URL` / `HEARTBEAT_INTERVAL_SECONDS` | empty / 300 | Dead-man's switch |
+| `TELEGRAM_BOT_ENABLED` / `TELEGRAM_BUTTONS` | true / true | Two-way bot with the pipeline; buttons on alerts |
+| `ALERT_ACK_FILE` | `logs/acks.jsonl` | Who acknowledged which incident |
 
 Retry and queue settings are in [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md).
 
@@ -114,7 +149,7 @@ Retry and queue settings are in [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md).
 - SMS through a local GSM modem (works with no internet at all).
 - A webhook or CAP 1.2 feed for NDMA's SACHET system and EarthRanger.
 - WhatsApp.
-- Acknowledgement and escalation ("nobody acknowledged in 5 minutes → call the next person").
+- Escalation ("nobody acknowledged in 5 minutes → call the next person"); acknowledgement itself is done.
 - Local-language templates (the mechanism exists; the wording needs native speakers).
 
 These are tracked in [ROADMAP.md](ROADMAP.md), Track G.

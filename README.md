@@ -119,6 +119,7 @@ Project Zogan addresses these issues at a software architecture level:
 | **Telegram Remote Alerting** | **Implemented** | Asynchronous HTTP Bot API delivery with non-blocking error recovery and zero pipeline crashes. Alerts carry the event thumbnail (photo + caption), falling back to text if the image is gone. | `alerts/telegram.py`, `alerts/dispatcher.py` |
 | **System Health & Observability** | **Implemented** | Continuous pipeline telemetry, rolling FPS, frame freshness, and state transition monitoring. | `monitoring/`, `docs/SYSTEM_HEALTH.md` |
 | **Active Model Pin** | **Implemented** | `CUSTOM_MODEL_SHA256` fixes elephant_v2 as the approved weights; a changed file is reported at startup and keeps the detector DEGRADED. Every alert records the model that produced it. | `ai/model_manager.py`, `models/README.md` |
+| **Two-Way Telegram Bot** | **Implemented** | Buttons on alerts: Acknowledge (stops reminders, logged in `logs/acks.jsonl`) and Real elephant / False alarm (review verdicts for retraining). Commands `/status`, `/incident`, `/last`, `/clip`, `/stats`. Long polling, so no public IP needed; only configured chats are answered. | `alerts/telegram_bot.py` ([setup](docs/ALERTING.md)) |
 | **Incident Threads** | **Implemented** | One ALERT per incident, an UPDATE when risk rises, a REMINDER at most every 10 min, an ALL CLEAR after 10 quiet minutes, and SYSTEM messages when the device goes offline or recovers. Every message names the camera, site and local time, and late ones are marked DELAYED. | `alerts/incidents.py`, `alerts/messages.py`, [docs/ALERTING.md](docs/ALERTING.md) |
 | **More Alert Channels** | **Implemented, untested on real accounts** | ntfy phone push (urgent priority rings through Do Not Disturb), Exotel SMS (DLT template) and voice calls, routed per level in `ALERT_ROUTES`; each channel and recipient retries on its own. | `alerts/channels.py` |
 | **Offline-Safe Delivery** | **Implemented** | Failed deliveries are retried by a background worker for up to 6 hours (backoff capped at 5 min), most severe first; bad credentials fail at once; an optional heartbeat URL lets an external monitor detect a dead device. | `alerts/queue.py`, `alerts/dispatcher.py` |
@@ -271,7 +272,8 @@ Elephant_detector/
 │   ├── models.py                  # Structured AlertEvent model and factory function
 │   ├── queue.py                   # Persistent per-delivery retry queue (logs/delivery_queue.jsonl)
 │   ├── review.py                  # Alert review and hard-negative export
-│   └── telegram.py                # Telegram Bot API notification client
+│   ├── telegram.py                # Telegram Bot API client (messages, photos, alert buttons)
+│   └── telegram_bot.py            # Two-way bot: acknowledge / review buttons, /status /last /clip commands
 │
 ├── config/                        # Application configuration and settings
 │   ├── __init__.py                # Re-exports settings for convenient access
