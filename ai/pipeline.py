@@ -47,6 +47,7 @@ from alerts.dispatcher import flush_in_flight
 from alerts.telegram import is_telegram_configured
 from alerts.telegram_bot import TelegramBot
 from alerts.models import DELIVERY_FAILED, DELIVERY_PENDING
+from monitoring.watchdog import SystemdNotifier
 from monitoring import HEALTH_OFFLINE, SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
 
 WINDOW_TITLE = "Elephant Detection & Tracking - Early Warning System"
@@ -332,6 +333,7 @@ class Pipeline:
         self.notifier = IncidentNotifier(send=self._send_remote)
         self.delivery_worker: Optional[DeliveryWorker] = None
         self.bot: Optional[TelegramBot] = None
+        self.watchdog = SystemdNotifier()  # no-op unless run as a systemd Type=notify service
 
         self.health.record_tracker_status(SUBSYSTEM_READY)
         self.health.record_risk_engine_status(SUBSYSTEM_READY)
@@ -375,6 +377,7 @@ class Pipeline:
                 on_ack=lambda incident_id, who: self.notifier.acknowledge(incident_id, who),
                 incident_provider=self.notifier.summary,
             ).start()
+        self.watchdog.ready(f"Watching {self.source_desc}")
         try:
             while True:
                 frame = self._read_frame()
@@ -386,6 +389,7 @@ class Pipeline:
                     break
                 if not self.process_frame(frame):
                     break
+                self.watchdog.ping()  # stops if this loop freezes, and systemd then restarts the service
         except KeyboardInterrupt:
             print("\n[INFO] Keyboard interrupt received. Exiting...")
         except Exception as e:
@@ -398,6 +402,7 @@ class Pipeline:
 
     def close(self) -> None:
         print("[INFO] Releasing video source and closing windows...")
+        self.watchdog.stopping()
         if self.clips is not None:
             self.clips.close()
         if self.camera is not None:

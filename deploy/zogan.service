@@ -1,0 +1,35 @@
+# Project Zogan as a systemd service (Raspberry Pi, Jetson, any Linux box). Starts on boot, restarts after a
+# crash or a lost camera, and is restarted by the watchdog if the video loop freezes. Steps: README, "Run it
+# all the time". Edit the three lines marked EDIT, then:
+#   sudo cp deploy/zogan.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now zogan
+#   journalctl -u zogan -f          # live log
+
+[Unit]
+Description=Project Zogan elephant early warning
+Wants=network-online.target
+After=network-online.target
+# Never stop retrying: on an unattended device a give-up is worse than a restart loop.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+# EDIT: the user that owns the project folder
+User=zogan
+# EDIT: where the project is
+WorkingDirectory=/opt/zogan
+# EDIT: the camera (index, RTSP URL or video file). Credentials in the URL stay on this device.
+ExecStart=/opt/zogan/venv/bin/python scripts/run_camera.py --headless --source rtsp://user:pass@192.168.1.20/stream
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=10
+# Loading the model can take a while on small boards.
+TimeoutStartSec=300
+# No frame processed for this long (a frozen camera read, a deadlock) → systemd restarts the service.
+WatchdogSec=60
+# Give queued alerts a moment to go out on shutdown.
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
