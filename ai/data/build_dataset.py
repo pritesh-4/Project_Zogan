@@ -40,7 +40,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
-from ai.data.taxonomy import CLASS_IDS, CLASSES, DOMAINS, data_yaml_names, map_class_name
+from ai.data.taxonomy import CLASS_IDS, CLASSES, DOMAINS, data_yaml_names, is_background, map_class_name
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 SPLITS = ["train", "val", "test"]
@@ -101,10 +101,12 @@ def build_class_map(
             out[cid] = None if target is None else CLASS_IDS[target]
             continue
         target = map_class_name(name)
-        if target is None:
-            unknown.append(name)
-        else:
+        if target is not None:
             out[cid] = CLASS_IDS[target]
+        elif is_background(name):
+            out[cid] = None
+        else:
+            unknown.append(name)
     if unknown:
         raise ValueError(
             f"Source '{source}': no mapping for classes {unknown}. Add them to class_map "

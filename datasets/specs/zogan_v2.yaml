@@ -17,6 +17,10 @@ splits:
   test: 0.1
 
 sources:
+  # The taxonomy is elephant only: buffalo, rhino, zebra, people and cattle
+  # boxes are dropped automatically and their images kept as background
+  # negatives (ai/data/taxonomy.py BACKGROUND_CLASSES).
+
   # 1,463 images, buffalo/elephant/rhino/zebra, daytime photos (~100 MB).
   # The current Ultralytics release is CC BY 4.0 (de-duplicated, crops grouped).
   - name: african_wildlife
@@ -24,25 +28,16 @@ sources:
     license: CC-BY-4.0
     url: https://docs.ultralytics.com/datasets/detect/african-wildlife
     domain: day
-    class_map:
-      buffalo: other_wildlife
-      rhino: other_wildlife
 
   # Open Images V7 subset (Elephant, Person, Cattle) exported to YOLO with
   # FiftyOne. Annotations CC BY 4.0; images listed as CC BY 2.0 (Google does
-  # not verify every image). Adds varied elephants plus people and cattle
-  # as hard negatives.
+  # not verify every image). Adds varied elephants, plus people and cattle
+  # images as background negatives.
   - name: open_images_v7
     path: /content/drive/MyDrive/zogan/sources/open-images-v7
     license: CC-BY-4.0 (annotations) / CC-BY-2.0 (images)
     url: https://storage.googleapis.com/openimages/web/factsfigures_v7.html
     domain: day
-    class_map:
-      Man: person
-      Woman: person
-      Boy: person
-      Girl: person
-      Bull: cattle
 
   # ---------------------------------------------------------------------------
   # Next stage: these need a converter to YOLO format first (not written yet).

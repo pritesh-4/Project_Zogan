@@ -1,8 +1,8 @@
 """
 Pre-label images with a YOLO model so a human only has to correct boxes.
 
-Model classes are mapped into the Zogan taxonomy (ai/data/taxonomy.py); a
-COCO model such as yolo26n.pt / yolo26x.pt covers all four classes. Output is
+Model classes are mapped into the Zogan taxonomy (ai/data/taxonomy.py, elephant
+only); a COCO model such as yolo26n.pt / yolo26x.pt has an elephant class. Output is
 standard YOLO txt labels plus classes.txt, which CVAT and Label Studio import.
 
 Pre-labels are a starting point, not ground truth: review every image before

@@ -1,8 +1,9 @@
 # Datasets
 
-Candidate public data for the Zogan detector (classes: elephant, person,
-cattle, other_wildlife). Licenses and sizes were checked on the source pages
-on 2026-12-14. Spec: `datasets/specs/zogan_v2.yaml`.
+Candidate public data for the Zogan detector (one class: elephant; people,
+cattle and other animals are kept as unlabeled background images so the model
+learns not to fire on them). Licenses and sizes were checked on the source
+pages on 2026-12-14. Spec: `datasets/specs/zogan_v2.yaml`.
 
 | Source | What | Domain | Size | License | Status |
 |---|---|---|---|---|---|
@@ -33,8 +34,8 @@ SRC = "/content/drive/MyDrive/zogan/sources"
 !pip install -q fiftyone
 import fiftyone as fo, fiftyone.zoo as foz
 CLASSES = ["Elephant", "Person", "Cattle"]
-# Open Images labels many people as Man/Boy/... and some cattle as Bull; keep those
-# boxes too (the spec maps them), or they become unlabeled people and cattle.
+# Person and Cattle images become background negatives; their boxes (and Open Images'
+# Man/Boy/.../Bull) are dropped automatically by build_dataset.py.
 EXPORT = CLASSES + ["Man", "Woman", "Boy", "Girl", "Bull"]
 for split in ["train", "validation"]:
     merged = fo.Dataset()
@@ -54,6 +55,7 @@ train/validation folders only matter for download. Check that a few labels
 look right before building: open some images in CVAT or run `ai/validate_dataset.py`.
 
 Open Images caveat: boxes cover only the classes verified present in each
-image. An image fetched for "Elephant" may contain an unboxed person, and
-that teaches the model to ignore people. Run `ai/data/autolabel.py` on it
-with a COCO model, or spot-check it, if person recall looks low.
+image. An image fetched for "Person" or "Cattle" may contain an unboxed
+elephant, and that teaches the model to ignore elephants. Rare, but spot-check
+the background images, or run `ai/data/autolabel.py` with a COCO model and
+review any elephant it finds.

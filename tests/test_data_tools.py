@@ -14,18 +14,18 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ai.data import autolabel, build_dataset, extract_frames
-from ai.data.taxonomy import CLASS_IDS, map_class_name
+from ai.data.taxonomy import CLASS_IDS, is_background, map_class_name
 from ai.validate_dataset import DatasetValidator
 
 
 # ---------------------------------------------------------------------------
 # taxonomy
 # ---------------------------------------------------------------------------
-def test_taxonomy_maps_coco_and_own_names():
+def test_taxonomy_is_elephant_only_with_known_background():
     assert map_class_name("Elephant") == "elephant"
-    assert map_class_name("cow") == "cattle"
-    assert map_class_name("zebra") == "other_wildlife"
-    assert map_class_name("car") is None
+    assert map_class_name("cow") is None
+    assert is_background("Person") and is_background("zebra")
+    assert not is_background("car")
 
 
 # ---------------------------------------------------------------------------
@@ -100,14 +100,14 @@ class _Tensor(list):
 
 def test_autolabel_maps_coco_classes_and_drops_unknown():
     class_map = autolabel.build_class_map({0: "person", 2: "car", 19: "cow", 20: "elephant"})
-    assert class_map == {0: CLASS_IDS["person"], 19: CLASS_IDS["cattle"], 20: CLASS_IDS["elephant"]}
+    assert class_map == {20: CLASS_IDS["elephant"]}
 
     boxes = SimpleNamespace(
-        cls=_Tensor([20, 2, 0]),
-        xywhn=_Tensor([[0.5, 0.5, 0.2, 0.3], [0.1, 0.1, 0.1, 0.1], [0.9, 1.02, 0.1, 0.2]]),
+        cls=_Tensor([20, 2, 0, 20]),
+        xywhn=_Tensor([[0.5, 0.5, 0.2, 0.3], [0.1, 0.1, 0.1, 0.1], [0.9, 0.9, 0.1, 0.2], [0.9, 1.02, 0.1, 0.2]]),
     )
     lines = autolabel.to_yolo_lines(boxes, class_map)
-    assert lines == ["0 0.500000 0.500000 0.200000 0.300000", "1 0.900000 1.000000 0.100000 0.200000"]
+    assert lines == ["0 0.500000 0.500000 0.200000 0.300000", "0 0.900000 1.000000 0.100000 0.200000"]
 
 
 def test_autolabel_rejects_model_without_known_classes():
@@ -169,7 +169,7 @@ def test_build_dataset_remaps_classes_groups_frames_and_validates(tmp_path):
                 "name": "wild",
                 "path": str(wild),
                 "license": "AGPL-3.0",
-                "class_map": {"buffalo": "other_wildlife", "rhino": None},
+                "class_map": {"rhino": None},  # redundant with the background list; explicit override still works
             },
             {"name": "frames", "path": str(frames), "license": "own"},
         ],
@@ -186,12 +186,14 @@ def test_build_dataset_remaps_classes_groups_frames_and_validates(tmp_path):
         groups.setdefault(r["group"], set()).add(r["split"])
     assert all(len(s) == 1 for s in groups.values()), "a video was split across splits"
 
-    # buffalo→other_wildlife(3), elephant→0, rhino dropped, zebra→other_wildlife(3)
+    # elephant→0; buffalo, rhino and zebra boxes dropped, their images kept as background
     all_labels = [line for p in (out / "labels").rglob("*.txt") for line in p.read_text().splitlines()]
-    assert {line.split()[0] for line in all_labels} <= {"0", "3"}
+    assert {line.split()[0] for line in all_labels} == {"0"}
+    assert len(all_labels) == 3 + 30  # wild: w1, w5, w9 are elephants
+    assert sum(s["negatives"] for s in meta["statistics"].values()) == 10  # 9 look-alikes + empty.jpg
     assert json.loads((out / "metadata.json").read_text())["sources"][0]["license"] == "AGPL-3.0"
     data = yaml.safe_load((out / "data.yaml").read_text())
-    assert data["nc"] == 4 and "path" not in data
+    assert data["nc"] == 1 and data["names"] == {0: "elephant"} and "path" not in data
     slices = sorted(out.glob("test_*.txt"))
     assert slices, "expected at least one per-domain test slice"
     for txt in slices:

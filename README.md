@@ -475,7 +475,7 @@ python ai/train.py --data datasets/zogan_v2/data.yaml --name zogan_v2 --epochs 1
 python ai/evaluate_slices.py --weights runs/detect/zogan_v2/weights/best.pt --dataset datasets/zogan_v2
 ```
 
-Classes: `elephant`, `person`, `cattle`, `other_wildlife`. Every dataset source must declare its license in the spec; AGPL or non-commercial sources limit commercial use of the resulting model.
+Classes: `elephant` only. People, cattle and other animals are kept as unlabeled background images (hard negatives). Every dataset source must declare its license in the spec; AGPL or non-commercial sources limit commercial use of the resulting model.
 
 ---
 

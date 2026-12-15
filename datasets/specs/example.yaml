@@ -4,10 +4,11 @@
 # Build:  python ai/data/build_dataset.py datasets/specs/example.yaml --out /content/datasets/zogan_v2
 #
 # Each source is a folder of images + YOLO labels (labels/ mirrors images/) with
-# class names in data.yaml or classes.txt. Source classes are mapped into the
-# Zogan taxonomy (elephant, person, cattle, other_wildlife). Names the taxonomy
-# already knows (elephant, person, cow, sheep, horse, zebra, ...) map
-# automatically; anything else must be listed in class_map (null drops boxes).
+# class names in data.yaml or classes.txt. The Zogan taxonomy has one class,
+# elephant. Known look-alikes (person, cow, sheep, horse, zebra, buffalo, rhino,
+# ...) have their boxes dropped automatically and their images stay as
+# background negatives; anything else must be listed in class_map
+# (elephant, or null to drop the boxes).
 #
 # Splits are assigned per group (source video / sequence) by hash, so the same
 # group always lands in the same split across dataset versions.
@@ -24,16 +25,13 @@ splits:
   test: 0.1
 
 sources:
-  # Ultralytics African Wildlife (original 4-class download).
+  # Ultralytics African Wildlife (buffalo/elephant/rhino/zebra; only elephants are kept as boxes).
   # https://github.com/ultralytics/assets/releases/download/v0.0.0/african-wildlife.zip
   - name: african_wildlife
     path: /content/drive/MyDrive/zogan/sources/african-wildlife
     license: CC-BY-4.0
     url: https://docs.ultralytics.com/datasets/detect/african-wildlife
     domain: day
-    class_map:
-      buffalo: other_wildlife
-      rhino: other_wildlife
 
   # Frames from your own videos: extract_frames.py → autolabel.py → corrected in
   # CVAT / Label Studio. manifest.csv from extract_frames supplies group + domain.
