@@ -186,6 +186,14 @@ ALERT_RETRY_BASE_DELAY_SECONDS: float = 2.0  # Initial exponential backoff delay
 ALERT_RETRY_BACKOFF_FACTOR: float = 2.0  # Exponential multiplier (2.0s, 4.0s, 8.0s)
 ALERT_DELIVERY_TIMEOUT_SECONDS: float = 3.0  # Fast timeout so video processing is never blocked
 
+# Event Clips (Phase 3): raw video around each confirmed elephant, for review and training data
+EVENT_CLIPS_ENABLED: bool = True
+EVENT_CLIP_DIR: str = os.path.join(LOG_DIR, "clips")
+EVENT_CLIP_PRE_SECONDS: float = 5.0  # Rolling buffer kept in memory (JPEG-encoded) before the trigger
+EVENT_CLIP_POST_SECONDS: float = 10.0  # Keep recording this long after the elephant was last confirmed
+EVENT_CLIP_MAX_SECONDS: float = 120.0  # Hard cap on one clip's length
+EVENT_CLIP_MAX_DISK_MB: float = 2048.0  # Oldest clips deleted before a new one starts once over this
+
 # Camera Recovery Configuration
 CAMERA_RECONNECT_ENABLED: bool = True
 CAMERA_MAX_RECONNECT_ATTEMPTS: int = 3

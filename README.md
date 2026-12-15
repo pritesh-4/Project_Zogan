@@ -113,6 +113,7 @@ Project Zogan addresses these issues at a software architecture level:
 | **Rule-Based Risk Engine** | **Implemented** | Multi-factor risk scoring (0–100) factoring zone, distance, approach trend, and herd size. | `ai/risk_engine.py` |
 | **Spatial Drift Simulation** | **Simulated** | Dynamic coordinate drift and course adjustment to test geofence transitions without GPS hardware. | `scripts/run_camera.py`, `ai/simulate_risk.py` |
 | **Local JSONL Event Logger** | **Implemented** | Thread-safe, atomic, append-only incident logging to structured JSON Lines. | `alerts/event_logger.py` (`logs/alerts.jsonl`) |
+| **Event Clips** | **Implemented** | Raw video from 5 s before to 10 s after each confirmed elephant, plus a thumbnail; paths go into the alert log; oldest clips deleted past a disk limit. Clips are meant to be labeled as training data. | `ai/event_clips.py` (`logs/clips/`, `EVENT_CLIP_*` in `config/settings.py`) |
 | **Telegram Remote Alerting** | **Implemented** | Asynchronous HTTP Bot API delivery with non-blocking error recovery and zero pipeline crashes. | `alerts/telegram.py`, `alerts/dispatcher.py` |
 | **System Health & Observability** | **Implemented** | Continuous pipeline telemetry, rolling FPS, frame freshness, and state transition monitoring. | `monitoring/`, `docs/SYSTEM_HEALTH.md` |
 | **Alert History CLI** | **Implemented** | Terminal viewer for filtering, querying, and inspecting historical alert incidents. | `alerts/history_cli.py` |

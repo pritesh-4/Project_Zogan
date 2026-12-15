@@ -41,8 +41,9 @@ class FakeModel:
 
 
 @pytest.fixture
-def alerts(monkeypatch):
-    """Captures alerts instead of writing logs or calling Telegram."""
+def alerts(monkeypatch, tmp_path):
+    """Captures alerts instead of writing logs or calling Telegram; event clips go to tmp_path."""
+    monkeypatch.setattr(config, "EVENT_CLIP_DIR", str(tmp_path / "clips"))
     sent = {"alerts": [], "dispatched": []}
     monkeypatch.setattr(pipeline_mod, "trigger_alert", lambda conf, **kw: sent["alerts"].append(kw))
     monkeypatch.setattr(pipeline_mod, "dispatch_alert", lambda event, **kw: sent["dispatched"].append(event))
@@ -93,6 +94,25 @@ def test_confirmed_elephant_near_village_triggers_one_alert(alerts):
     # Cooldown (30s) allows exactly one alert in a short run.
     assert len(alerts["alerts"]) == 1
     assert alerts["alerts"][0]["tracked_info"][0]["id"] == 7
+
+    # The confirmed elephant started an event clip, and the alert points at it.
+    clip = alerts["alerts"][0]["clip"]
+    assert clip and Path(clip["clip_path"]).is_file() and Path(clip["thumbnail_path"]).is_file()
+    assert Path(clip["clip_path"]).parent == Path(config.EVENT_CLIP_DIR)
+
+
+def test_no_clip_without_a_confirmed_elephant(alerts):
+    p = make_pipeline(FakeModel([_box(0, 0.40, (0, 0, 50, 50))]), max_frames=10)
+    p.run()
+    assert not Path(config.EVENT_CLIP_DIR).exists()
+
+
+def test_clip_path_reaches_the_logged_alert_event():
+    from alerts.models import AlertEvent, create_alert_event
+
+    event = create_alert_event(confidence=0.9, clip_path="logs/clips/a.mp4", thumbnail_path="logs/clips/a.jpg")
+    restored = AlertEvent.from_dict(event.to_dict())  # the offline queue round-trips events this way
+    assert (restored.clip_path, restored.thumbnail_path) == ("logs/clips/a.mp4", "logs/clips/a.jpg")
 
 
 def test_low_confidence_and_other_classes_are_not_tracked(alerts):

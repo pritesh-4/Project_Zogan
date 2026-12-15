@@ -82,3 +82,6 @@ Thumbs.db
 
 # Log files
 *.log
+
+# Event clips recorded at runtime
+logs/clips/

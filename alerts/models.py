@@ -69,6 +69,8 @@ class AlertEvent:
         delivery_attempts: Optional[int] = None,
         last_delivery_attempt: Optional[str] = None,
         delivery_error: Optional[str] = None,
+        clip_path: Optional[str] = None,
+        thumbnail_path: Optional[str] = None,
         extra: Optional[Dict[str, Any]] = None,
     ):
         self.event_id: str = event_id or f"zogan-{uuid.uuid4().hex[:12]}"
@@ -106,6 +108,8 @@ class AlertEvent:
             str(last_delivery_attempt) if last_delivery_attempt is not None else None
         )
         self.delivery_error: Optional[str] = str(delivery_error) if delivery_error is not None else None
+        self.clip_path: Optional[str] = str(clip_path) if clip_path is not None else None
+        self.thumbnail_path: Optional[str] = str(thumbnail_path) if thumbnail_path is not None else None
         self.extra: Dict[str, Any] = extra or {}
 
     @property
@@ -172,6 +176,8 @@ class AlertEvent:
             "delivery_attempts": self.delivery_attempts if self.delivery_attempts > 0 else None,
             "last_delivery_attempt": self.last_delivery_attempt,
             "delivery_error": self.delivery_error,
+            "clip_path": self.clip_path,
+            "thumbnail_path": self.thumbnail_path,
         }
 
         if exclude_none:
@@ -215,6 +221,8 @@ class AlertEvent:
             delivery_attempts=data.get("delivery_attempts", 0),
             last_delivery_attempt=data.get("last_delivery_attempt"),
             delivery_error=data.get("delivery_error"),
+            clip_path=data.get("clip_path"),
+            thumbnail_path=data.get("thumbnail_path"),
         )
 
     def __repr__(self) -> str:
@@ -244,6 +252,8 @@ def create_alert_event(
     delivery_attempts: Optional[int] = None,
     last_delivery_attempt: Optional[str] = None,
     delivery_error: Optional[str] = None,
+    clip_path: Optional[str] = None,
+    thumbnail_path: Optional[str] = None,
 ) -> AlertEvent:
     """
     Factory function to construct an AlertEvent from detection, tracking,
@@ -330,4 +340,6 @@ def create_alert_event(
         delivery_attempts=delivery_attempts,
         last_delivery_attempt=last_delivery_attempt,
         delivery_error=delivery_error,
+        clip_path=clip_path,
+        thumbnail_path=thumbnail_path,
     )

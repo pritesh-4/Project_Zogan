@@ -21,6 +21,7 @@ from typing import Any, Callable, Optional, Union
 import cv2
 
 import config
+from ai.event_clips import EventClipRecorder
 from ai.geofence import classify_zone, create_default_zones, get_distance_to_protected_zone
 from ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud
 from ai.risk_engine import (
@@ -50,6 +51,7 @@ def trigger_alert(
     risk_info=None,
     health_monitor=None,
     async_delivery=False,
+    clip=None,
 ):
     """
     Prints a terminal notice and dispatches a structured AlertEvent.
@@ -85,11 +87,15 @@ def trigger_alert(
             print(f"   Movement:       {t.get('movement', 'UNKNOWN')}")
     else:
         print(f"   Confidence:     {conf_percent:.1f}%")
+    if clip:
+        print(f"   Event Clip:     {clip['clip_path']}")
     print(f"   Cooldown initiated: {config.ALERT_COOLDOWN_SECONDS}s")
     print("=" * 60 + "\n")
 
     try:
-        event = create_alert_event(confidence=max_confidence, tracked_info=tracked_info, risk_info=risk_info)
+        event = create_alert_event(
+            confidence=max_confidence, tracked_info=tracked_info, risk_info=risk_info, **(clip or {})
+        )
 
         def _record(result):
             if health_monitor and result:
@@ -261,6 +267,17 @@ class Pipeline:
         base_lat = sim_lat if sim_lat is not None else (config.CAMERA_LATITUDE - 0.0020)
         base_lon = sim_lon if sim_lon is not None else (config.CAMERA_LONGITUDE - 0.0020)
         self.sim_coords = SimulatedElephantCoordinates(base_lat, base_lon)
+        self.clips = (
+            EventClipRecorder(
+                config.EVENT_CLIP_DIR,
+                pre_seconds=config.EVENT_CLIP_PRE_SECONDS,
+                post_seconds=config.EVENT_CLIP_POST_SECONDS,
+                max_seconds=config.EVENT_CLIP_MAX_SECONDS,
+                max_disk_mb=config.EVENT_CLIP_MAX_DISK_MB,
+            )
+            if config.EVENT_CLIPS_ENABLED
+            else None
+        )
 
         # Runtime state
         self.fallback_track_id = -1  # negative: never collides with tracker-assigned IDs (1, 2, ...)
@@ -328,6 +345,8 @@ class Pipeline:
 
     def close(self) -> None:
         print("[INFO] Releasing video source and closing windows...")
+        if self.clips is not None:
+            self.clips.close()
         if self.camera is not None:
             self.camera.release()
         if self.show:
@@ -412,6 +431,9 @@ class Pipeline:
         self.prev_frame_time = now
         if delta > 0:
             self.fps = 0.9 * self.fps + 0.1 * (1.0 / delta) if self.fps > 0 else (1.0 / delta)
+
+        if self.clips is not None:
+            self.clips.add_frame(frame, now)  # raw frame, before anything draws on it
 
         if self.frame_number % 30 == 0 and config.OFFLINE_QUEUE_ENABLED:
             self._drain_alert_queue()
@@ -523,6 +545,9 @@ class Pipeline:
     def _assess_risk(self, active_tracks, now: float) -> None:
         found = len(active_tracks) > 0
         self.consecutive_elephant_frames = self.consecutive_elephant_frames + 1 if found else 0
+        # Clips start at detection confirmation, independent of the (simulated) risk path, and extend while it lasts.
+        if found and self.clips is not None and self.consecutive_elephant_frames >= config.REQUIRED_DETECTIONS:
+            self.clips.trigger(now)
 
         if not found:
             self.current_risk_assessment = None
@@ -573,6 +598,7 @@ class Pipeline:
                 risk_info=assessment.to_dict(),
                 health_monitor=self.health,
                 async_delivery=True,
+                clip=self.clips.current if self.clips is not None else None,
             )
             self.event_manager.record_alert(assessment.level, now)
             self.last_alert_time = now

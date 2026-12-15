@@ -350,8 +350,12 @@ def test_end_to_end_tracking_pipeline():
     print(f"  ✓ Annotated visual preview saved to {output_path}")
 
 
-def test_video_replay_option():
+def test_video_replay_option(tmp_path, monkeypatch):
     print("\n--- TEST 14: Video File Replay & CLI Source Option ---")
+    import config
+
+    clip_dir = tmp_path / "clips"
+    monkeypatch.setattr(config, "EVENT_CLIP_DIR", str(clip_dir))
     # Test that elephant_camera.py can be invoked with --source and --no-show
     # Create a 5-frame synthetic test video using elephant.jpg
     fixture_image = str(Path(__file__).resolve().parent / "fixtures" / "elephant.jpg")
@@ -377,6 +381,8 @@ def test_video_replay_option():
     )
     assert success is True, "Video replay execution failed in elephant_camera.py"
     print("  ✓ Video file replay option executed cleanly to completion.")
+    # The real model confirms the elephant on frame 5 (REQUIRED_DETECTIONS), which starts an event clip.
+    assert len(list(clip_dir.glob("*.mp4"))) == 1 and len(list(clip_dir.glob("*.jpg"))) == 1
 
     # Cleanup scratch video
     try:
