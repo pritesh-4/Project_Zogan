@@ -91,7 +91,8 @@ division or NGO) for footage and the pilot.
 | G | Two-way Telegram bot: acknowledge (stops reminders), real / false-alarm review buttons, /status /incident /last /clip /stats | Done |
 | G | Others link to the bot with /subscribe; operator approves; alerts go to every linked chat (`alerts/subscribers.py`) | Done |
 | G | One bot for many cameras: a central hub that the devices report to, with per-site subscriptions | To do |
-| G | Escalation chains (nobody acknowledged in N min → call the next person) | To do |
+| G | Escalation: nobody acknowledged in 5 min → urgent push + voice call to operators (`alerts/incidents.py`) | Done |
+| G | Multi-step escalation chains (next person, then district office) | To do |
 | G | Webhook / CAP 1.2 feed for NDMA SACHET and EarthRanger | To do |
 | G | LoRa for short alert packets between nodes | To do |
 | G | Thumbnail with Telegram alerts, behind `alerts/dispatcher.py` and the offline queue | Done |

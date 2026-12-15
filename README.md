@@ -74,6 +74,7 @@ Alerts are grouped into **incidents**, so people are not spammed:
 | ⬆️ **UPDATE** | Immediately, when the risk rises (HIGH → CRITICAL) |
 | 🔁 **REMINDER** | At most every 10 minutes while the elephant is still there, until someone acknowledges |
 | ✅ **ALL CLEAR** | When no elephant has been seen for 10 minutes |
+| ⏫ **ESCALATION** | Nobody pressed Acknowledge within 5 minutes: once, to operators, as an urgent push and a voice call |
 | 🛠 **SYSTEM** | The camera or detector went offline or recovered (operators only) |
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/RISK_ENGINE.md](docs/RISK_ENGINE.md), [docs/ALERTING.md](docs/ALERTING.md).
@@ -229,7 +230,7 @@ Time: 2026-12-15 18:49 IST
 [ 🐘 Real elephant ] [ ❌ False alarm ]
 ```
 
-- **✅ Acknowledge**: "I'm handling it." Reminders stop; a risk increase and the all-clear still arrive. Who acknowledged is recorded in `logs/acks.jsonl`.
+- **✅ Acknowledge**: "I'm handling it." Reminders stop and no escalation is sent; a risk increase and the all-clear still arrive. Who acknowledged is recorded in `logs/acks.jsonl`.
 - **🐘 Real elephant / ❌ False alarm**: a review verdict (`logs/reviews.jsonl`). False alarms become training examples for the next model (`python alerts/review.py`). Mark "false alarm" only if no elephant appears anywhere in the clip.
 - An alert delivered late (for example after the internet came back) starts with **DELAYED: seen 14:32 IST (47 min ago)**.
 
@@ -353,6 +354,7 @@ All defaults live in `config/settings.py`. Override them per device in `config/d
 | `ALERT_ROUTES` | per level | Which channels get which messages |
 | `ALERT_REMINDER_SECONDS` | 600 | Time between reminders |
 | `ALL_CLEAR_QUIET_SECONDS` | 600 | Quiet time before the all-clear |
+| `ALERT_ESCALATE_AFTER_SECONDS` | 300 | No acknowledgement this long → escalate (0 = off) |
 | `ALERT_MAX_DELIVERY_AGE_SECONDS` | 21600 | How long failed deliveries are retried (6 h) |
 | `TELEGRAM_BOT_ENABLED` | true | Start the bot with the camera |
 | `TELEGRAM_BUTTONS` | true | Acknowledge / review buttons on operator alerts |
@@ -388,7 +390,7 @@ More: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md).
 ## Development
 
 ```bash
-pytest                        # full suite (252 tests)
+pytest                        # full suite (258 tests)
 ruff check .                  # lint
 ruff format --check .         # formatting (CI fails if unformatted; fix with `ruff format .`)
 python ai/simulate_risk.py    # risk-engine scenarios (CI gate)
@@ -411,7 +413,7 @@ Tests never touch real Telegram or your real logs: `tests/conftest.py` replaces 
 
 ## Roadmap
 
-The full plan, with status per item, is [docs/ROADMAP.md](docs/ROADMAP.md). Next up: an Apache-2.0 detector, an Asian-elephant and night dataset, thermal and seismic sensors, edge hardware (Jetson), one bot for many cameras, and escalation chains ("nobody acknowledged in 5 minutes → call the next person").
+The full plan, with status per item, is [docs/ROADMAP.md](docs/ROADMAP.md). Next up: an Apache-2.0 detector, an Asian-elephant and night dataset, thermal and seismic sensors, edge hardware (Jetson), one bot for many cameras, and multi-step escalation chains (first escalation → next person → district office).
 
 ## Contributing
 

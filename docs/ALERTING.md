@@ -35,7 +35,10 @@ ALERT_ROUTES:
   HIGH:      [telegram, ntfy, sms]
   ALL_CLEAR: [telegram, ntfy, sms]
   SYSTEM:    [telegram, ntfy]        # maintenance: keep villagers out of device chatter
+  ESCALATION: [telegram, ntfy, voice] # nobody acknowledged: wake someone up
 ```
+
+**Escalation.** If nobody presses Acknowledge within `ALERT_ESCALATE_AFTER_SECONDS` (5 min) of an incident's first alert, one ⏫ "NOBODY HAS ACKNOWLEDGED" message goes out on the `ESCALATION` route: to operator chats only (with the Acknowledge button), as an urgent ntfy push (priority 5, rings through Do Not Disturb), and as a voice call to `ALERT_VOICE_RECIPIENTS`. It fires once per incident. It is skipped when Telegram or its buttons are off, because then nobody can acknowledge. Set the value to 0 to turn it off.
 
 Behaviour:
 - A channel that is not configured is skipped and shows as `not_configured` in the dispatch log line.
@@ -79,6 +82,7 @@ Alerts carry the event thumbnail (`TELEGRAM_SEND_THUMBNAIL`).
    - Only operators can acknowledge, review, see `/stats`, list `/subscribers`, `/remove <chat id>`, `/broadcast <text>` to every linked chat, or send a `/test` alert.
    - Everyone can send `/id` to see the chat ID and its access level.
 4. Each subscriber is a separate delivery, retried on its own. Someone who blocks the bot or removes it from their group is unlinked automatically.
+   The alert photo is uploaded once; every other chat (and `/last`) gets it by Telegram's file reference, so 30 subscribers cost one upload on a slow uplink.
 
 Alerts reveal where elephants are, and that is useful to poachers too, so approval is on by default (`TELEGRAM_SUBSCRIBE_APPROVAL`). Turning it off makes anyone who finds the bot a subscriber.
 
@@ -150,6 +154,7 @@ All settings are in `config/settings.py` and can be overridden per device in `co
 | `ALERT_UTC_OFFSET_MINUTES` / `ALERT_TIMEZONE_LABEL` | 330 / `IST` | Local time in messages |
 | `ALERT_REMINDER_SECONDS` | 600 | Minimum gap between reminders |
 | `ALL_CLEAR_QUIET_SECONDS` | 600 | Quiet time before ALL CLEAR |
+| `ALERT_ESCALATE_AFTER_SECONDS` | 300 | No acknowledgement this long → one ESCALATION (0 = off) |
 | `SYSTEM_ALERT_MIN_INTERVAL_SECONDS` | 900 | Rate limit for device-health messages |
 | `ALERT_STALE_SECONDS` | 120 | Older than this at send time → DELAYED |
 | `ALERT_ROUTES` | see above | Channels per message |
@@ -168,7 +173,7 @@ Retry and queue settings are in [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md).
 - SMS through a local GSM modem (works with no internet at all).
 - A webhook or CAP 1.2 feed for NDMA's SACHET system and EarthRanger.
 - WhatsApp.
-- Escalation ("nobody acknowledged in 5 minutes → call the next person"); acknowledgement itself is done.
+- Multi-step escalation chains (first escalation → next person → district office); one escalation step is done.
 - Local-language templates (the mechanism exists; the wording needs native speakers).
 
 These are tracked in [ROADMAP.md](ROADMAP.md), Track G.
