@@ -360,7 +360,17 @@ class TelegramBot:
         else:
             self._reply(target, "Your request to receive Project Zogan alerts was declined.")
 
+    def _set_menu(self, chat_id: str, linked: bool) -> None:
+        """Linked chats get their own '/' menu; unlinking returns them to the public one."""
+        scope = {"type": "chat", "chat_id": chat_id}
+        if linked:
+            cmds = [{"command": c, "description": d} for c, d in SUBSCRIBER_COMMANDS]
+            self.api("setMyCommands", {"commands": cmds, "scope": scope})
+        else:
+            self.api("deleteMyCommands", {"scope": scope})
+
     def _welcome(self, chat_id: str) -> None:
+        self._set_menu(chat_id, True)
         place = config.DEVICE_ID + (f" ({config.SITE_NAME})" if config.SITE_NAME else "")
         self._reply(
             chat_id,
@@ -371,6 +381,7 @@ class TelegramBot:
 
     def cmd_unsubscribe(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         SubscriberStore().remove(chat_id, reason="unsubscribed")
+        self._set_menu(chat_id, False)
         self._reply(chat_id, "Unlinked. This chat will not receive alerts any more. /subscribe to ask again.")
 
     def cmd_subscribers(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
@@ -392,6 +403,7 @@ class TelegramBot:
             self._reply(chat_id, "Usage: /remove <chat id> (see /subscribers).")
             return
         if SubscriberStore().remove(args[0], reason=f"removed by admin chat {chat_id}"):
+            self._set_menu(args[0], False)
             self._reply(chat_id, f"Unlinked {args[0]}.")
             self._reply(args[0], "This chat was unlinked from Project Zogan alerts by the operator.")
         else:

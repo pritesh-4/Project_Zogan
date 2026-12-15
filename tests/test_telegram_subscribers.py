@@ -71,6 +71,8 @@ def test_request_is_approved_by_an_admin_and_alerts_reach_the_subscriber(chat, m
     bot.poll_once()
     assert SubscriberStore().approved_ids() == ["555"]
     assert any(m["chat_id"] == "555" and m["text"].startswith("✅ Linked") for m in api.sent("sendMessage"))
+    menus = [f for f in api.sent("setMyCommands") if f.get("scope", {}).get("chat_id") == "555"]
+    assert [c["command"] for c in menus[0]["commands"]][-1] == "help"  # the linked chat gets its own menu
 
     sent = _capture_telegram(monkeypatch)
     res = dispatch_alert(AlertEvent(alert_level="HIGH", kind="ALERT", event_id="zogan-x"), verbose=False)
