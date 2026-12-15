@@ -26,23 +26,35 @@ from zogan.monitoring.metrics import RollingFPS, RuntimeMetrics
 
 
 # Secrets that can appear inside error text. Each match keeps its label and loses its value.
+_SECRET_KEY = r"[\w-]*(?:token|password|passwd|secret|api[_-]?key|apikey|auth)[\w-]*"
 _SECRET_PATTERNS = (
     (re.compile(r"bot\d{5,}:[A-Za-z0-9_-]{20,}"), "bot[REDACTED]"),  # Telegram Bot API URL token
     (re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b"), "[REDACTED]"),  # bare Telegram token
     (re.compile(r"(?<=://)[^/\s:@]+:[^/\s@]+@"), "[REDACTED]@"),  # user:password@ in a URL (RTSP cameras)
+    # Authorization: Bearer <token> / Basic <credentials>: the scheme stays, the credential goes
+    (re.compile(r"(?i)\b(authorization[\"']?\s*[=:]\s*[\"']?)(?:(bearer|basic|token)\s+)?[^\s\"',;&]+"), None),
+    # key=value, key: value, "key": "value", key='two words'
     (
-        re.compile(
-            r"(?i)\b([\w-]*(?:token|password|passwd|secret|api[_-]?key|apikey|auth)[\w-]*)(\s*[=:]\s*)[^\s&,;]+"
-        ),
-        r"\1\2[REDACTED]",
+        re.compile(r"(?i)\b(" + _SECRET_KEY + r")([\"']?\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|[^\s&,;\"']+)"),
+        None,
     ),
 )
+
+
+def _redact_match(m: "re.Match[str]") -> str:
+    groups = m.groups()
+    if len(groups) == 2:  # Authorization header
+        prefix, scheme = groups
+        return f"{prefix}{scheme + ' ' if scheme else ''}[REDACTED]"
+    key, sep, value = groups
+    quote = value[0] if value[:1] in ('"', "'") else ""
+    return f"{key}{sep}{quote}[REDACTED]{quote}"
 
 
 def redact_secrets(text: str) -> str:
     """Removes credentials from free text while keeping the rest of the message readable."""
     for pattern, replacement in _SECRET_PATTERNS:
-        text = pattern.sub(replacement, text)
+        text = pattern.sub(replacement if replacement is not None else _redact_match, text)
     return text
 
 

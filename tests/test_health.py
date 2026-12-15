@@ -609,3 +609,14 @@ def test_alert_delivery_recovers_when_the_offline_queue_drains():
     monitor.record_delivery_result(success=False, error="offline", pending_count=1)
     monitor.update_pending_alerts(0)  # network still down: no proof delivery works again
     assert monitor._alert_delivery_status == ALERT_DELIVERY_DEGRADED
+
+
+def test_header_json_and_quoted_secrets_are_fully_redacted():
+    from zogan.monitoring.health import redact_secrets
+
+    out = redact_secrets("401 with Authorization: Bearer eyJhbGciOi.abc.def")
+    assert "eyJhbGciOi" not in out and out.startswith("401 with Authorization:")
+    out = redact_secrets('{"token": "abc123", "chat_id": 5}')
+    assert "abc123" not in out and '"chat_id": 5' in out
+    out = redact_secrets("password=\"open sesame please\" rejected; secret='two words'")
+    assert "sesame" not in out and "please" not in out and "words" not in out and out.endswith("secret='[REDACTED]'")

@@ -227,3 +227,13 @@ def test_manifest_with_a_byte_order_mark_still_checks_group_leakage(tmp_path):
     v = DatasetValidator(data)
     v.run()
     assert any("Group leakage" in e and "vid1" in e for e in v.errors)
+
+
+def test_split_path_that_is_a_file_is_reported_not_a_crash(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    data = _make_dataset(tmp_path, train="images/train.txt")
+    (tmp_path / "images" / "train.txt").write_text("a list of images\n", encoding="utf-8")
+    v = DatasetValidator(data)
+    assert v.run() is False
+    assert any("is a file, not a folder" in e for e in v.errors)

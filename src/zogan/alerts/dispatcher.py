@@ -523,12 +523,12 @@ class DeliveryWorker:
         url = config.HEARTBEAT_URL
         if not url:
             return
-        if self.last_heartbeat is not None and now - self.last_heartbeat < config.HEARTBEAT_INTERVAL_SECONDS:
+        # A clock that stepped backwards (NTP on a device without an RTC) counts as "due", so pings never stall.
+        if self.last_heartbeat is not None and 0 <= now - self.last_heartbeat < config.HEARTBEAT_INTERVAL_SECONDS:
             return
         # A failed ping is retried after HEARTBEAT_RETRY_SECONDS, not a whole interval later.
-        if self._last_heartbeat_attempt is not None and now - self._last_heartbeat_attempt < min(
-            config.HEARTBEAT_RETRY_SECONDS, config.HEARTBEAT_INTERVAL_SECONDS
-        ):
+        retry = min(config.HEARTBEAT_RETRY_SECONDS, config.HEARTBEAT_INTERVAL_SECONDS)
+        if self._last_heartbeat_attempt is not None and 0 <= now - self._last_heartbeat_attempt < retry:
             return
         try:
             if self.alive is not None and not self.alive():

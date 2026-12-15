@@ -455,3 +455,15 @@ def test_failed_heartbeat_is_retried_soon_not_after_a_full_interval(env, monkeyp
     assert len(pings) == 2 and w.heartbeats_sent == 1
     w.run_once(now=T0 + 200)
     assert len(pings) == 2  # back on the normal interval
+
+
+def test_heartbeat_does_not_stall_when_the_clock_steps_backwards(env, monkeypatch):
+    FlakyTelegram(monkeypatch, down=False)
+    pings = []
+    monkeypatch.setattr(dispatcher, "http_request", lambda url, **kw: pings.append(url) or {"success": True})
+    monkeypatch.setattr(config, "HEARTBEAT_URL", "https://hc.example/ping/abc")
+    monkeypatch.setattr(config, "HEARTBEAT_INTERVAL_SECONDS", 300.0)
+    w = DeliveryWorker(queue=env)
+    w.run_once(now=T0 + 10_000)  # clock far ahead before NTP sync
+    w.run_once(now=T0)  # clock corrected backwards
+    assert len(pings) == 2

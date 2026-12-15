@@ -158,10 +158,12 @@ class DatasetValidator:
             img_dir = self._split_image_dir(split)
             lbl_dir = self.dataset_root / "labels" / split
 
-            if img_dir is not None and not img_dir.exists():
-                self.log_error(f"Missing images directory for split '{split}': {img_dir}")
-            if not lbl_dir.exists():
-                self.log_error(f"Missing labels directory for split '{split}': {lbl_dir}")
+            if img_dir is not None and not img_dir.is_dir():
+                what = "is a file, not a folder" if img_dir.exists() else "is missing"
+                self.log_error(f"Images directory for split '{split}' {what}: {img_dir}")
+            if not lbl_dir.is_dir():
+                what = "is a file, not a folder" if lbl_dir.exists() else "is missing"
+                self.log_error(f"Labels directory for split '{split}' {what}: {lbl_dir}")
 
         return len(self.errors) == 0
 
@@ -170,7 +172,7 @@ class DatasetValidator:
         img_dir = self._split_image_dir(split, report=False)  # validate_directories already reported it
         lbl_dir = self.dataset_root / "labels" / split
 
-        if img_dir is None or not img_dir.exists() or not lbl_dir.exists():
+        if img_dir is None or not img_dir.is_dir() or not lbl_dir.is_dir():
             return
 
         # Collect image files (ignore dotfiles like .gitkeep)
