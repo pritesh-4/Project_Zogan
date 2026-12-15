@@ -44,6 +44,8 @@ from ai.risk_engine import (
 from ai.tracking import DIRECTION_DOWN, DIRECTION_LEFT, DIRECTION_RIGHT, DIRECTION_UP, ElephantTracker
 from alerts import DeliveryWorker, IncidentNotifier, create_alert_event, dispatch_alert, get_alert_queue
 from alerts.dispatcher import flush_in_flight
+from alerts.telegram import is_telegram_configured
+from alerts.telegram_bot import TelegramBot
 from alerts.models import DELIVERY_FAILED, DELIVERY_PENDING
 from monitoring import HEALTH_OFFLINE, SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
 
@@ -329,6 +331,7 @@ class Pipeline:
         self.alerts_dispatched = 0
         self.notifier = IncidentNotifier(send=self._send_remote)
         self.delivery_worker: Optional[DeliveryWorker] = None
+        self.bot: Optional[TelegramBot] = None
 
         self.health.record_tracker_status(SUBSYSTEM_READY)
         self.health.record_risk_engine_status(SUBSYSTEM_READY)
@@ -366,6 +369,12 @@ class Pipeline:
             on_stats=self._on_delivery_stats,
             alive=lambda: self.health.get_snapshot().overall_status != HEALTH_OFFLINE,
         ).start()
+        if config.TELEGRAM_BOT_ENABLED and is_telegram_configured():
+            self.bot = TelegramBot(
+                status_provider=self._bot_status,
+                on_ack=lambda incident_id, who: self.notifier.acknowledge(incident_id, who),
+                incident_provider=self.notifier.summary,
+            ).start()
         try:
             while True:
                 frame = self._read_frame()
@@ -393,6 +402,8 @@ class Pipeline:
             self.clips.close()
         if self.camera is not None:
             self.camera.release()
+        if self.bot is not None:
+            self.bot.stop()
         # Bounded: give queued and in-flight alerts a last chance, without hanging shutdown on a dead link.
         if self.delivery_worker is not None:
             self.delivery_worker.stop()
@@ -516,6 +527,21 @@ class Pipeline:
             )
         else:
             self.health.update_pending_alerts(stats.get("pending_remaining", 0))
+
+    def _bot_status(self) -> dict:
+        """Live figures for the Telegram /status command."""
+        snap = self.health.get_snapshot()
+        return {
+            "health": snap.overall_status,
+            "reason": snap.reasons[0] if snap.reasons and snap.overall_status != "HEALTHY" else None,
+            "camera": snap.input_status,
+            "detector": snap.detector_status,
+            "fps": snap.current_fps,
+            "uptime_min": snap.uptime_seconds / 60,
+            "frames": snap.processed_frames,
+            "model": self.model_label,
+            "geo_mode": self.geo_mode,
+        }
 
     def _send_remote(self, event) -> None:
         """Incident messages that no alert decision carries (ALL_CLEAR, SYSTEM): logged, then sent."""

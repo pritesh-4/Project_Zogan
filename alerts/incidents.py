@@ -4,7 +4,8 @@ instead of a message every cooldown period.
 
   ALERT      first HIGH/CRITICAL decision of an incident
   UPDATE     the level rose above anything already sent (sent at once)
-  REMINDER   still there, same or lower level: at most every ALERT_REMINDER_SECONDS
+  REMINDER   still there, same or lower level: at most every ALERT_REMINDER_SECONDS, until someone
+             acknowledges the incident (Telegram button); UPDATE and ALL_CLEAR are still sent after that
   ALL_CLEAR  no elephant seen for ALL_CLEAR_QUIET_SECONDS after an alerted incident
   SYSTEM     device health (camera/detector offline or recovered), rate-limited per subsystem and status
 
@@ -40,6 +41,8 @@ class IncidentNotifier:
         self.max_sent_level: Optional[str] = None
         self.sequence = 0
         self.camera_id: Optional[str] = None
+        self.acknowledged_by: Optional[str] = None
+        self.acknowledged_at: Optional[float] = None
         self._system_sent: Dict[Tuple[str, str], float] = {}
 
     @property
@@ -62,9 +65,10 @@ class IncidentNotifier:
             self.started_at = now
             self.sequence = 0
             self.camera_id = event.camera_id
+            self.acknowledged_by = self.acknowledged_at = None
         elif LEVEL_PRIORITY.get(level, 3) > LEVEL_PRIORITY.get(self.max_sent_level or "", 0):
             kind = KIND_UPDATE
-        elif now - self.last_sent >= config.ALERT_REMINDER_SECONDS:
+        elif self.acknowledged_by is None and now - self.last_sent >= config.ALERT_REMINDER_SECONDS:
             kind = KIND_REMINDER
         else:
             return None
@@ -75,6 +79,27 @@ class IncidentNotifier:
         self.last_sent = now
         event.kind, event.incident_id, event.sequence = kind, self.incident_id, self.sequence
         return kind
+
+    def acknowledge(self, incident_id: str, by: str, now: Optional[float] = None) -> bool:
+        """Someone is handling it: stop reminders for this incident. False if it is not the active incident."""
+        if incident_id != self.incident_id:
+            return False
+        self.acknowledged_by = by
+        self.acknowledged_at = self.clock() if now is None else now
+        return True
+
+    def summary(self) -> Optional[Dict[str, object]]:
+        """The active incident for status displays, or None."""
+        if not self.active:
+            return None
+        return {
+            "incident_id": self.incident_id,
+            "level": self.max_sent_level,
+            "started_at": self.started_at,
+            "last_seen": self.last_seen,
+            "messages_sent": self.sequence + 1,
+            "acknowledged_by": self.acknowledged_by,
+        }
 
     def tick(self, elephant_seen: bool, now: Optional[float] = None) -> Optional[AlertEvent]:
         """Called every frame. Sends and returns the ALL_CLEAR once the quiet period has passed."""

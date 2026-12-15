@@ -116,11 +116,77 @@ def format_telegram_message(event: Union[AlertEvent, Dict[str, Any]], now: Optio
     return render_long(event, now=now)
 
 
+TELEGRAM_METHOD_URL_TEMPLATE: str = "https://api.telegram.org/bot{token}/{method}"
+# Messages that ask a person to act get buttons; the bot (alerts/telegram_bot.py) handles the presses.
+BUTTON_KINDS = (None, "ALERT", "UPDATE", "REMINDER")
+
+
+def alert_keyboard(event: Union[AlertEvent, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Inline buttons for a sighting: acknowledge the incident, and mark the alert real or false (review loop)."""
+    data = event.to_dict(exclude_none=True) if isinstance(event, AlertEvent) else dict(event)
+    if not config.TELEGRAM_BUTTONS or data.get("kind") not in BUTTON_KINDS or not data.get("event_id"):
+        return None
+    rows = []
+    if data.get("incident_id"):
+        rows.append([{"text": "✅ Acknowledge", "callback_data": f"ack:{data['incident_id']}"[:64]}])
+    rows.append(
+        [
+            {"text": "🐘 Real elephant", "callback_data": f"rv:e:{data['event_id']}"[:64]},
+            {"text": "❌ False alarm", "callback_data": f"rv:f:{data['event_id']}"[:64]},
+        ]
+    )
+    return {"inline_keyboard": rows}
+
+
+def call_api(
+    method: str,
+    fields: Optional[Dict[str, Any]] = None,
+    file_field: Optional[str] = None,
+    file_path: Optional[Union[str, Path]] = None,
+    content_type: str = "application/octet-stream",
+    token: Optional[str] = None,
+    timeout: float = 10.0,
+) -> Dict[str, Any]:
+    """
+    Any Bot API method. Dict/list field values are sent as JSON (reply_markup, commands). With a file, the request
+    is multipart. Same result dictionary and never-raise rule as the other senders; the API's reply is in
+    result["response"]["result"].
+    """
+    token = token or get_telegram_credentials()[0]
+    if not token:
+        return {"success": False, "status": "not_configured", "error": "TELEGRAM_BOT_TOKEN not set."}
+    clean = {
+        k: json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else str(v)
+        for k, v in (fields or {}).items()
+        if v is not None
+    }
+    url = TELEGRAM_METHOD_URL_TEMPLATE.format(token=token, method=method)
+    if not file_field:
+        return _post(url, urllib.parse.urlencode(clean).encode("utf-8"), "application/x-www-form-urlencoded", timeout)
+    try:
+        blob = Path(file_path).read_bytes()
+    except (OSError, TypeError) as e:
+        return {"success": False, "status": "photo_error", "error": f"Cannot read file {file_path}: {e}"}
+    boundary = uuid.uuid4().hex
+    parts = [
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8")
+        for name, value in clean.items()
+    ]
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; filename="{Path(file_path).name}"\r\n'
+        f"Content-Type: {content_type}\r\n\r\n".encode("utf-8")
+        + blob
+        + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    )
+    return _post(url, b"".join(parts), f"multipart/form-data; boundary={boundary}", timeout)
+
+
 def send_telegram_message(
     message: str,
     token: Optional[str] = None,
     chat_id: Optional[str] = None,
     timeout: float = 10.0,
+    reply_markup: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Sends a text message via the Telegram Bot API (sendMessage).
@@ -144,10 +210,8 @@ def send_telegram_message(
             "status": "not_configured",
             "error": "Telegram credentials missing: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set.",
         }
-
-    url = TELEGRAM_API_URL_TEMPLATE.format(token=token)
-    payload = urllib.parse.urlencode({"chat_id": chat_id, "text": message}).encode("utf-8")
-    return _post(url, payload, "application/x-www-form-urlencoded", timeout)
+    fields = {"chat_id": chat_id, "text": message, "reply_markup": reply_markup}
+    return call_api("sendMessage", fields, token=token, timeout=timeout)
 
 
 def send_telegram_photo(
@@ -156,6 +220,7 @@ def send_telegram_photo(
     token: Optional[str] = None,
     chat_id: Optional[str] = None,
     timeout: float = 20.0,
+    reply_markup: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Sends a JPEG with a caption (sendPhoto). Same result dictionary and fail-safe rules as send_telegram_message."""
     if not token or not chat_id:
@@ -168,27 +233,10 @@ def send_telegram_photo(
             "status": "not_configured",
             "error": "Telegram credentials missing: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set.",
         }
-    try:
-        photo = Path(photo_path).read_bytes()
-    except OSError as e:
-        return {"success": False, "status": "photo_error", "error": f"Cannot read photo {photo_path}: {e}"}
-
     if len(caption) > TELEGRAM_CAPTION_LIMIT:
         caption = caption[: TELEGRAM_CAPTION_LIMIT - 3] + "..."
-    boundary = uuid.uuid4().hex
-    parts = []
-    for name, value in (("chat_id", str(chat_id)), ("caption", caption)):
-        parts.append(
-            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8")
-        )
-    parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{Path(photo_path).name}"\r\n'
-        "Content-Type: image/jpeg\r\n\r\n".encode("utf-8")
-        + photo
-        + f"\r\n--{boundary}--\r\n".encode("utf-8")
-    )
-    url = TELEGRAM_PHOTO_URL_TEMPLATE.format(token=token)
-    return _post(url, b"".join(parts), f"multipart/form-data; boundary={boundary}", timeout)
+    fields = {"chat_id": chat_id, "caption": caption, "reply_markup": reply_markup}
+    return call_api("sendPhoto", fields, "photo", photo_path, "image/jpeg", token=token, timeout=timeout)
 
 
 def _post(url: str, payload: bytes, content_type: str, timeout: float) -> Dict[str, Any]:
@@ -258,11 +306,14 @@ def send_telegram_alert(
     """
     try:
         msg = format_telegram_message(event)
+        keyboard = alert_keyboard(event)
         thumb = event.thumbnail_path if isinstance(event, AlertEvent) else event.get("thumbnail_path")
         # The thumbnail may be gone (disk quota) by the time a queued alert is retried: then send text only.
         if config.TELEGRAM_SEND_THUMBNAIL and thumb and Path(thumb).is_file():
-            return send_telegram_photo(thumb, msg, token=token, chat_id=chat_id, timeout=max(timeout, 20.0))
-        return send_telegram_message(msg, token=token, chat_id=chat_id, timeout=timeout)
+            return send_telegram_photo(
+                thumb, msg, token=token, chat_id=chat_id, timeout=max(timeout, 20.0), reply_markup=keyboard
+            )
+        return send_telegram_message(msg, token=token, chat_id=chat_id, timeout=timeout, reply_markup=keyboard)
     except Exception as e:
         return {
             "success": False,

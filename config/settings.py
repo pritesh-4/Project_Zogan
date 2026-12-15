@@ -101,6 +101,14 @@ ALERT_VOICE_RECIPIENTS: list = []
 # Attach the event thumbnail (raw frame at confirmation) to Telegram alerts, so the recipient can see the
 # animal. Falls back to a text alert if the image is missing. Set False on very slow / metered links.
 TELEGRAM_SEND_THUMBNAIL: bool = True
+# Two-way Telegram bot (alerts/telegram_bot.py): buttons on alerts (acknowledge, real / false alarm) and commands
+# (/status, /last, /clip, /stats). It long-polls Telegram, so it needs no public IP. Only TELEGRAM_CHAT_ID and
+# TELEGRAM_EXTRA_CHAT_IDS (.env) may use it. Run one poller per bot token: two would steal each other's updates.
+TELEGRAM_BOT_ENABLED: bool = True
+TELEGRAM_BUTTONS: bool = True
+TELEGRAM_BOT_MAX_COMMAND_AGE_SECONDS: float = 600.0  # Commands queued while the device was off are not replayed
+# Who acknowledged which incident, when (append-only audit next to the alert log)
+ALERT_ACK_FILE: str = os.path.join("logs", "acks.jsonl")
 
 # Duration in seconds to display visual alert banner on screen
 ALERT_BANNER_DURATION_SECONDS: float = 4.0
