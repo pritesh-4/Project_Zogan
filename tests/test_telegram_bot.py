@@ -130,6 +130,7 @@ def test_commands_old_ones_are_ignored(chat, tmp_path, monkeypatch):
             "frames": 5000,
             "model": "elephant_v2 (Custom)",
             "geo_mode": "IMAGE_ZONES",
+            "view": "POOR: fog, dust or smoke since 05:10 IST",
         }
 
     api = FakeApi(
@@ -145,6 +146,7 @@ def test_commands_old_ones_are_ignored(chat, tmp_path, monkeypatch):
     texts = [f["text"] for f in api.sent("sendMessage")]
     assert len(texts) == 4  # the hour-old /status is not answered
     assert "Health: HEALTHY" in texts[0] and "elephant_v2" in texts[0] and "Incident now: CRITICAL" in texts[0]
+    assert "Camera view: POOR: fog, dust or smoke" in texts[0]
     assert "Peak risk: CRITICAL" in texts[1] and "Not acknowledged yet" in texts[1]
     assert "/clip" in texts[2] and "Unknown command" in texts[3]
 

@@ -10,6 +10,9 @@ instead of a message every cooldown period.
   ESCALATION nobody acknowledged within ALERT_ESCALATE_AFTER_SECONDS: once per incident, operators only
   SYSTEM     device health (camera/detector offline or recovered), rate-limited per subsystem and status
 
+While the camera view is BLIND (fog, blocked lens: ai/visibility.py) the quiet period does not run, so fog rolling
+in cannot produce an ALL_CLEAR; if the view was poor during it, the ALL_CLEAR says so.
+
 A sighting before the quiet period ends continues the same incident, so an elephant that steps behind a tree
 for a few seconds is not a new alert. The local alert log still records every decision; this only gates remote
 delivery. The risk engine and AlertPolicy are unchanged.
@@ -34,6 +37,7 @@ from alerts.models import AlertEvent, create_alert_event
 from alerts.telegram import is_telegram_configured
 
 LEVEL_PRIORITY = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+ViewState = Callable[[], Tuple[str, str]]  # () -> (CLEAR / POOR / BLIND, reason text)
 
 
 def _iso(ts: float) -> str:
@@ -41,9 +45,19 @@ def _iso(ts: float) -> str:
 
 
 class IncidentNotifier:
-    def __init__(self, send: Callable[[AlertEvent], object], clock: Callable[[], float] = time.time):
+    def __init__(
+        self,
+        send: Callable[[AlertEvent], object],
+        clock: Callable[[], float] = time.time,
+        view_state: Optional[ViewState] = None,
+    ):
         self.send = send  # dispatches one remote message (dispatch_alert in the pipeline)
         self.clock = clock
+        self.view_state = view_state  # camera visibility; None = always assumed clear
+        self._last_tick: Optional[float] = None
+        self._blind_seconds = 0.0  # since the last sighting: not counted as quiet
+        self._poor_seconds = 0.0  # since the last sighting: view POOR or BLIND
+        self._poor_why = ""
         self.incident_id: Optional[str] = None
         self.started_at = 0.0
         self.last_seen = 0.0
@@ -70,6 +84,7 @@ class IncidentNotifier:
         if LEVEL_PRIORITY.get(level, 3) < LEVEL_PRIORITY["HIGH"]:
             return None  # below the remote threshold: logged locally, opens no incident
         self.last_seen = now
+        self._blind_seconds = self._poor_seconds = 0.0
         if self.incident_id is None:
             kind = KIND_ALERT
             self.incident_id = event.event_id
@@ -120,10 +135,20 @@ class IncidentNotifier:
             return None
         if self._escalation_due(now):
             return self._escalate(now)
+        dt = now - self._last_tick if self._last_tick is not None else 0.0
+        self._last_tick = now
         if elephant_seen:
             self.last_seen = now
+            self._blind_seconds = self._poor_seconds = 0.0
             return None
-        if now - self.last_seen < config.ALL_CLEAR_QUIET_SECONDS:
+        state, why = self.view_state() if self.view_state else ("CLEAR", "")
+        if state != "CLEAR":
+            self._poor_seconds += dt
+            self._poor_why = why or self._poor_why
+        if state == "BLIND":
+            self._blind_seconds += dt
+            return None  # can't see: absence of detections proves nothing, so the quiet period waits
+        if now - self.last_seen - self._blind_seconds < config.ALL_CLEAR_QUIET_SECONDS:
             return None
 
         q = config.ALL_CLEAR_QUIET_SECONDS
@@ -143,6 +168,12 @@ class IncidentNotifier:
             f", last seen {local_time(datetime.fromtimestamp(self.last_seen, timezone.utc), with_date=False)}"
             f", peak risk {self.max_sent_level or 'HIGH'}. Stay alert: elephants return."
         )
+        if self._poor_seconds >= 60:
+            event.message += (
+                f" Visibility was poor ({self._poor_why or 'camera view'}) for {int(round(self._poor_seconds / 60))} min"
+                " since then: the elephant may not have been visible."
+            )
+        self._blind_seconds = self._poor_seconds = 0.0
         self.incident_id = None
         self.max_sent_level = None
         self._safe_send(event)

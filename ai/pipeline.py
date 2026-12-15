@@ -48,6 +48,7 @@ from alerts.telegram import is_telegram_configured
 from alerts.telegram_bot import TelegramBot
 from alerts.models import DELIVERY_FAILED, DELIVERY_PENDING
 from monitoring.watchdog import SystemdNotifier
+from ai.visibility import BLIND as VIEW_BLIND, CLEAR as VIEW_CLEAR, REASON_TEXT, VisibilityMonitor
 from monitoring import HEALTH_OFFLINE, SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
 
 WINDOW_TITLE = "Elephant Detection & Tracking - Early Warning System"
@@ -330,9 +331,14 @@ class Pipeline:
         self.frame_number = 0
         self.current_risk_assessment = None
         self.alerts_dispatched = 0
-        self.notifier = IncidentNotifier(send=self._send_remote)
+        # Can the camera see? Fog or a blocked lens looks exactly like "no elephant" to the detector.
+        self.visibility = (
+            VisibilityMonitor.from_config(live=not self.is_video_file) if config.VISIBILITY_ENABLED else None
+        )
+        self.notifier = IncidentNotifier(send=self._send_remote, view_state=self._view_state)
         self.delivery_worker: Optional[DeliveryWorker] = None
         self.bot: Optional[TelegramBot] = None
+        self._view_was_blind = False
         self.watchdog = SystemdNotifier()  # no-op unless run as a systemd Type=notify service
 
         self.health.record_tracker_status(SUBSYSTEM_READY)
@@ -503,6 +509,10 @@ class Pipeline:
 
         if self.clips is not None:
             self.clips.add_frame(frame, now)  # raw frame, before anything draws on it
+        if self.visibility is not None:
+            changed = self.visibility.update(frame, now)  # raw frame too; samples every few seconds
+            if changed is not None:
+                self._on_visibility_change(changed, now)
 
         try:
             results = self.model.track(frame, persist=True, tracker=self.tracker_config, verbose=False)
@@ -546,7 +556,27 @@ class Pipeline:
             "frames": snap.processed_frames,
             "model": self.model_label,
             "geo_mode": self.geo_mode,
+            "view": self.visibility.describe() if self.visibility is not None else None,
         }
+
+    def _view_state(self):
+        if self.visibility is None or self.visibility.state == VIEW_CLEAR:
+            return VIEW_CLEAR, ""
+        return self.visibility.state, ", ".join(REASON_TEXT.get(r, r) for r in self.visibility.reasons)
+
+    def _on_visibility_change(self, state: str, now: float) -> None:
+        desc = self.visibility.describe()
+        self.health.record_visibility(state, desc)
+        print(
+            f"[VISIBILITY] Camera view {desc}"
+            + (f" | metrics: {self.visibility.metrics.to_dict()}" if self.visibility.metrics else "")
+        )
+        if state == VIEW_BLIND:
+            self._view_was_blind = True
+            self.notifier.system("camera view", "BLIND", f"{desc}. Zogan may miss elephants until it clears.", now)
+        elif self._view_was_blind:
+            self._view_was_blind = False
+            self.notifier.system("camera view", "RECOVERED", f"view is {desc} again.", now)
 
     def _send_remote(self, event) -> None:
         """Incident messages that no alert decision carries (ALL_CLEAR, SYSTEM): logged, then sent."""
@@ -785,8 +815,13 @@ class Pipeline:
             status_text = f"POSSIBLE ELEPHANT ({n}/{config.REQUIRED_DETECTIONS})"
             status_color = config.COLOR_WARN_YELLOW
         else:
-            status_text = "MONITORING (No Elephant Detected)"
-            status_color = config.COLOR_SAFE_GREEN
+            view, why = self._view_state()
+            if view != VIEW_CLEAR:  # "no elephant" means little when the camera can't see
+                status_text = f"VIEW {view}: {why.upper()}"
+                status_color = config.COLOR_WARN_YELLOW
+            else:
+                status_text = "MONITORING (No Elephant Detected)"
+                status_color = config.COLOR_SAFE_GREEN
 
         since_alert = now - self.last_alert_time
         draw_hud(

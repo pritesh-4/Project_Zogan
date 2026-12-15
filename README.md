@@ -301,6 +301,10 @@ python scripts/draw_zones.py --source rtsp://...    # or a video file or photo f
 
 Click points around each area, press `v` / `b` / `f` for VILLAGE / BUFFER / FOREST, Enter to close a zone, `s` to save into `config/device.yaml`. The elephant's zone is where the bottom of its box stands.
 
+Saving also stores the frame as the camera's **reference view** (`config/reference_<DEVICE_ID>.jpg`). The visibility
+monitor compares the live view against it: fog and blur are judged against this scene's own clear picture, and if
+the camera gets knocked off its aim you are told that the drawn zones no longer match.
+
 Without drawn zones, Zogan runs in **simulation mode** (fake elephant GPS, for demos). Simulate risk scenarios without a camera:
 
 ```bash
@@ -356,6 +360,34 @@ It starts at boot (no login needed), restarts 10 s after any exit, and logs to `
 | Risk score | **Rule-based heuristic** (zone, approach, group size, persistence). Not a validated model of elephant behaviour |
 | Telegram bot and alert log | **Real**, tested end to end |
 | ntfy, SMS, voice | **Real code, tested against fake servers only** |
+| Camera visibility (fog, dust, dark, blocked, moved, frozen) | **Real measurements** of the live image; thresholds set from synthetic weather, not yet from field footage |
+
+### Weather and visibility
+
+Code cannot see through fog, and neither can the camera. The danger is silence: in fog, dust or heavy rain the
+detector finds nothing, and "nothing" looks exactly like "no elephant". So Zogan does two things.
+
+**It knows when it can't see.** Every two seconds `ai/visibility.py` measures the live image (brightness, contrast,
+sharpness, how much of the view is blocked, whether it still lines up with the frame the zones were drawn on, and
+whether a live feed has frozen) and marks the view **CLEAR**, **POOR** or **BLIND**. A condition must last two
+minutes before the state changes, so a passing dust cloud does nothing. When the view goes BLIND:
+
+- **operators** get one message, e.g. *"camera view BLIND: fog, dust or smoke since 05:10 IST. Zogan may miss
+  elephants until it clears."*, and another when it recovers (linked chats are not told);
+- health turns DEGRADED, and `/status` and the screen show the view;
+- an open incident **gets no ALL CLEAR while the camera is blind**. The quiet period counts only time the camera
+  could see, and the ALL CLEAR says when visibility was poor in between.
+
+**It measures what weather does to the model.** `ai/weather_benchmark.py` re-runs the test set under synthetic fog,
+dust, rain, water drops, darkness, blur, glare, snow, a dirty lens and heavy compression at five strengths. The
+results for elephant_v2 are in [its model card](models/elephant_v2/README.md#weather-robustness):
+
+```bash
+python ai/weather_benchmark.py --weights models/elephant_v2/best.pt --data path/to/data.yaml --markdown weather.md
+```
+
+For night and dense fog the real answer is a thermal camera ([roadmap](docs/ROADMAP.md), Track F); code can only
+say honestly that it is blind.
 
 ---
 
@@ -407,7 +439,7 @@ Full list of alert settings: [docs/ALERTING.md](docs/ALERTING.md). Health thresh
 ## Project layout
 
 ```
-ai/            detection, tracking, zones, risk engine, event clips, pipeline (ai/pipeline.py)
+ai/            detection, tracking, zones, risk engine, event clips, visibility, weather benchmark, pipeline
 ai/data/       dataset tools: frame extraction, auto-labelling, dataset builder
 alerts/        alert log, incidents, dispatcher, retry queue, channels, Telegram bot,
                subscribers, review loop, history CLI
@@ -428,7 +460,7 @@ More: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md).
 ## Development
 
 ```bash
-pytest                        # full suite (265 tests)
+pytest                        # full suite (299 tests)
 ruff check .                  # lint
 ruff format --check .         # formatting (CI fails if unformatted; fix with `ruff format .`)
 python ai/simulate_risk.py    # risk-engine scenarios (CI gate)

@@ -5,6 +5,7 @@ import math
 from types import SimpleNamespace
 
 import pytest
+from pathlib import Path
 import yaml
 
 import config
@@ -110,3 +111,13 @@ def test_draw_tool_saves_normalized_zones_and_keeps_other_settings(tmp_path):
 
     with pytest.raises(ValueError):
         save_zones(path, [{"type": "VILLAGE", "polygon": [[0, 0], [1, 1]]}])
+
+
+def test_draw_tool_saves_the_reference_view_for_the_visibility_monitor(tmp_path):
+    import numpy as np
+
+    path = tmp_path / "device.yaml"
+    entry = to_entry([(0, 360), (640, 360), (640, 480), (0, 480)], "VILLAGE", 0, 640, 480)
+    save_zones(path, [entry], np.full((480, 640, 3), 90, np.uint8))
+    ref = yaml.safe_load(path.read_text(encoding="utf-8"))["VISIBILITY_REFERENCE_IMAGE"]
+    assert ref.endswith(".jpg") and Path(ref).is_file() and Path(ref).parent == tmp_path

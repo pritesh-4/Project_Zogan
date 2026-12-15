@@ -92,9 +92,10 @@ def test_subscriber_rights_and_unsubscribe(chat):
             _command("/unsubscribe", chat_id="555", update_id=3),
         ]
     )
-    TelegramBot(api=api).poll_once()
+    TelegramBot(api=api, status_provider=lambda: {"view": "BLIND: too dark since 05:10 IST"}).poll_once()
     texts = [m["text"] for m in api.sent("sendMessage")]
     assert "Unknown command" in texts[0] and texts[1].startswith("📟 Status") and "Unlinked" in texts[2]
+    assert "Camera view" not in texts[1]  # operators only
     assert store.approved_ids() == []
 
 

@@ -41,10 +41,20 @@ def to_entry(points_px, zone_type: str, index: int, width: int, height: int) -> 
     return {"name": f"{zone_type.lower()}_{index}", "type": zone_type, "polygon": polygon}
 
 
-def save_zones(path: Path, entries: list) -> None:
-    """Validates the zones, then writes them into `path` as IMAGE_ZONES, keeping the file's other settings."""
+def save_zones(path: Path, entries: list, frame=None) -> None:
+    """
+    Validates the zones, then writes them into `path` as IMAGE_ZONES, keeping the file's other settings.
+    With `frame`, also saves it next to `path` as the camera's reference view (VISIBILITY_REFERENCE_IMAGE):
+    the visibility monitor compares live frames against it and reports MOVED when the zones no longer line up.
+    """
     load_image_zones(entries)  # raises on anything the pipeline would reject
-    write_settings(path, {"IMAGE_ZONES": entries})
+    updates = {"IMAGE_ZONES": entries}
+    if frame is not None:
+        ref = Path(path).parent / f"reference_{config.DEVICE_ID}.jpg"
+        ref.parent.mkdir(parents=True, exist_ok=True)
+        if cv2.imwrite(str(ref), frame):
+            updates["VISIBILITY_REFERENCE_IMAGE"] = ref.as_posix()
+    write_settings(path, updates)
 
 
 def grab_frame(source, frame_index: int):
@@ -99,7 +109,7 @@ def main(argv=None) -> int:
         elif key == ord("d") and entries:
             entries.pop()
         elif key == ord("s"):
-            save_zones(args.out, entries)
+            save_zones(args.out, entries, frame)  # the clean frame, not the one with zones drawn on
             print(f"Saved {len(entries)} zone(s) to {args.out}")
             break
         elif key == ord("q"):

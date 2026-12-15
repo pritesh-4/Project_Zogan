@@ -54,6 +54,7 @@ logs/*.jsonl
 
 # Per-device settings (template: config/device.example.yaml)
 config/device.yaml
+config/reference_*.jpg
 
 # Local Claude Code settings
 .claude/settings.local.json

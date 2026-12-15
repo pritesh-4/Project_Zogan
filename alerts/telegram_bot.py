@@ -456,6 +456,8 @@ class TelegramBot:
 
         queue = PersistentAlertQueue()
         lines.append(f"Alert deliveries waiting to retry: {queue.pending_count} | given up: {queue.failed_count}")
+        if (ctx or {}).get("role", "admin") == "admin" and st:  # operators only, like the BLIND messages
+            lines.append(f"Camera view: {st.get('view') or 'not monitored'}")
         if (ctx or {}).get("role", "admin") == "admin" and config.TELEGRAM_SUBSCRIPTIONS_ENABLED:
             store = SubscriberStore()
             waiting = len(store.by_status(PENDING))

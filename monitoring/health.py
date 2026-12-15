@@ -84,6 +84,7 @@ class HealthSnapshot:
     network_status: str = NETWORK_UNKNOWN
     alert_delivery_status: str = ALERT_DELIVERY_HEALTHY
     pending_alert_count: int = 0
+    visibility_status: str = "CLEAR"  # CLEAR / POOR / BLIND (ai/visibility.py)
     last_error: Optional[str] = None
     last_error_time: Optional[str] = None
     reasons: List[str] = field(default_factory=list)
@@ -101,6 +102,7 @@ class HealthSnapshot:
             "network_status": self.network_status,
             "alert_delivery_status": self.alert_delivery_status,
             "pending_alert_count": self.pending_alert_count,
+            "visibility_status": self.visibility_status,
             "current_fps": round(self.current_fps, 2),
             "average_fps": round(self.average_fps, 2),
             "last_frame_age_seconds": age_val,
@@ -202,6 +204,8 @@ class SystemHealthMonitor:
         self._network_status: str = NETWORK_UNKNOWN
         self._alert_delivery_status: str = ALERT_DELIVERY_HEALTHY
         self._pending_alert_count: int = 0
+        self._visibility_status: str = "CLEAR"
+        self._visibility_detail: str = ""
 
         # Error tracking
         self._last_error_message: Optional[str] = None
@@ -319,6 +323,11 @@ class SystemHealthMonitor:
                 fatal=(status == SUBSYSTEM_FAILED),
                 now=now,
             )
+
+    def record_visibility(self, status: str, detail: str = "") -> None:
+        """Camera view CLEAR / POOR / BLIND. Not CLEAR degrades health; it never makes the device OFFLINE."""
+        self._visibility_status = status
+        self._visibility_detail = detail
 
     def record_error(
         self,
@@ -449,6 +458,9 @@ class SystemHealthMonitor:
         elif self._risk_engine_status == SUBSYSTEM_DEGRADED:
             reasons.append("Spatial risk assessment engine degraded")
 
+        if self._visibility_status != "CLEAR":
+            reasons.append(f"Camera view {self._visibility_detail or self._visibility_status}: detection unreliable")
+
         # 3. Evaluate FPS Throughput
         current_fps = self._rolling_fps.current_fps
         # Only evaluate FPS once we have processed a sufficient sample window
@@ -491,6 +503,7 @@ class SystemHealthMonitor:
             or self._network_status == NETWORK_UNAVAILABLE
             or self._metrics.consecutive_errors >= self.max_consecutive_errors_degraded
             or self._metrics.consecutive_dropped_frames > 0
+            or self._visibility_status != "CLEAR"
         ):
             overall_status = HEALTH_DEGRADED
 
@@ -524,6 +537,7 @@ class SystemHealthMonitor:
             network_status=self._network_status,
             alert_delivery_status=self._alert_delivery_status,
             pending_alert_count=self._pending_alert_count,
+            visibility_status=self._visibility_status,
             last_error=self._last_error_message,
             last_error_time=self._last_error_time,
             reasons=reasons,

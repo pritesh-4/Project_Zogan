@@ -173,6 +173,20 @@ All settings are in `config/settings.py` and can be overridden per device in `co
 
 Retry and queue settings are in [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md).
 
+## When the camera can't see
+
+`ai/visibility.py` marks the camera view CLEAR / POOR / BLIND (fog, dust or smoke; too dark; blurred; lens blocked;
+camera moved; video frozen), after the condition has held for `VISIBILITY_SUSTAIN_SECONDS` (2 min).
+
+- **BLIND** sends a SYSTEM message ("camera view BLIND: … Zogan may miss elephants") and another when it recovers.
+  SYSTEM messages go to operators only, with the usual `SYSTEM_ALERT_MIN_INTERVAL_SECONDS` rate limit.
+- **No false ALL CLEAR.** While the view is BLIND the incident's quiet period stops counting: fog rolling in
+  cannot close an incident. When the view was POOR or BLIND for a minute or more since the last sighting, the ALL
+  CLEAR adds "Visibility was poor (…) for N min since then: the elephant may not have been visible."
+- POOR is shown in the operators' `/status` and on screen, not pushed.
+
+Thresholds and how they were chosen: [SYSTEM_HEALTH.md](SYSTEM_HEALTH.md#camera-visibility).
+
 ## Not built yet
 - SMS through a local GSM modem (works with no internet at all).
 - A webhook or CAP 1.2 feed for NDMA's SACHET system and EarthRanger.

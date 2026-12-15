@@ -280,6 +280,33 @@ ALERT_STALE_SECONDS: float = 120.0  # Messages delivered later than this are mar
 HEARTBEAT_URL: str = ""
 HEARTBEAT_INTERVAL_SECONDS: float = 300.0
 
+# =============================================================================
+# CAMERA VISIBILITY ("can the camera see?", ai/visibility.py)
+# =============================================================================
+# In fog, dust, heavy rain, darkness or with a blocked/moved lens the detector sees nothing, which looks exactly
+# like "no elephant". The monitor marks the view CLEAR / POOR / BLIND; BLIND tells operators (SYSTEM message),
+# makes health DEGRADED and holds the ALL CLEAR. Contrast/sharpness thresholds are ratios to the reference view
+# (VISIBILITY_REFERENCE_IMAGE, saved by scripts/draw_zones.py); the ABS_ ones apply without a reference.
+# Values from ai/weather_benchmark.py on elephant_v2 (models/elephant_v2/README.md, "Weather robustness").
+VISIBILITY_ENABLED: bool = True
+VISIBILITY_CHECK_SECONDS: float = 2.0  # Sample interval
+VISIBILITY_SUSTAIN_SECONDS: float = 120.0  # A condition must hold this long before the state changes
+VISIBILITY_REFERENCE_IMAGE: str = ""  # This camera's clear view; zones are drawn on it
+VISIBILITY_DARK_POOR: float = 45.0  # Mean brightness (0-255) below which the view is POOR
+VISIBILITY_DARK_BLIND: float = 20.0
+VISIBILITY_CONTRAST_POOR: float = 0.5  # Contrast as a fraction of the reference view
+VISIBILITY_CONTRAST_BLIND: float = 0.25
+VISIBILITY_ABS_CONTRAST_POOR: float = 20.0  # Without a reference: RMS contrast of the gray image
+VISIBILITY_ABS_CONTRAST_BLIND: float = 10.0
+VISIBILITY_SHARPNESS_POOR: float = 0.3  # Sharpness (Laplacian variance) as a fraction of the reference view
+VISIBILITY_SHARPNESS_BLIND: float = 0.1
+VISIBILITY_ABS_SHARPNESS_POOR: float = 40.0
+VISIBILITY_ABS_SHARPNESS_BLIND: float = 10.0
+VISIBILITY_BLOCKED_POOR: float = 0.35  # Share of the view that is dark and textureless
+VISIBILITY_BLOCKED_BLIND: float = 0.6
+VISIBILITY_MOVED_SHIFT: float = 0.05  # View shifted by this fraction of the width against the reference
+VISIBILITY_MOVED_MIN_MATCH: float = 0.05  # Or the view no longer correlates with the reference at all
+
 # Event Clips (Phase 3): raw video around each confirmed elephant, for review and training data
 EVENT_CLIPS_ENABLED: bool = True
 EVENT_CLIP_DIR: str = os.path.join(LOG_DIR, "clips")
