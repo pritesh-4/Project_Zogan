@@ -1,0 +1,7 @@
+path: /content/zogan_workspace/processed/zogan_elephant_v1
+train: images/train
+val: images/val
+test: images/test
+nc: 1
+names:
+- elephant

@@ -63,7 +63,8 @@ division or NGO) for footage and the pilot.
 | B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | To do |
 | B | Image-space zones in `ai/geofence.py` replace simulated GPS in the decision path; optional homography to metres | To do |
 | C. Asian elephant data | Field footage with a partner → `extract_frames.py` → teacher auto-labels (Grounding DINO / OWL in `autolabel.py`) → human review | To do |
-| C | `datasets/specs/zogan_v3.yaml`; video-trained elephant_v3, compared with v2 before it becomes the default | Waiting on footage and weights |
+| C | First elephant-only candidate `models/elephant_v3` stored and compared with v2: fewer cattle false alarms, lower recall; v2 stays active | Done |
+| C | Retrain v3 on a `build_dataset.py` dataset (video frames + cattle/people negatives, licenses recorded); promote only if it beats v2 on every test | To do |
 
 ## Stage 2 (weeks 5–9): the multi-sensor edge node
 

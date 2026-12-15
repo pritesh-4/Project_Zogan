@@ -5,17 +5,33 @@ This directory manages trained, fine-tuned, and deployed model checkpoints for P
 ```text
 models/
 ├── README.md              # Model changelog, specifications, and deployment guide
-├── yolo26n.pt             # Pretrained baseline weights
-└── elephant_v2/
-    ├── best.pt            # Default model
-    └── README.md          # Metrics and limits
+├── yolo26n.pt             # Pretrained baseline weights (COCO)
+├── elephant_v2/           # ACTIVE model
+│   ├── best.pt
+│   └── README.md          # Metrics and limits
+└── elephant_v3/           # Candidate (elephant-only), not active
+    ├── best.pt
+    ├── README.md          # Training details and comparison with v2
+    ├── training_results.csv
+    ├── test_metrics.json
+    └── train_data.yaml    # Colab training config, record only
 ```
+
+The active model is set by `CUSTOM_MODEL_PATH` in `config/settings.py` (currently `models/elephant_v2/best.pt`).
+A candidate becomes active only if it beats the active model on every comparison test.
+
+All weights here were trained with Ultralytics and are AGPL-3.0, unlike the repo's Apache-2.0 code (see [NOTICE](../NOTICE)).
 
 ---
 
 ## 📋 Model Changelog & Specifications
 
-### `elephant_v2` (default)
+### `elephant_v3` (candidate)
+
+Elephant-only YOLO26n, 2026-12-15. Fewer cattle false alarms than v2 but lower elephant recall; not promoted.
+Details and comparison: [elephant_v3/README.md](elephant_v3/README.md).
+
+### `elephant_v2` (active)
 
 4-class YOLO26n trained on African Wildlife. Metrics and limits: [elephant_v2/README.md](elephant_v2/README.md).
 
@@ -29,26 +45,26 @@ models/
 
 ## 🔄 How to Switch Models in `scripts/run_camera.py`
 
-### Option A: Configuration Flag (Code)
-In [`config/settings.py`](file:///c:/Users/HP/Documents/c_programm/Projects/Elephant_detector/config/settings.py):
+### Option A: Configuration (Code or Device File)
+In [`config/settings.py`](../config/settings.py), or per device in `config/device.yaml`:
 ```python
-# Set True for custom fine-tuned model (default)
-USE_CUSTOM_MODEL = True
+# Active custom model
+CUSTOM_MODEL_PATH = "models/elephant_v2/best.pt"
 
-# Set False to fall back to general COCO pretrained model
+# Set False to fall back to the general COCO pretrained model
 USE_CUSTOM_MODEL = False
 ```
 
 ### Option B: Command-Line Flag (CLI)
 ```powershell
-# Run with custom model (default)
+# Run with the active custom model (default)
 python scripts/run_camera.py
+
+# Try the candidate without changing config
+python scripts/run_camera.py --model models/elephant_v3/best.pt
 
 # Force fallback to pretrained model
 python scripts/run_camera.py --pretrained
-
-# Explicit weights path
-python scripts/run_camera.py --model models/elephant_v2/best.pt
 ```
 
 ---
