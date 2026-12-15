@@ -139,11 +139,11 @@ class DatasetValidator:
     def _split_image_dir(self, split: str, report: bool = True):
         """The split's image folder, or None (with an error) when data.yaml gives something other than one path."""
         img_rel = self.config.get(split, f"images/{split}")
-        if not isinstance(img_rel, (str, Path)):
+        if not isinstance(img_rel, (str, Path)) or not str(img_rel).strip():
             if not report:
                 return None
             self.log_error(
-                f"Split '{split}' in data.yaml must be one folder path, got {type(img_rel).__name__}: {img_rel!r}"
+                f"Split '{split}' in data.yaml must be one non-empty folder path, got {type(img_rel).__name__}: {img_rel!r}"
             )
             return None
         return Path(img_rel) if Path(img_rel).is_absolute() else self.dataset_root / img_rel

@@ -235,6 +235,14 @@ def test_split_path_that_is_a_file_is_reported_not_a_crash(tmp_path):
     assert any("is a file, not a folder" in e for e in v.errors)
 
 
+def test_empty_split_path_is_a_validation_error(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    v = DatasetValidator(_make_dataset(tmp_path, train=""))
+    assert v.run() is False
+    assert any("non-empty folder path" in e for e in v.errors)
+
+
 if __name__ == "__main__":  # running the file directly runs every test in it, through pytest
     import pytest
 

@@ -142,7 +142,10 @@ def _send(channel: str, event: AlertEvent, recipient: Optional[str], timeout: fl
         res = send_telegram_alert(event, chat_id=recipient, timeout=timeout, buttons=False)
         # Telegram answers 403 Forbidden when the person blocked the bot or the bot left the group.
         if not res.get("success") and res.get("http_code") == 403:
-            SubscriberStore().remove(recipient, reason="blocked the bot or left the group")
+            try:
+                SubscriberStore().remove(recipient, reason="blocked the bot or left the group")
+            except Exception as e:  # the send result still says why it failed; unlinking can wait
+                print(f"[ALERT DISPATCHER] Could not unlink blocked chat {recipient}: {e}")
         return res
     return CHANNELS[channel].send(event, recipient, timeout)
 

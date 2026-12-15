@@ -234,3 +234,15 @@ def test_a_403_inside_other_error_text_does_not_unsubscribe(chat, monkeypatch):
     monkeypatch.setattr(config, "ALERT_ROUTES", {"HIGH": ["telegram"]})
     dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-z"), verbose=False)
     assert SubscriberStore().approved_ids() == ["555"]
+
+
+def test_failed_unlink_keeps_the_real_403_result(chat, monkeypatch):
+    _approved("555", "Ravi")
+    _capture_telegram(monkeypatch, fail_for="555")
+
+    def broken_remove(self, *a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(SubscriberStore, "remove", broken_remove)
+    res = dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-w"), verbose=False)
+    assert res["channels"]["telegram:555"] == "http_error"  # not replaced by a generic crash

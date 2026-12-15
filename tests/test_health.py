@@ -593,7 +593,7 @@ def test_secrets_in_error_text_are_redacted_but_the_message_stays_readable():
         redact_secrets("rtsp://admin:hunter2@10.0.0.5/stream timed out")
         == "rtsp://[REDACTED]@10.0.0.5/stream timed out"
     )
-    assert redact_secrets("token=abc123 rejected") == "token=[REDACTED] rejected"
+    assert redact_secrets("token=abc123 rejected, retrying") == "token=[REDACTED], retrying"
     assert redact_secrets("Read timed out (read timeout=10)") == "Read timed out (read timeout=10)"
 
 
@@ -629,3 +629,18 @@ def test_unclosed_quotes_and_other_key_names_are_redacted():
     assert "hunter2" not in redact_secrets('login failed: password="hunter2 extra')
     assert "abc123" not in redact_secrets("private_key=abc123 could not be parsed")
     assert "s3cr3t" not in redact_secrets("db_pwd: s3cr3t")
+
+
+def test_multiword_values_url_passwords_with_at_and_long_text():
+    import time
+
+    from zogan.monitoring.health import redact_secrets
+
+    out = redact_secrets("login failed: password=correct horse battery")
+    assert "horse" not in out and "battery" not in out
+    out = redact_secrets("rtsp://admin:p@ss/w0rd@cam.local:554/stream timed out")
+    assert out == "rtsp://[REDACTED]@cam.local:554/stream timed out"
+    assert redact_secrets("user=bob password=x") == "user=bob password=[REDACTED]"
+    start = time.perf_counter()
+    redact_secrets("key-" * 20000)  # one long hyphenated word run must not take quadratic time
+    assert time.perf_counter() - start < 1.0
