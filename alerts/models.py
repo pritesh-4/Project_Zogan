@@ -29,6 +29,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
 
+import config
+
 # Delivery Status Constants (Phase 9)
 DELIVERY_PENDING: str = "PENDING"
 DELIVERY_SENT: str = "SENT"
@@ -73,6 +75,10 @@ class AlertEvent:
         clip_path: Optional[str] = None,
         thumbnail_path: Optional[str] = None,
         model: Optional[str] = None,
+        kind: Optional[str] = None,
+        incident_id: Optional[str] = None,
+        sequence: Optional[int] = None,
+        message: Optional[str] = None,
         extra: Optional[Dict[str, Any]] = None,
     ):
         self.event_id: str = event_id or f"zogan-{uuid.uuid4().hex[:12]}"
@@ -116,6 +122,12 @@ class AlertEvent:
         self.clip_path: Optional[str] = str(clip_path) if clip_path is not None else None
         self.thumbnail_path: Optional[str] = str(thumbnail_path) if thumbnail_path is not None else None
         self.model: Optional[str] = str(model) if model is not None else None  # weights that produced it
+        # Notification thread (alerts/incidents.py): ALERT, UPDATE, REMINDER, ALL_CLEAR or SYSTEM, and its place
+        # in the incident. None for records that are only logged locally.
+        self.kind: Optional[str] = str(kind).upper() if kind is not None else None
+        self.incident_id: Optional[str] = str(incident_id) if incident_id is not None else None
+        self.sequence: Optional[int] = int(sequence) if sequence is not None else None
+        self.message: Optional[str] = str(message) if message is not None else None  # ALL_CLEAR / SYSTEM text
         self.extra: Dict[str, Any] = extra or {}
 
     @property
@@ -185,6 +197,10 @@ class AlertEvent:
             "clip_path": self.clip_path,
             "thumbnail_path": self.thumbnail_path,
             "model": self.model,
+            "kind": self.kind,
+            "incident_id": self.incident_id,
+            "sequence": self.sequence,
+            "message": self.message,
         }
 
         if exclude_none:
@@ -231,6 +247,10 @@ class AlertEvent:
             clip_path=data.get("clip_path"),
             thumbnail_path=data.get("thumbnail_path"),
             model=data.get("model"),
+            kind=data.get("kind"),
+            incident_id=data.get("incident_id"),
+            sequence=data.get("sequence"),
+            message=data.get("message"),
         )
 
     def __repr__(self) -> str:
@@ -248,7 +268,7 @@ def create_alert_event(
     simulation: Optional[bool] = None,
     event_id: Optional[str] = None,
     timestamp: Optional[str] = None,
-    camera_id: Optional[str] = "cam-01",
+    camera_id: Optional[str] = None,
     reasons: Optional[List[str]] = None,
     contributing_factors: Optional[Dict[str, int]] = None,
     detection_count: Optional[int] = None,
@@ -263,6 +283,9 @@ def create_alert_event(
     clip_path: Optional[str] = None,
     thumbnail_path: Optional[str] = None,
     model: Optional[str] = None,
+    kind: Optional[str] = None,
+    incident_id: Optional[str] = None,
+    sequence: Optional[int] = None,
 ) -> AlertEvent:
     """
     Factory function to construct an AlertEvent from detection, tracking,
@@ -337,7 +360,7 @@ def create_alert_event(
         distance_m=distance_m,
         movement=movement,
         simulation_mode=sim,
-        camera_id=camera_id,
+        camera_id=camera_id if camera_id is not None else config.DEVICE_ID,
         reasons=reasons,
         contributing_factors=contributing_factors,
         detection_count=detection_count,
@@ -352,4 +375,23 @@ def create_alert_event(
         clip_path=clip_path,
         thumbnail_path=thumbnail_path,
         model=model,
+        kind=kind,
+        incident_id=incident_id,
+        sequence=sequence,
     )
+
+
+def delivery_key(event: AlertEvent, channel: str = "telegram", recipient: Optional[str] = None) -> str:
+    """
+    Identifies one delivery of one notification: an incident's ALERT and its later UPDATE share an event_id
+    but are different messages, and each channel (and each SMS recipient) succeeds or fails on its own.
+    A plain Telegram delivery of a legacy event keeps the bare event_id as its key.
+    """
+    key = event.event_id
+    if event.kind:
+        key += f":{event.kind}:{event.sequence or 0}"
+    if channel != "telegram":
+        key += f":{channel}"
+    if recipient:
+        key += f":{recipient}"
+    return key

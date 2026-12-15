@@ -17,11 +17,13 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+import config
+
 DEFAULT_LOG_FILE: str = "logs/alerts.jsonl"
 
 
 def load_alerts(
-    log_file: Union[str, Path] = DEFAULT_LOG_FILE,
+    log_file: Optional[Union[str, Path]] = None,
     limit: Optional[int] = None,
     risk_level: Optional[str] = None,
     alert_level: Optional[str] = None,
@@ -38,7 +40,7 @@ def load_alerts(
       List of alert record dictionaries, from oldest to newest.
       Returns [] if the file does not exist or has no valid entries.
     """
-    path = Path(log_file)
+    path = Path(log_file or config.ALERT_LOG_FILE)  # read at call time so device overrides apply
     if not path.is_file():
         return []
 
@@ -74,7 +76,7 @@ def load_alerts(
 
 
 def get_recent_alerts(
-    log_file: Union[str, Path] = DEFAULT_LOG_FILE,
+    log_file: Optional[Union[str, Path]] = None,
     limit: Optional[int] = 10,
     risk_level: Optional[str] = None,
     alert_level: Optional[str] = None,
@@ -86,7 +88,7 @@ def get_recent_alerts(
 
 
 def count_alerts(
-    log_file: Union[str, Path] = DEFAULT_LOG_FILE,
+    log_file: Optional[Union[str, Path]] = None,
     risk_level: Optional[str] = None,
     alert_level: Optional[str] = None,
 ) -> int:
@@ -97,7 +99,7 @@ def count_alerts(
 
 
 def get_alert_count(
-    log_file: Union[str, Path] = DEFAULT_LOG_FILE,
+    log_file: Optional[Union[str, Path]] = None,
     risk_level: Optional[str] = None,
     alert_level: Optional[str] = None,
 ) -> int:
@@ -108,7 +110,7 @@ def get_alert_count(
 
 
 def get_latest_alert(
-    log_file: Union[str, Path] = DEFAULT_LOG_FILE,
+    log_file: Optional[Union[str, Path]] = None,
     risk_level: Optional[str] = None,
     alert_level: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:

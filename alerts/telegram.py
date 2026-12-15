@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
 import config
+from alerts.messages import render_long
 from alerts.models import AlertEvent
 
 # Environment variable keys
@@ -37,6 +38,7 @@ ENV_CHAT_ID: str = "TELEGRAM_CHAT_ID"
 TELEGRAM_API_URL_TEMPLATE: str = "https://api.telegram.org/bot{token}/sendMessage"
 TELEGRAM_PHOTO_URL_TEMPLATE: str = "https://api.telegram.org/bot{token}/sendPhoto"
 TELEGRAM_CAPTION_LIMIT: int = 1024  # Bot API limit for photo captions
+PERMANENT_HTTP_CODES = (400, 401, 403, 404)
 
 
 def load_env(env_file: Union[str, Path] = ".env") -> None:
@@ -109,97 +111,9 @@ def is_telegram_configured() -> bool:
     return bool(token and chat_id)
 
 
-def format_telegram_message(event: Union[AlertEvent, Dict[str, Any]]) -> str:
-    """
-    Formats a clean, human-readable Telegram alert message.
-    Only includes values that actually exist (do not fabricate values).
-
-    Target Format:
-      🚨 PROJECT ZOGAN ALERT
-
-      Risk: HIGH
-      Score: 72
-      Confidence: 94%
-
-      Track: #2
-      Group Size: 4
-
-      Zone: WARNING
-      Distance: 380 m
-      Movement: APPROACHING
-
-      Time: 2026-10-03 ...
-
-      Mode: SIMULATION
-    """
-    if isinstance(event, AlertEvent):
-        data = event.to_dict(exclude_none=True)
-    elif isinstance(event, dict):
-        data = {k: v for k, v in event.items() if v is not None}
-    else:
-        raise TypeError(f"Expected AlertEvent or dict, received: {type(event)}")
-
-    blocks = []
-
-    # Title Banner
-    blocks.append("🚨 PROJECT ZOGAN ALERT")
-
-    # Risk Metrics Section
-    risk_lines = []
-    if "risk_level" in data:
-        risk_lines.append(f"Risk: {data['risk_level']}")
-    if "risk_score" in data:
-        risk_lines.append(f"Score: {data['risk_score']}")
-    if "confidence" in data:
-        c = data["confidence"]
-        if isinstance(c, (int, float)):
-            pct = int(round(c * 100)) if c <= 1.0 else int(round(c))
-            risk_lines.append(f"Confidence: {pct}%")
-    if risk_lines:
-        blocks.append("\n".join(risk_lines))
-
-    # Tracking Section
-    track_lines = []
-    if "track_id" in data:
-        track_lines.append(f"Track: #{data['track_id']}")
-    if "group_size" in data:
-        track_lines.append(f"Group Size: {data['group_size']}")
-    if track_lines:
-        blocks.append("\n".join(track_lines))
-
-    # Geofence & Movement Section
-    geo_lines = []
-    if "zone" in data:
-        geo_lines.append(f"Zone: {data['zone']}")
-    if "distance_m" in data:
-        d = data["distance_m"]
-        if isinstance(d, (int, float)):
-            geo_lines.append(f"Distance: {int(round(d))} m")
-        else:
-            geo_lines.append(f"Distance: {d}")
-    if "movement" in data:
-        geo_lines.append(f"Movement: {data['movement']}")
-    if geo_lines:
-        blocks.append("\n".join(geo_lines))
-
-    # Reasons / Explainability Section (if available)
-    if "reasons" in data and data["reasons"]:
-        reasons_list = data["reasons"]
-        if isinstance(reasons_list, list):
-            reason_lines = [f"• {r}" for r in reasons_list[:3]]
-            blocks.append("Assessment Reasons:\n" + "\n".join(reason_lines))
-
-    # Timestamp Section
-    if "timestamp" in data:
-        blocks.append(f"Time: {data['timestamp']}")
-
-    # System Mode Section
-    if "simulation" in data:
-        sim = data["simulation"]
-        mode_str = "SIMULATION" if sim else "LIVE"
-        blocks.append(f"Mode: {mode_str}")
-
-    return "\n\n".join(blocks)
+def format_telegram_message(event: Union[AlertEvent, Dict[str, Any]], now: Optional[float] = None) -> str:
+    """Human-readable alert text (alerts/messages.py); only values that exist are shown."""
+    return render_long(event, now=now)
 
 
 def send_telegram_message(
@@ -305,13 +219,22 @@ def _post(url: str, payload: bytes, content_type: str, timeout: float) -> Dict[s
 
     except urllib.error.HTTPError as e:
         error_msg = f"HTTP Error {e.code}: {e.reason}"
+        retry_after = None
         try:
             err_json = json.loads(e.read().decode("utf-8"))
             if "description" in err_json:
                 error_msg += f" - {err_json['description']}"
+            retry_after = (err_json.get("parameters") or {}).get("retry_after")
         except Exception:
             pass
-        return {"success": False, "status": "http_error", "error": error_msg}
+        return {
+            "success": False,
+            "status": "http_error",
+            "error": error_msg,
+            # Bad token / unknown chat / bad request: retrying for hours cannot help.
+            "permanent": e.code in PERMANENT_HTTP_CODES,
+            "retry_after": retry_after,
+        }
 
     except urllib.error.URLError as e:
         return {"success": False, "status": "network_error", "error": f"Network Error: {e.reason}"}

@@ -33,12 +33,16 @@ Reliability Guarantees:
 
 import atexit
 import time
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import wait as wait_futures
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Set, Union
 
 import config
+from alerts.channels import CHANNELS, http_request, validate_routes
 from alerts.event_logger import log_alert
+from alerts.messages import KIND_ALL_CLEAR, KIND_SYSTEM
 from alerts.models import (
     DELIVERY_FAILED,
     DELIVERY_NOT_CONFIGURED,
@@ -65,6 +69,7 @@ _GLOBAL_QUEUE: Optional[PersistentAlertQueue] = None
 
 # Thread pool for non-blocking asynchronous alert delivery
 _DISPATCH_EXECUTOR: Optional[ThreadPoolExecutor] = None
+_IN_FLIGHT: Set[Future] = set()  # first-attempt sends not finished yet, flushed on shutdown
 
 
 def _get_dispatch_executor() -> ThreadPoolExecutor:
@@ -100,6 +105,29 @@ def set_alert_queue(queue: Optional[PersistentAlertQueue]) -> None:
     _GLOBAL_QUEUE = queue
 
 
+def route_for(event: AlertEvent) -> List[str]:
+    """Channels for this message (config.ALERT_ROUTES): by kind for ALL_CLEAR / SYSTEM, otherwise by level."""
+    level = (event.alert_level or "HIGH").upper()
+    key = event.kind if event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM) else level
+    return list(config.ALERT_ROUTES.get(key, ["telegram"]))
+
+
+def _configured(channel: str) -> bool:
+    if channel == "telegram":
+        return is_telegram_configured()
+    return CHANNELS[channel][0]()
+
+
+def _recipients(channel: str) -> List[Optional[str]]:
+    return [None] if channel == "telegram" else CHANNELS[channel][2]()
+
+
+def _send(channel: str, event: AlertEvent, recipient: Optional[str], timeout: float) -> Dict[str, Any]:
+    if channel == "telegram":
+        return send_telegram_alert(event, timeout=timeout)
+    return CHANNELS[channel][1](event, recipient=recipient, timeout=timeout)
+
+
 def _execute_remote_attempt(
     alert_obj: AlertEvent,
     result: Dict[str, Any],
@@ -110,67 +138,84 @@ def _execute_remote_attempt(
     verbose: bool,
     callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
-    """Helper to perform remote delivery attempt and offline queueing."""
-    try:
-        telegram_ready = is_telegram_configured()
-        result["telegram_configured"] = telegram_ready
+    """Sends to every routed channel (and recipient); failures go to the persistent queue for retry."""
+    outcomes = []  # SENT / PENDING / FAILED per delivery
+    channels: Dict[str, str] = {}
+    route = route_for(alert_obj)
+    if "telegram" not in route:
+        result["telegram_status"] = "not_routed"
 
-        if telegram_ready:
-            result["telegram_attempted"] = True
-            alert_obj.delivery_attempts = (alert_obj.delivery_attempts or 0) + 1
-            alert_obj.last_delivery_attempt = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    for channel in route:
+        try:
+            ready = _configured(channel)
+        except Exception:
+            ready = False
+        if channel == "telegram":
+            result["telegram_configured"] = ready
+        if not ready:
+            channels[channel] = "not_configured"
+            if channel == "telegram":
+                result["telegram_status"] = "disabled"
+            continue
 
-            tele_res = send_telegram_alert(alert_obj, timeout=effective_timeout)
-            result["telegram_sent"] = tele_res.get("success", False)
-            result["telegram_status"] = tele_res.get("status", "unknown")
+        for recipient in _recipients(channel):
+            label = channel if recipient is None else f"{channel}:{recipient}"
+            crashed = False
+            if channel == "telegram":
+                result["telegram_attempted"] = True
+                alert_obj.delivery_attempts = (alert_obj.delivery_attempts or 0) + 1
+                alert_obj.last_delivery_attempt = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            try:
+                res = _send(channel, alert_obj, recipient, effective_timeout)
+            except Exception as e:
+                crashed = True
+                res = {"success": False, "status": "failed", "error": str(e)}
 
-            if tele_res.get("success"):
-                alert_obj.delivery_status = DELIVERY_SENT
-                alert_obj.delivery_error = None
-                result["delivery_status"] = DELIVERY_SENT
-            else:
-                # Remote delivery failed
-                error_msg = tele_res.get("error") or "Unknown delivery error"
-                alert_obj.delivery_status = DELIVERY_PENDING
-                alert_obj.delivery_error = error_msg
+            if channel == "telegram":
+                result["telegram_sent"] = bool(res.get("success"))
+                result["telegram_status"] = res.get("status", "unknown")
+            if res.get("success"):
+                channels[label] = "sent"
+                outcomes.append(DELIVERY_SENT)
+                continue
+
+            error_msg = res.get("error") or "Unknown delivery error"
+            channels[label] = res.get("status", "failed")
+            if channel == "telegram":
                 result["telegram_error"] = error_msg
-                result["delivery_status"] = DELIVERY_PENDING
-
-                # Enqueue into persistent offline queue for retry
-                if getattr(config, "OFFLINE_QUEUE_ENABLED", True) and active_queue:
-                    active_queue.enqueue(alert_obj, error=error_msg)
+            outcomes.append(DELIVERY_FAILED if crashed else DELIVERY_PENDING)
+            if getattr(config, "OFFLINE_QUEUE_ENABLED", True) and active_queue:
+                item = active_queue.enqueue(
+                    alert_obj,
+                    error=error_msg,
+                    channel=channel,
+                    recipient=recipient,
+                    retry_after=res.get("retry_after"),
+                )
+                if res.get("permanent"):
+                    active_queue.mark_attempt_failed(item.key, error_msg, permanent=True)
+                else:
                     result["enqueued"] = True
-                    result["pending_count"] = active_queue.pending_count
-        else:
-            alert_obj.delivery_status = DELIVERY_NOT_CONFIGURED
-            result["telegram_status"] = "disabled"
-            result["delivery_status"] = DELIVERY_NOT_CONFIGURED
+                result["pending_count"] = active_queue.pending_count
 
-    except Exception as e:
-        alert_obj.delivery_status = DELIVERY_FAILED
-        alert_obj.delivery_error = str(e)
-        result["telegram_status"] = "failed"
-        result["telegram_error"] = str(e)
-        result["delivery_status"] = DELIVERY_FAILED
-        if getattr(config, "OFFLINE_QUEUE_ENABLED", True) and active_queue:
-            active_queue.enqueue(alert_obj, error=str(e))
-            result["enqueued"] = True
-            result["pending_count"] = active_queue.pending_count
+    result["channels"] = channels
+    for status in (DELIVERY_FAILED, DELIVERY_PENDING, DELIVERY_SENT):
+        if status in outcomes:
+            result["delivery_status"] = status
+            break
+    else:
+        result["delivery_status"] = DELIVERY_NOT_CONFIGURED
+    alert_obj.delivery_status = result["delivery_status"]
+    if result["delivery_status"] == DELIVERY_SENT:
+        alert_obj.delivery_error = None
+    elif result.get("telegram_error"):
+        alert_obj.delivery_error = result["telegram_error"]
 
     if verbose:
-        status_tag = result["telegram_status"].upper()
-        if result["telegram_sent"]:
-            tele_display = "SENT"
-        elif result["telegram_status"] == "disabled":
-            tele_display = "DISABLED"
-        elif result["telegram_status"] == "skipped_level_threshold":
-            tele_display = f"SKIPPED (Level {event_level} < {min_telegram_level})"
-        else:
-            err_info = f" — {result.get('telegram_error')}" if result.get("telegram_error") else ""
-            q_info = " [QUEUED FOR RETRY]" if result.get("enqueued") else ""
-            tele_display = f"FAILED ({status_tag}{err_info}){q_info}"
-
-        print(f"[ALERT DISPATCHED] Event ID: {alert_obj.event_id} | Level: {event_level} | Telegram: {tele_display}")
+        shown = ", ".join(f"{k}: {v.upper()}" for k, v in channels.items()) or "no channels"
+        queued = " [QUEUED FOR RETRY]" if result.get("enqueued") else ""
+        kind = f" | {alert_obj.kind}" if alert_obj.kind else ""
+        print(f"[ALERT DISPATCHED] Event ID: {alert_obj.event_id}{kind} | Level: {event_level} | {shown}{queued}")
 
     if callback:
         try:
@@ -263,7 +308,7 @@ def dispatch_alert(
                 pass
         return result
 
-    if event_priority < min_priority:
+    if event_priority < min_priority and alert_obj.kind not in (KIND_ALL_CLEAR, KIND_SYSTEM):
         # Policy: LOW/MEDIUM are logged locally without remote notification
         alert_obj.delivery_status = DELIVERY_SKIPPED
         result["telegram_status"] = "skipped_level_threshold"
@@ -284,7 +329,7 @@ def dispatch_alert(
     if async_delivery:
         result["async_scheduled"] = True
         executor = _get_dispatch_executor()
-        executor.submit(
+        future = executor.submit(
             _execute_remote_attempt,
             alert_obj,
             result,
@@ -295,6 +340,8 @@ def dispatch_alert(
             verbose,
             callback,
         )
+        _IN_FLIGHT.add(future)
+        future.add_done_callback(_IN_FLIGHT.discard)
         return result
 
     # Otherwise execute synchronously
@@ -337,27 +384,34 @@ def process_delivery_queue(
         "pending_remaining": active_queue.pending_count,
     }
 
-    if not ready_items or not is_telegram_configured():
-        return stats
-
     for item in ready_items:
+        try:
+            if not _configured(item.channel):
+                continue  # stays queued until the channel is configured again or the item ages out
+        except Exception:
+            continue
         stats["attempted"] += 1
         try:
-            tele_res = send_telegram_alert(item.event, timeout=effective_timeout)
-            if tele_res.get("success"):
-                active_queue.mark_sent(item.event.event_id, now=current_time)
-                stats["sent"] += 1
-                if verbose:
-                    print(f"[RETRY SUCCESS] Delivered queued alert: {item.event.event_id}")
-            else:
-                err = tele_res.get("error", "Retry failed")
-                active_queue.mark_attempt_failed(item.event.event_id, error=err, now=current_time)
-                stats["failed"] += 1
-                if verbose:
-                    print(f"[RETRY FAILED] Alert {item.event.event_id}: {err}")
+            res = _send(item.channel, item.event, item.recipient, effective_timeout)
         except Exception as e:
-            active_queue.mark_attempt_failed(item.event.event_id, error=str(e), now=current_time)
+            res = {"success": False, "error": str(e)}
+        if res.get("success"):
+            active_queue.mark_sent(item.key, now=current_time)
+            stats["sent"] += 1
+            if verbose:
+                print(f"[RETRY SUCCESS] Delivered queued {item.channel} alert: {item.key}")
+        else:
+            err = res.get("error") or "Retry failed"
+            active_queue.mark_attempt_failed(
+                item.key,
+                error=err,
+                now=current_time,
+                permanent=bool(res.get("permanent")),
+                retry_after=res.get("retry_after"),
+            )
             stats["failed"] += 1
+            if verbose:
+                print(f"[RETRY FAILED] {item.channel} alert {item.key}: {err}")
 
     stats["pending_remaining"] = active_queue.pending_count
     return stats
@@ -383,3 +437,95 @@ def drain_delivery_queue_async(
                 pass
 
     executor.submit(_worker)
+
+
+def flush_in_flight(timeout: float) -> int:
+    """Waits up to `timeout` seconds for first-attempt sends still running; returns how many are left."""
+    pending = list(_IN_FLIGHT)
+    if not pending:
+        return 0
+    _done, not_done = wait_futures(pending, timeout=timeout)
+    return len(not_done)
+
+
+class DeliveryWorker:
+    """
+    Background thread that retries queued deliveries every ALERT_RETRY_POLL_SECONDS, independent of the video
+    loop, so alerts go out when the link returns even if the camera is down. It also pings HEARTBEAT_URL (the
+    dead-man's switch) while `alive()` says the pipeline is healthy. The first pass runs at start, which sends
+    whatever a previous run left in the queue.
+    """
+
+    def __init__(
+        self,
+        queue: Optional[PersistentAlertQueue] = None,
+        poll_seconds: Optional[float] = None,
+        on_stats: Optional[Callable[[Dict[str, Any]], None]] = None,
+        alive: Optional[Callable[[], bool]] = None,
+        clock: Callable[[], float] = time.time,
+    ):
+        validate_routes(config.ALERT_ROUTES)
+        self.queue = queue
+        self.poll_seconds = poll_seconds if poll_seconds is not None else config.ALERT_RETRY_POLL_SECONDS
+        self.on_stats = on_stats
+        self.alive = alive
+        self.clock = clock
+        self.last_heartbeat: Optional[float] = None
+        self.heartbeats_sent = 0
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self) -> "DeliveryWorker":
+        self._thread = threading.Thread(target=self._run, name="zogan_delivery_worker", daemon=True)
+        self._thread.start()
+        return self
+
+    def _run(self) -> None:
+        while True:
+            self.run_once()
+            if self._stop.wait(self.poll_seconds):
+                return
+
+    def run_once(self, now: Optional[float] = None) -> Dict[str, Any]:
+        """One retry pass plus a heartbeat if due; never raises."""
+        current = self.clock() if now is None else now
+        stats: Dict[str, Any] = {}
+        try:
+            if config.OFFLINE_QUEUE_ENABLED:
+                stats = process_delivery_queue(queue=self.queue, now=current, verbose=True)
+                if self.on_stats:
+                    self.on_stats(stats)
+        except Exception as e:
+            print(f"[DELIVERY WORKER] Retry pass failed: {e}")
+        self._heartbeat(current)
+        return stats
+
+    def _heartbeat(self, now: float) -> None:
+        url = config.HEARTBEAT_URL
+        if not url or (
+            self.last_heartbeat is not None and now - self.last_heartbeat < config.HEARTBEAT_INTERVAL_SECONDS
+        ):
+            return
+        try:
+            if self.alive is not None and not self.alive():
+                return  # silence is the signal: the monitor alerts when pings stop
+            self.last_heartbeat = now
+            res = http_request(url, method="GET", timeout=5.0)
+            if res.get("success"):
+                self.heartbeats_sent += 1
+        except Exception:
+            pass
+
+    def stop(self, flush_seconds: Optional[float] = None) -> None:
+        """Stops the loop, then spends at most `flush_seconds` finishing in-flight sends and one last retry pass."""
+        budget = config.ALERT_SHUTDOWN_FLUSH_SECONDS if flush_seconds is None else flush_seconds
+        deadline = time.monotonic() + budget
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=budget)
+        flush_in_flight(max(0.0, deadline - time.monotonic()))
+        if not config.OFFLINE_QUEUE_ENABLED:
+            return
+        active = self.queue if self.queue is not None else get_alert_queue()
+        if active.get_ready_for_retry() and time.monotonic() < deadline:
+            self.run_once()

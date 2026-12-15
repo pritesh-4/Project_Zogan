@@ -56,6 +56,10 @@ def unique_alerts(alerts: List[dict]) -> List[dict]:
     """One record per event (an event can be logged again, e.g. on escalation); later non-empty fields win."""
     merged: Dict[str, dict] = {}
     for a in alerts:
+        # Sightings only: the RESOLVED record (level LOW) would overwrite the alert's level, and all-clear /
+        # system messages are not detections to review.
+        if a.get("event_state") == "RESOLVED" or a.get("kind") in ("ALL_CLEAR", "SYSTEM"):
+            continue
         if a.get("event_id"):
             merged.setdefault(a["event_id"], {}).update({k: v for k, v in a.items() if v is not None})
     return list(merged.values())

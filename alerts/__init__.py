@@ -9,12 +9,14 @@ and remote notification services for Project Zogan.
 """
 
 from alerts.dispatcher import (
+    DeliveryWorker,
     dispatch_alert,
     drain_delivery_queue_async,
     get_alert_queue,
     process_delivery_queue,
     set_alert_queue,
 )
+from alerts.incidents import IncidentNotifier
 from alerts.event_logger import AlertEventLogger, log_alert
 from alerts.history import (
     count_alerts,
@@ -60,6 +62,8 @@ __all__ = [
     "send_telegram_message",
     "send_telegram_alert",
     "dispatch_alert",
+    "DeliveryWorker",
+    "IncidentNotifier",
     "drain_delivery_queue_async",
     "get_alert_queue",
     "set_alert_queue",

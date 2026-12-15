@@ -55,6 +55,49 @@ MIN_BOX_AREA_PIXELS: int = 400
 # Seconds to wait before allowing another alert (prevents spam)
 ALERT_COOLDOWN_SECONDS: int = 30
 
+# Identity on every message: which camera, which place. SITE_MAP_URL links to the camera's surveyed location
+# (left empty by default so demo coordinates never go out). Times in messages use ALERT_UTC_OFFSET_MINUTES
+# (330 = IST; India has no daylight saving) and ALERT_TIMEZONE_LABEL.
+DEVICE_ID: str = "zogan-cam-01"
+SITE_NAME: str = ""
+SITE_MAP_URL: str = ""
+ALERT_UTC_OFFSET_MINUTES: int = 330
+ALERT_TIMEZONE_LABEL: str = "IST"
+
+# Incident threads (alerts/incidents.py): what remote channels receive. One ALERT per incident, an UPDATE at
+# once if the level rises, a REMINDER at most every ALERT_REMINDER_SECONDS while it lasts, and an ALL_CLEAR
+# after ALL_CLEAR_QUIET_SECONDS with no elephant seen (a sighting before that continues the incident).
+# The local alert log still records every alert decision.
+ALERT_REMINDER_SECONDS: float = 600.0
+ALL_CLEAR_QUIET_SECONDS: float = 600.0
+SYSTEM_ALERT_MIN_INTERVAL_SECONDS: float = 900.0  # Per subsystem: camera/detector OFFLINE and recovery messages
+
+# Which channels receive which messages (alerts/channels). Unconfigured channels are skipped and logged.
+ALERT_ROUTES: dict = {
+    "CRITICAL": ["telegram", "ntfy", "sms", "voice"],
+    "HIGH": ["telegram", "ntfy", "sms"],
+    "ALL_CLEAR": ["telegram", "ntfy", "sms"],
+    "SYSTEM": ["telegram", "ntfy"],
+}
+
+# ntfy phone push (https://ntfy.sh or self-hosted). Use a long random topic: public topics are guessable.
+# The token, if the server needs one, goes in .env as NTFY_TOKEN.
+NTFY_SERVER: str = "https://ntfy.sh"
+NTFY_TOPIC: str = ""
+
+# Exotel SMS and voice calls (India). Credentials in .env (EXOTEL_SID, EXOTEL_API_KEY, EXOTEL_API_TOKEN).
+# SMS needs TRAI DLT registration: ALERT_SMS_TEMPLATE must match the approved template text exactly, with
+# {placeholders} filled by alerts/messages.py. Phone numbers are personal data: keep them in device.yaml only.
+EXOTEL_API_HOST: str = "api.in.exotel.com"
+EXOTEL_SMS_FROM: str = ""
+EXOTEL_DLT_ENTITY_ID: str = ""
+EXOTEL_DLT_TEMPLATE_ID: str = ""
+ALERT_SMS_TEMPLATE: str = "ZOGAN {kind}: elephant {level} at {site} cam {camera}, {time}. {action}"
+ALERT_SMS_RECIPIENTS: list = []
+EXOTEL_CALLER_ID: str = ""
+EXOTEL_VOICE_FLOW_URL: str = ""  # Exotel call flow playing a recorded warning in the local language
+ALERT_VOICE_RECIPIENTS: list = []
+
 # Attach the event thumbnail (raw frame at confirmation) to Telegram alerts, so the recipient can see the
 # animal. Falls back to a text alert if the image is missing. Set False on very slow / metered links.
 TELEGRAM_SEND_THUMBNAIL: bool = True
@@ -200,11 +243,24 @@ LOG_DIR: str = "logs"
 ALERT_LOG_FILE: str = os.path.join(LOG_DIR, "alerts.jsonl")
 ALERT_QUEUE_FILE: str = os.path.join(LOG_DIR, "delivery_queue.jsonl")
 OFFLINE_QUEUE_ENABLED: bool = True
-ALERT_QUEUE_MAX_SIZE: int = 100  # Maximum bounded entries in the persistent queue
-ALERT_RETRY_LIMIT: int = 3  # Maximum delivery retry attempts before marking FAILED
+ALERT_QUEUE_MAX_SIZE: int = (
+    1000  # Bounded entries; finished deliveries are pruned first, then the oldest low-level ones
+)
+# Retries are bounded by age, not count: a rural link can be down for an hour, and the alert still matters.
+ALERT_RETRY_LIMIT: int = 0  # Max attempts per delivery; 0 = no count limit (ALERT_MAX_DELIVERY_AGE_SECONDS applies)
+ALERT_MAX_DELIVERY_AGE_SECONDS: float = 6 * 3600.0  # Give up on a delivery this long after it was queued
 ALERT_RETRY_BASE_DELAY_SECONDS: float = 2.0  # Initial exponential backoff delay
-ALERT_RETRY_BACKOFF_FACTOR: float = 2.0  # Exponential multiplier (2.0s, 4.0s, 8.0s)
+ALERT_RETRY_BACKOFF_FACTOR: float = 2.0  # Exponential multiplier (2s, 4s, 8s, ...)
+ALERT_RETRY_MAX_DELAY_SECONDS: float = 300.0  # Backoff cap, so a restored link is used within 5 minutes
 ALERT_DELIVERY_TIMEOUT_SECONDS: float = 3.0  # Fast timeout so video processing is never blocked
+ALERT_RETRY_POLL_SECONDS: float = 5.0  # Background delivery worker: how often it retries queued deliveries
+ALERT_SHUTDOWN_FLUSH_SECONDS: float = 10.0  # On exit, time allowed to send what is still pending
+ALERT_STALE_SECONDS: float = 120.0  # Messages delivered later than this are marked DELAYED with the sighting time
+
+# Dead-man's switch: an external monitor (Healthchecks.io, self-hosted Uptime Kuma push monitor) expects a
+# ping every interval and alerts when pings stop -- a dead device cannot report its own death. "" = off.
+HEARTBEAT_URL: str = ""
+HEARTBEAT_INTERVAL_SECONDS: float = 300.0
 
 # Event Clips (Phase 3): raw video around each confirmed elephant, for review and training data
 EVENT_CLIPS_ENABLED: bool = True

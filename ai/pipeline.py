@@ -16,6 +16,7 @@ only the CLI that resolves the model and source and builds a Pipeline.
 import math
 import random
 import time
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional, Union
 
 import cv2
@@ -41,8 +42,10 @@ from ai.risk_engine import (
     RiskEngine,
 )
 from ai.tracking import DIRECTION_DOWN, DIRECTION_LEFT, DIRECTION_RIGHT, DIRECTION_UP, ElephantTracker
-from alerts import create_alert_event, dispatch_alert, drain_delivery_queue_async, get_alert_queue
-from monitoring import SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
+from alerts import DeliveryWorker, IncidentNotifier, create_alert_event, dispatch_alert, get_alert_queue
+from alerts.dispatcher import flush_in_flight
+from alerts.models import DELIVERY_FAILED, DELIVERY_PENDING
+from monitoring import HEALTH_OFFLINE, SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
 
 WINDOW_TITLE = "Elephant Detection & Tracking - Early Warning System"
 MOVING_DIRECTIONS = (DIRECTION_RIGHT, DIRECTION_LEFT, DIRECTION_UP, DIRECTION_DOWN)
@@ -61,10 +64,13 @@ def trigger_alert(
     async_delivery=False,
     clip=None,
     model=None,
+    notifier=None,
 ):
     """
     Prints a terminal notice and dispatches a structured AlertEvent.
     Local persistence (JSONL) strictly precedes remote notification (Telegram).
+    With a notifier (alerts/incidents.py) only the decisions it tags (ALERT, UPDATE, REMINDER) go to remote
+    channels; every decision is still logged locally.
     """
     timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
     conf_percent = max_confidence * 100
@@ -108,14 +114,27 @@ def trigger_alert(
 
         def _record(result):
             if health_monitor and result:
+                # Unconfigured channels are not failures; only deliveries left queued are.
+                ok = result.get("delivery_status") not in (DELIVERY_PENDING, DELIVERY_FAILED)
                 health_monitor.record_delivery_result(
-                    success=result.get("telegram_sent", False),
-                    error=result.get("telegram_error"),
+                    success=ok,
+                    error=None
+                    if ok
+                    else (result.get("telegram_error") or f"Delivery queued: {result.get('channels')}"),
                     pending_count=result.get("pending_count", get_alert_queue().pending_count),
                 )
 
-        res = dispatch_alert(event, async_delivery=async_delivery, callback=_record if async_delivery else None)
-        if not async_delivery:
+        remote = notifier is None or notifier.classify(event) is not None
+        if not remote:
+            print(f"   Remote: held (incident {notifier.incident_id} already alerted; next reminder or update)")
+        res = dispatch_alert(
+            event,
+            send_telegram=remote,
+            verbose=remote,
+            async_delivery=async_delivery,
+            callback=_record if async_delivery and remote else None,
+        )
+        if not async_delivery and remote:
             _record(res)
         return res
     except Exception as e:
@@ -308,6 +327,8 @@ class Pipeline:
         self.frame_number = 0
         self.current_risk_assessment = None
         self.alerts_dispatched = 0
+        self.notifier = IncidentNotifier(send=self._send_remote)
+        self.delivery_worker: Optional[DeliveryWorker] = None
 
         self.health.record_tracker_status(SUBSYSTEM_READY)
         self.health.record_risk_engine_status(SUBSYSTEM_READY)
@@ -341,6 +362,10 @@ class Pipeline:
         if not self.open():
             return False
         print("[INFO] Stream initialized. Press 'Q' to exit.\n")
+        self.delivery_worker = DeliveryWorker(
+            on_stats=self._on_delivery_stats,
+            alive=lambda: self.health.get_snapshot().overall_status != HEALTH_OFFLINE,
+        ).start()
         try:
             while True:
                 frame = self._read_frame()
@@ -368,6 +393,11 @@ class Pipeline:
             self.clips.close()
         if self.camera is not None:
             self.camera.release()
+        # Bounded: give queued and in-flight alerts a last chance, without hanging shutdown on a dead link.
+        if self.delivery_worker is not None:
+            self.delivery_worker.stop()
+        else:
+            flush_in_flight(config.ALERT_SHUTDOWN_FLUSH_SECONDS)
         if self.show:
             cv2.destroyAllWindows()
         final = self.health.get_snapshot()
@@ -390,6 +420,10 @@ class Pipeline:
         if transition:
             old_st, new_st, reason = transition
             print(f"\n[SYSTEM HEALTH] {old_st} -> {new_st} (Reason: {reason})")
+            if new_st == HEALTH_OFFLINE:
+                self.notifier.system("device", "OFFLINE", reason, now)
+            elif old_st == HEALTH_OFFLINE:
+                self.notifier.system("device", "RECOVERED", f"now {new_st}", now)
         return snapshot
 
     def _read_frame(self):
@@ -454,9 +488,6 @@ class Pipeline:
         if self.clips is not None:
             self.clips.add_frame(frame, now)  # raw frame, before anything draws on it
 
-        if self.frame_number % 30 == 0 and config.OFFLINE_QUEUE_ENABLED:
-            self._drain_alert_queue()
-
         try:
             results = self.model.track(frame, persist=True, tracker=self.tracker_config, verbose=False)
             self.detector_consecutive_failures = 0
@@ -475,23 +506,20 @@ class Pipeline:
         self._draw_status(frame, active_tracks, now, snapshot)
         return self._show(frame)
 
-    def _drain_alert_queue(self) -> None:
-        alert_q = get_alert_queue()
-        if alert_q.pending_count == 0:
-            self.health.update_pending_alerts(0)
-            return
+    def _on_delivery_stats(self, stats) -> None:
+        """Delivery worker retry pass -> alert delivery health."""
+        if stats.get("attempted", 0) > 0:
+            self.health.record_delivery_result(
+                success=(stats.get("sent", 0) > 0),
+                error=None if stats.get("failed", 0) == 0 else "Retry attempt failed",
+                pending_count=stats.get("pending_remaining", 0),
+            )
+        else:
+            self.health.update_pending_alerts(stats.get("pending_remaining", 0))
 
-        def _on_drain(stats):
-            if stats.get("attempted", 0) > 0:
-                self.health.record_delivery_result(
-                    success=(stats.get("sent", 0) > 0),
-                    error=None if stats.get("failed", 0) == 0 else "Retry attempt failed",
-                    pending_count=stats.get("pending_remaining", 0),
-                )
-            else:
-                self.health.update_pending_alerts(stats.get("pending_remaining", 0))
-
-        drain_delivery_queue_async(queue=alert_q, callback=_on_drain)
+    def _send_remote(self, event) -> None:
+        """Incident messages that no alert decision carries (ALL_CLEAR, SYSTEM): logged, then sent."""
+        dispatch_alert(event, async_delivery=True)
 
     def _handle_detector_failure(self, frame, error: Exception, now: float) -> bool:
         # SAFE FAILURE: keep the persistence counter and last risk; never invent an all-clear.
@@ -564,6 +592,7 @@ class Pipeline:
 
     def _assess_risk(self, active_tracks, now: float, frame_shape=None) -> None:
         found = len(active_tracks) > 0
+        self.notifier.tick(found, now)
         self.consecutive_elephant_frames = self.consecutive_elephant_frames + 1 if found else 0
         # Clips start at detection confirmation, independent of the (simulated) risk path, and extend while it lasts.
         if found and self.clips is not None and self.consecutive_elephant_frames >= config.REQUIRED_DETECTIONS:
@@ -623,6 +652,7 @@ class Pipeline:
                 async_delivery=True,
                 clip=self.clips.current if self.clips is not None else None,
                 model=self.model_label,
+                notifier=self.notifier,
             )
             self.event_manager.record_alert(assessment.level, now)
             self.last_alert_time = now
@@ -658,7 +688,7 @@ class Pipeline:
                 "risk_score": 0,
                 "event_state": "RESOLVED",
                 "is_resolved": True,
-                "resolution_time": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "resolution_time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "duration_seconds": round(transition.duration, 1),
             },
         )
