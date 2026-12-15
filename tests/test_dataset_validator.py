@@ -243,6 +243,19 @@ def test_empty_split_path_is_a_validation_error(tmp_path):
     assert any("non-empty folder path" in e for e in v.errors)
 
 
+def test_labels_beside_a_custom_image_folder_are_found(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    elsewhere = tmp_path / "camera_trap"
+    (elsewhere / "images" / "train").mkdir(parents=True)
+    (elsewhere / "labels" / "train").mkdir(parents=True)
+    cv2.imwrite(str(elsewhere / "images" / "train" / "a.jpg"), np.zeros((8, 8, 3), dtype=np.uint8))
+    (elsewhere / "labels" / "train" / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    v = DatasetValidator(_make_dataset(tmp_path / "ds", train=str(elsewhere / "images" / "train")))
+    v.run()
+    assert not [e for e in v.errors if "label" in e.lower()], v.errors
+
+
 if __name__ == "__main__":  # running the file directly runs every test in it, through pytest
     import pytest
 

@@ -162,6 +162,7 @@ def _execute_remote_attempt(
 ) -> Dict[str, Any]:
     """Sends to every routed channel (and recipient); failures go to the persistent queue for retry."""
     outcomes = []  # SENT / PENDING / FAILED per delivery
+    last_error: Optional[str] = None  # any channel's latest failure, for alert_obj.delivery_error
     channels: Dict[str, str] = {}
     route = route_for(alert_obj)
     if "telegram" not in route:
@@ -206,6 +207,7 @@ def _execute_remote_attempt(
             channels[label] = res.get("status", "failed")
             if channel == "telegram" and recipient is None:
                 result["telegram_error"] = error_msg
+            last_error = f"{label}: {error_msg}"
             outcomes.append(DELIVERY_FAILED if crashed else DELIVERY_PENDING)
             if getattr(config, "OFFLINE_QUEUE_ENABLED", True) and active_queue:
                 item = active_queue.enqueue(
@@ -231,8 +233,8 @@ def _execute_remote_attempt(
     alert_obj.delivery_status = result["delivery_status"]
     if result["delivery_status"] == DELIVERY_SENT:
         alert_obj.delivery_error = None
-    elif result.get("telegram_error"):
-        alert_obj.delivery_error = result["telegram_error"]
+    elif result.get("telegram_error") or last_error:
+        alert_obj.delivery_error = result.get("telegram_error") or last_error
 
     if verbose:
         shown = ", ".join(f"{k}: {v.upper()}" for k, v in channels.items()) or "no channels"

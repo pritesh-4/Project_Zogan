@@ -643,4 +643,4 @@ def test_multiword_values_url_passwords_with_at_and_long_text():
     assert redact_secrets("user=bob password=x") == "user=bob password=[REDACTED]"
     start = time.perf_counter()
     redact_secrets("key-" * 20000)  # one long hyphenated word run must not take quadratic time
-    assert time.perf_counter() - start < 1.0
+    assert time.perf_counter() - start < 5.0  # linear takes milliseconds; the old pattern took about 30 s

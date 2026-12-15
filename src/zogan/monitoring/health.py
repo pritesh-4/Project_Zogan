@@ -60,7 +60,8 @@ def _redact_match(m: "re.Match[str]") -> str:
 
 
 def redact_secrets(text: str) -> str:
-    """Removes credentials from free text while keeping the rest of the message readable."""
+    """Removes credentials from free text. Labels and other text stay; an unquoted secret value is removed up to the
+    next separator, because a value can be several words and nothing marks where it ends."""
     for pattern, replacement in _SECRET_PATTERNS:
         text = pattern.sub(replacement if replacement is not None else _redact_match, text)
     return text

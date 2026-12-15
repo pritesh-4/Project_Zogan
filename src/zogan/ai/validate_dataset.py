@@ -148,6 +148,20 @@ class DatasetValidator:
             return None
         return Path(img_rel) if Path(img_rel).is_absolute() else self.dataset_root / img_rel
 
+    def _split_label_dir(self, split: str, img_dir):
+        """Labels sit where Ultralytics looks for them: the image path with its last 'images' folder renamed 'labels'
+        (datasets/x/images/train -> datasets/x/labels/train). Falls back to <root>/labels/<split>."""
+        default = self.dataset_root / "labels" / split
+        if img_dir is None:
+            return default
+        parts = list(img_dir.parts)
+        if "images" in parts:
+            i = len(parts) - 1 - parts[::-1].index("images")
+            sibling = Path(*parts[:i], "labels", *parts[i + 1 :])
+            if sibling.is_dir() or not default.is_dir():
+                return sibling
+        return default
+
     def validate_directories(self) -> bool:
         """Verifies that images and labels subdirectories exist for each split."""
         if not self.dataset_root.exists():
@@ -156,7 +170,7 @@ class DatasetValidator:
 
         for split in REQUIRED_SPLITS:
             img_dir = self._split_image_dir(split)
-            lbl_dir = self.dataset_root / "labels" / split
+            lbl_dir = self._split_label_dir(split, img_dir)
 
             if img_dir is not None and not img_dir.is_dir():
                 what = "is a file, not a folder" if img_dir.exists() else "is missing"
@@ -170,7 +184,7 @@ class DatasetValidator:
     def validate_split(self, split: str) -> None:
         """Validates all images and corresponding labels within a single split."""
         img_dir = self._split_image_dir(split, report=False)  # validate_directories already reported it
-        lbl_dir = self.dataset_root / "labels" / split
+        lbl_dir = self._split_label_dir(split, img_dir)
 
         if img_dir is None or not img_dir.is_dir() or not lbl_dir.is_dir():
             return

@@ -478,7 +478,9 @@ def test_telegram_sent_reports_the_operator_chat_not_the_last_subscriber(env, mo
     monkeypatch.setattr(dispatcher, "is_telegram_configured", lambda: True)
     monkeypatch.setattr(dispatcher, "send_telegram_alert", send)
     monkeypatch.setattr(dispatcher, "_recipients", lambda channel, event: [None, "555"])
-    res = dispatch_alert(_event("HIGH"), queue=env, verbose=False)
+    event = _event("HIGH")
+    res = dispatch_alert(event, queue=env, verbose=False)
     assert res["telegram_sent"] is True and res["telegram_status"] == "sent"
+    assert "555" in (event.delivery_error or "")  # the subscriber's failure is still recorded on the alert
     assert not res.get("telegram_error")  # the subscriber's error isn't reported as the operator's
     assert res["channels"]["telegram:555"] != "sent"  # the subscriber's failure is still reported
