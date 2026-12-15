@@ -17,10 +17,18 @@ License: trained with Ultralytics, so these weights are AGPL-3.0 (see [NOTICE](.
 ## Training
 
 Base `yolo26n.pt`, 60 epochs, 640 px, batch 8, AdamW, lr0 0.002, seed 42, about 30 minutes on a Colab GPU.
-The dataset was built outside `ai/data/build_dataset.py`, so there is no manifest,
-split-by-video check or license record. Its test split has 104 elephant boxes, the
-same as the African Wildlife test set, so it most likely includes African Wildlife.
-**Sources and licenses still to be recorded.**
+
+Data: the [NESTLER Wild Animal Recognition Video Dataset](https://zenodo.org/records/17036940)
+(doi:10.5281/zenodo.17036940, CC BY 4.0, published 2025-09-02 by the EU-funded NESTLER project).
+It holds video and annotated frames of African wild animals, including elephants, from Ugandan
+national parks. CC BY 4.0 allows commercial use; credit "NESTLER project, Zenodo
+doi:10.5281/zenodo.17036940" when redistributing data or describing the model.
+
+Not yet recorded: which NESTLER parts were used (for example `Elephant.zip` or
+`Elephants-Gorillas-Kobs_Detection_Dataset.zip`), and whether other data was mixed in.
+The test split has 104 elephant boxes, the same as the African Wildlife test set (CC BY 4.0),
+which suggests it was included. The dataset was built outside `ai/data/build_dataset.py`, so
+there is no manifest or split-by-video check. All elephants are African: no Asian elephants.
 
 Test split: precision 0.95, recall 0.86, mAP50 0.96, mAP50-95 0.75 (about 104 boxes).
 
