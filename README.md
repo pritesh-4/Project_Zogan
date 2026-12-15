@@ -1,6 +1,6 @@
 # Project Zogan
 
-> An AI-assisted wildlife monitoring prototype for elephant detection, multi-target tracking, simulated geofenced risk assessment, and automated incident alerting.
+> An AI-assisted wildlife monitoring prototype for elephant detection, multi-target tracking, zone-based risk assessment (zones drawn on each camera's image, or a GPS simulation for demos), and automated incident alerting.
 
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11-blue.svg)](https://www.python.org/)
 [![CI Status](https://github.com/pritesh-4/Project_Z-gan/actions/workflows/ci.yml/badge.svg)](https://github.com/pritesh-4/Project_Z-gan/actions/workflows/ci.yml)
@@ -65,7 +65,7 @@ Visual Input (Camera / Video)
                            └──► Telegram Bot API (Remote Alerts)
 ```
 
-> **Engineering Status**: Project Zogan is currently a **software-only research prototype and field evaluation platform**. It is **not** an autonomous life-safety system, certified perimeter defense product, or field-hardened hardware appliance. All geographic coordinates and animal distances are currently simulated in software unless integrated with calibrated ranging sensors.
+> **Engineering Status**: Project Zogan is currently a **software-only research prototype and field evaluation platform**. It is **not** an autonomous life-safety system, certified perimeter defense product, or field-hardened hardware appliance. Zone membership is real when image-space zones are drawn for a camera; distances in metres are not measured until a ground calibration exists, and geographic elephant coordinates are only ever simulated (demo mode).
 
 ---
 
@@ -93,7 +93,7 @@ Project Zogan addresses these issues at a software architecture level:
 | **Persistence Filtering** | Prevent transient false alarms by requiring consecutive positive detection frames. | Implemented (`config.REQUIRED_DETECTIONS = 5`) |
 | **Multi-Object Tracking** | Maintain persistent session IDs and historical trajectories across video frames. | Implemented via ByteTrack (`ai/tracking.py`) |
 | **Movement Analysis** | Estimate 2D image-space velocity vectors with deadband jitter suppression. | Implemented (`DIRECTION_RIGHT`, `LEFT`, `UP`, `DOWN`) |
-| **Geofenced Risk Assessment** | Calculate geodesic distance to protected settlements and classify risk levels. | Implemented in software simulation (`ai/geofence.py`, `ai/risk_engine.py`) |
+| **Zone-Based Risk Assessment** | Place each elephant in a protected / warning / monitoring zone and classify risk levels. | Implemented with image-space zones per camera (`ai/image_zones.py`); GPS geofencing runs in simulation only (`ai/geofence.py`); scoring in `ai/risk_engine.py` |
 | **Multi-Channel Alerting** | Record audit records locally and dispatch remote alerts with fail-safe error isolation. | Implemented (`alerts/event_logger.py`, `alerts/telegram.py`) |
 | **Rigorous Testing & CI** | Ensure mathematical and operational correctness via automated quality gates. | Implemented (124 tests passing, Ruff linting, GitHub Actions CI) |
 
@@ -169,9 +169,11 @@ graph TD
     end
 
     subgraph SpatialLayer ["4. Geofencing & Risk Engine"]
-        ORCH --> SIM["Simulated Coordinate Drift<br/>(Camera GPS != Elephant GPS)"]
-        SIM --> GEO["ai.geofence.GeoZone"]
-        GEO -->|"Haversine Distance"| ZON["Zone Classification<br/>(VILLAGE / BUFFER / FOREST)"]
+        TRK -->|"Box bottom-centre"| IMZ["ai.image_zones<br/>(zones drawn per camera, IMAGE_ZONES)"]
+        IMZ --> ZON["Zone Classification<br/>(VILLAGE / BUFFER / FOREST)"]
+        ORCH -.->|"no zones set: demo"| SIM["Simulated Coordinate Drift<br/>(Camera GPS != Elephant GPS)"]
+        SIM -.-> GEO["ai.geofence.GeoZone"]
+        GEO -.->|"Haversine Distance"| ZON
         ZON --> RISK["ai.risk_engine.RiskEngine"]
         MOT --> RISK
         RISK --> EVAL["Risk Score (0–100)<br/>Level: LOW / MEDIUM / HIGH / CRITICAL"]
@@ -237,7 +239,9 @@ Elephant_detector/
 │   ├── compare_models.py          # Side-by-side inference comparison utility
 │   ├── detector.py                # Detector abstraction and dataclass interfaces
 │   ├── evaluate_slices.py         # Per-domain evaluation of a trained model
-│   ├── geofence.py                # Haversine geodesic distance and zone classification
+│   ├── event_clips.py             # Pre/post-roll video clips around confirmed elephants
+│   ├── geofence.py                # Haversine geodesic distance and zone classification (simulation)
+│   ├── image_zones.py             # Risk zones drawn on each camera's image (real geometry)
 │   ├── model_manager.py           # Model path resolution, fallback, and validation
 │   ├── predict_custom.py          # Single-image custom model prediction CLI
 │   ├── renderer.py                # Visual rendering: bounding boxes, HUD, alerts
@@ -260,6 +264,8 @@ Elephant_detector/
 ├── config/                        # Application configuration and settings
 │   ├── __init__.py                # Re-exports settings for convenient access
 │   ├── settings.py                # Central system parameters, thresholds, and paths
+│   ├── device.py                  # Per-device overrides loader (config/device.yaml)
+│   ├── device.example.yaml        # Per-device settings template, incl. IMAGE_ZONES
 │   └── zones.example.yaml         # Example YAML schema for spatial zone perimeters
 │
 ├── datasets/
@@ -279,13 +285,17 @@ Elephant_detector/
 ├── models/                        # Trained model checkpoints and baseline weights
 │   ├── README.md                  # Model catalog, evaluation benchmarks, and deployment notes
 │   ├── yolo26n.pt                 # Pretrained COCO baseline weights
-│   └── elephant_v2/
-│       ├── best.pt                # Custom fine-tuned elephant detector weights
-│       └── README.md              # Version-specific training and performance notes
+│   ├── elephant_v2/               # ACTIVE model
+│   │   ├── best.pt                # Custom fine-tuned elephant detector weights
+│   │   └── README.md              # Version-specific training and performance notes
+│   └── elephant_v3/               # Candidate (NESTLER-trained), not active
+│       ├── best.pt
+│       └── README.md              # Model card and v2 comparison
 │
 ├── scripts/                       # Executable entrypoints and CLI utilities
 │   ├── __init__.py                # Package initialization for scripts
 │   ├── detect_image.py            # User-friendly single-image detection CLI
+│   ├── draw_zones.py              # Click tool: draw risk zones on a camera frame
 │   ├── health_check.py            # Comprehensive system diagnostic and pre-flight check
 │   └── run_camera.py              # Main real-time detection, tracking & risk orchestrator
 │
@@ -427,6 +437,17 @@ python scripts/run_camera.py --source clip.mp4 --headless
 
 **Per-device settings:** copy `config/device.example.yaml` to `config/device.yaml` (git-ignored) or set `ZOGAN_DEVICE_CONFIG=/path/to/device.yaml`. Any setting from `config/settings.py` can be overridden; unknown keys or wrong types stop the program at startup.
 
+**Risk zones for a real camera:** draw them once on that camera's view, and risk then uses where each elephant stands in the frame instead of the GPS simulation:
+
+```bash
+# Click points, v/b/f = VILLAGE/BUFFER/FOREST, Enter closes a zone, s saves to config/device.yaml
+python scripts/draw_zones.py --source 0               # live camera
+python scripts/draw_zones.py --source site.mp4 --frame 300
+python scripts/run_camera.py                          # banner shows "Geofencing Mode: IMAGE ZONES"
+```
+
+Draw zones on the ground where an elephant would stand: the pipeline uses the bottom-centre of each box. Saving rewrites `device.yaml` (comments are lost). Without zones the pipeline keeps the simulation; with `--no-sim` and no zones it detects and records clips but scores no risk.
+
 ### 3. Spatial Risk Simulation Demo
 
 Execute the trajectory simulation harness to observe the rule-based risk engine transition across Forest, Buffer, and Village perimeters:
@@ -558,7 +579,16 @@ Detection Bounding Boxes
 
 ## Geofencing & Spatial Risk Engine
 
-The spatial assessment subsystem (`ai/geofence.py`, `ai/risk_engine.py`) determines proximity to sensitive perimeters and computes a structured risk score.
+The spatial assessment subsystem determines which zone an elephant is in and computes a structured risk score (`ai/risk_engine.py`). Zones come from one of two sources:
+
+| Source | When | Zone | Distance to VILLAGE | Approach trend |
+|---|---|---|---|---|
+| **Image-space zones** (`ai/image_zones.py`) | `IMAGE_ZONES` set for the camera | Polygon containing the box bottom-centre; most severe wins when several elephants are in view | Not measured in metres (`inf`; HUD shows `n/a`) | Change in image distance to the VILLAGE polygon (fraction of the frame diagonal, `IMAGE_TREND_STABILITY_FRACTION` filters jitter) |
+| **GPS simulation** (`ai/geofence.py`) | No zones, simulation on (demo) | Haversine geofence on drifting fake coordinates | Simulated metres | Change in simulated distance |
+
+Because image zones give no metres, the proximity points and the CRITICAL "within 300 m" rule only apply when the elephant is inside the VILLAGE zone. Converting image positions to ground metres (homography) is the next roadmap item.
+
+The rest of this section describes the GPS geofence used by the simulation.
 
 ### Geodesic Distance Mathematics
 
@@ -732,6 +762,8 @@ System behavior is configured through `config/settings.py`. Key operational para
 | | `MOVEMENT_THRESHOLD_PIXELS` | `10.0` | Minimum pixel delta to register directional movement |
 | | `MAX_POSITION_HISTORY` | `20` | Maximum historical centroid points stored per track |
 | | `MAX_LOST_FRAMES` | `30` | Frames before evicting a lost track (~1s at 30 fps) |
+| **Image Zones** | `IMAGE_ZONES` | `[]` | Per-camera zone polygons (normalized 0–1); set in `config/device.yaml` via `scripts/draw_zones.py` |
+| | `IMAGE_TREND_STABILITY_FRACTION` | `0.02` | Image-distance change (fraction of frame diagonal) below which the trend is STABLE |
 | **Geofencing** | `CAMERA_LATITUDE` | `20.123456` | Default simulated camera latitude |
 | | `CAMERA_LONGITUDE` | `85.123456` | Default simulated camera longitude |
 | | `VILLAGE_RADIUS_METERS` | `300.0` | Radius of protected village perimeter |
@@ -760,7 +792,7 @@ System behavior is configured through `config/settings.py`. Key operational para
 
 Project Zogan maintains automated test coverage across all architectural subsystems.
 
-### Automated Test Suite (144 Tests)
+### Automated Test Suite (207 Tests)
 
 Execute the complete test suite using Pytest:
 
@@ -816,7 +848,7 @@ The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push and 
 3. Executes `scripts/health_check.py`.
 4. Runs `ruff check` and `ruff format --check`.
 5. Enforces tracked secret screening (ensuring no `.env` or credential files are committed).
-7. Executes all 81 automated tests and simulation scenarios.
+6. Executes the full automated test suite and simulation scenarios.
 
 ---
 
@@ -825,7 +857,7 @@ The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push and 
 Project Zogan is an active research prototype. Reviewers and developers must understand its inherent operational limitations:
 
 1. **Monocular Visual Ranging**:
-   - Monocular RGB cameras provide only 2D projection data. They cannot directly measure metric distance to an animal or derive real-world geographic coordinates without auxiliary rangefinders, calibrated LiDAR, stereo camera pairs, or known ground-plane homography.
+   - Monocular RGB cameras provide only 2D projection data. They cannot directly measure metric distance to an animal or derive real-world geographic coordinates without auxiliary rangefinders, calibrated LiDAR, stereo camera pairs, or known ground-plane homography. Image-space zones therefore decide *which* zone an elephant is in, not how many metres away it is.
 2. **Daytime RGB Dependency**:
    - The current model is trained exclusively on daytime RGB photography. Performance degrades substantially in low-light, nighttime, dense fog, or heavy monsoon rainfall. True nocturnal operation requires thermal or infrared (FLIR) optical sensors.
 3. **Species Representation Bias**:
@@ -838,6 +870,11 @@ Project Zogan is an active research prototype. Reviewers and developers must und
 ---
 
 ## Roadmap & Future Work
+
+The full plan, with status per item, is [`docs/ROADMAP.md`](docs/ROADMAP.md). Highlights:
+
+- [x] **Image-Space Zones**:
+  - Risk zones drawn per camera replace simulated GPS in the decision path (`scripts/draw_zones.py`).
 
 - [ ] **Edge Hardware Optimization**:
   - Export custom weights to TensorRT and ONNX for execution on NVIDIA Jetson Orin Nano / Xavier edge modules.
