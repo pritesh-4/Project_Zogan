@@ -28,6 +28,7 @@ python ai/simulate_risk.py               # risk-engine scenario run (CI gate)
 python scripts/run_camera.py [--source video.mp4] [--headless]   # live pipeline; Q quits
 python scripts/detect_image.py img.jpg --conf 0.65 --save out.jpg --no-show
 python alerts/history_cli.py             # browse logs/alerts.jsonl
+python alerts/review.py list             # review alerts: mark elephant / false_alarm, stats, export negatives
 ```
 
 Older tests are numbered by development phase (`test_phase2` … `test_phase9`, plus `test_alerts`); CI runs the whole suite with `pytest`. Some tests write preview JPGs to the repo root (git-ignored). The venv's `pip` may point at the system Python on this machine; use `venv/Scripts/python.exe -m pip`.

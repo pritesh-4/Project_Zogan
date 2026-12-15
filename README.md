@@ -115,8 +115,10 @@ Project Zogan addresses these issues at a software architecture level:
 | **Local JSONL Event Logger** | **Implemented** | Thread-safe, atomic, append-only incident logging to structured JSON Lines. | `alerts/event_logger.py` (`logs/alerts.jsonl`) |
 | **Image-Space Zones** | **Implemented** | Draw VILLAGE / BUFFER / FOREST polygons on each camera's own view; risk then uses where the elephant stands in the frame (bottom of its box) instead of simulated GPS. Distances in metres are reported as not measured until a ground calibration exists. | `ai/image_zones.py`, `scripts/draw_zones.py`, `IMAGE_ZONES` in `config/device.yaml` |
 | **Event Clips** | **Implemented** | Raw video from 5 s before to 10 s after each confirmed elephant, plus a thumbnail; paths go into the alert log; oldest clips deleted past a disk limit. Clips are meant to be labeled as training data. | `ai/event_clips.py` (`logs/clips/`, `EVENT_CLIP_*` in `config/settings.py`) |
-| **Telegram Remote Alerting** | **Implemented** | Asynchronous HTTP Bot API delivery with non-blocking error recovery and zero pipeline crashes. | `alerts/telegram.py`, `alerts/dispatcher.py` |
+| **Telegram Remote Alerting** | **Implemented** | Asynchronous HTTP Bot API delivery with non-blocking error recovery and zero pipeline crashes. Alerts carry the event thumbnail (photo + caption), falling back to text if the image is gone. | `alerts/telegram.py`, `alerts/dispatcher.py` |
 | **System Health & Observability** | **Implemented** | Continuous pipeline telemetry, rolling FPS, frame freshness, and state transition monitoring. | `monitoring/`, `docs/SYSTEM_HEALTH.md` |
+| **Active Model Pin** | **Implemented** | `CUSTOM_MODEL_SHA256` fixes elephant_v2 as the approved weights; a changed file is reported at startup and keeps the detector DEGRADED. Every alert records the model that produced it. | `ai/model_manager.py`, `models/README.md` |
+| **Alert Review & Hard Negatives** | **Implemented** | Mark alerts as elephant / false alarm, see the false-alarm rate per model, and export false-alarm clips as background images for the next retrain. | `alerts/review.py` (`logs/reviews.jsonl`) |
 | **Alert History CLI** | **Implemented** | Terminal viewer for filtering, querying, and inspecting historical alert incidents. | `alerts/history_cli.py` |
 | **Hardware GPS / Telemetry** | **Planned** | Direct NMEA serial GPS integration, PTZ control, or laser ranging sensors. | Not implemented (currently simulated) |
 | **Thermal / Infrared Imaging** | **Planned** | Multispectral sensor support for zero-lux night-time monitoring. | Not implemented (RGB daytime only) |
@@ -478,6 +480,20 @@ python alerts/history_cli.py --level CRITICAL
 python alerts/history_cli.py --log-file logs/alerts.jsonl --limit 5
 ```
 
+### 5. Reviewing Alerts and Feeding False Alarms Back
+
+The active model (elephant_v2) still mistakes cattle for elephants sometimes. Reviewing alerts turns each of those mistakes into training data:
+
+```bash
+python alerts/review.py list                                   # unreviewed alerts, with thumbnail paths
+python alerts/review.py mark zogan-3f2a false_alarm --note "two cows at dusk"   # id or unique prefix
+python alerts/review.py mark zogan-91bc elephant
+python alerts/review.py stats                                  # verdicts and false-alarm rate per model
+python alerts/review.py export --out /data/sources/zogan_hard_negatives
+```
+
+Verdicts are appended to `logs/reviews.jsonl`; the alert log is never edited. `export` writes de-duplicated frames of every false-alarm clip with empty labels and a `manifest.csv` (one clip = one group, so a clip never spans train/test), ready to add as a source in a dataset spec for `ai/data/build_dataset.py`. Mark an alert `false_alarm` only if no elephant appears anywhere in its clip.
+
 ---
 
 ## Training at Scale (Google Colab)
@@ -792,7 +808,7 @@ System behavior is configured through `config/settings.py`. Key operational para
 
 Project Zogan maintains automated test coverage across all architectural subsystems.
 
-### Automated Test Suite (207 Tests)
+### Automated Test Suite (218 Tests)
 
 Execute the complete test suite using Pytest:
 

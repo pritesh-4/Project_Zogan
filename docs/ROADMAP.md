@@ -58,7 +58,7 @@ division or NGO) for footage and the pilot.
 | Track | Item | Status |
 |---|---|---|
 | A. License-free model path | Backend interface in `ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | To do |
-| A | Model registry: model card per `models/elephant_vN/`, version pin in `config/settings.py` | To do |
+| A | Model registry: model card per `models/elephant_vN/`, version pin in `config/settings.py` | Done for elephant_v2 (`CUSTOM_MODEL_SHA256`, model recorded on every alert) |
 | A | Promotion rule: a new model wins on the fixed test set in every slice, or it doesn't ship | To do |
 | B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | Done (`scripts/draw_zones.py`) |
 | B | Image-space zones replace simulated GPS in the decision path when configured (`ai/image_zones.py`, `IMAGE_ZONES`) | Done |
@@ -86,10 +86,11 @@ division or NGO) for footage and the pilot.
 |---|---|---|
 | G. Alert channels | GSM modem: SMS plus voice calls (IVR) in local languages (Tamil, Kannada, Malayalam, Odia, Bengali, Assamese) for low-literacy users | To do |
 | G | LoRa for short alert packets between nodes; escalation lists per level in `device.yaml` | To do |
-| G | Thumbnail with Telegram / WhatsApp alerts; everything behind `alerts/dispatcher.py` and the offline queue | To do |
+| G | Thumbnail with Telegram alerts, behind `alerts/dispatcher.py` and the offline queue | Done |
+| G | WhatsApp channel | To do |
 | H. Command centre | Self-hosted dashboard: events, clips, device health, map | To do |
 | H | EarthRanger connector through Gundi (events + image attachments) | To do |
-| H | Hard-negative loop: event clips and false alarms flow into the next dataset version | To do |
+| H | Hard-negative loop: event clips and false alarms flow into the next dataset version | Done (`alerts/review.py`; first use: the retrain in Track C) |
 | I. Trajectory-aware risk | Per-track paths, approach speed and tortuosity features; risk calibrated on pilot data with uncertainty, still explainable | To do |
 
 ## Stage 4 (weeks 14–16+): field validation and openness
