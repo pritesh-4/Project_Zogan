@@ -22,12 +22,12 @@ import sys
 from pathlib import Path
 
 import cv2
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import config
 from ai.image_zones import load_image_zones
+from config.device import write_settings
 from ai.renderer import ZONE_COLORS, draw_zones
 
 TYPE_KEYS = {ord("v"): "VILLAGE", ord("b"): "BUFFER", ord("f"): "FOREST"}
@@ -44,13 +44,7 @@ def to_entry(points_px, zone_type: str, index: int, width: int, height: int) -> 
 def save_zones(path: Path, entries: list) -> None:
     """Validates the zones, then writes them into `path` as IMAGE_ZONES, keeping the file's other settings."""
     load_image_zones(entries)  # raises on anything the pipeline would reject
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    if not isinstance(data, dict):
-        raise ValueError(f"{path} is not a mapping of SETTING_NAME: value")
-    data = {k: v for k, v in data.items() if str(k).upper() != "IMAGE_ZONES"}
-    data["IMAGE_ZONES"] = entries
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    write_settings(path, {"IMAGE_ZONES": entries})
 
 
 def grab_frame(source, frame_index: int):

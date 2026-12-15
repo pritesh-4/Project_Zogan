@@ -66,6 +66,19 @@ def load_overrides(path: Path, defaults: Dict[str, Any]) -> Dict[str, Any]:
     return overrides
 
 
+def write_settings(path: Path, updates: Dict[str, Any]) -> None:
+    """Sets `updates` in the YAML file at `path`, keeping its other settings (comments are not kept)."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    data = data or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} is not a mapping of SETTING_NAME: value")
+    upper = {k.upper() for k in updates}
+    data = {k: v for k, v in data.items() if str(k).upper() not in upper}
+    data.update(updates)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
 def apply_device_overrides(namespace: Dict[str, Any]) -> Optional[Path]:
     """Applies overrides into `namespace` (the config package globals). Returns the file used."""
     path = resolve_device_config_path()
