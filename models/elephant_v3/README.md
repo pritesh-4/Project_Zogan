@@ -24,10 +24,10 @@ It holds video and annotated frames of African wild animals, including elephants
 national parks. CC BY 4.0 allows commercial use; credit "NESTLER project, Zenodo
 doi:10.5281/zenodo.17036940" when redistributing data or describing the model.
 
-Not yet recorded: which NESTLER parts were used (for example `Elephant.zip` or
-`Elephants-Gorillas-Kobs_Detection_Dataset.zip`), and whether other data was mixed in.
-The test split has 104 elephant boxes, the same as the African Wildlife test set (CC BY 4.0),
-which suggests it was included. The dataset was built outside `ai/data/build_dataset.py`, so
+Part used: `Elephants-Gorillas-Kobs_Detection_Dataset.zip` (extracted video frames with
+bounding boxes), elephant boxes only. Still unconfirmed: whether gorilla and kob frames were
+kept as background or dropped, and whether other data was mixed in. The test split has 104
+elephant boxes, the same as the African Wildlife test set (CC BY 4.0), which suggests it was. The dataset was built outside `ai/data/build_dataset.py`, so
 there is no manifest or split-by-video check. All elephants are African: no Asian elephants.
 
 Test split: precision 0.95, recall 0.86, mAP50 0.96, mAP50-95 0.75 (about 104 boxes).
