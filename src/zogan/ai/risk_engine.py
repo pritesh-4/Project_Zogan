@@ -69,6 +69,14 @@ RISK_LOW = "LOW"
 RISK_MEDIUM = "MEDIUM"
 RISK_HIGH = "HIGH"
 RISK_CRITICAL = "CRITICAL"
+RISK_LEVELS_ASCENDING = (RISK_LOW, RISK_MEDIUM, RISK_HIGH, RISK_CRITICAL)
+
+
+def risk_at_least(level: str, minimum: str) -> bool:
+    """True when `level` is `minimum` or more severe (LOW < MEDIUM < HIGH < CRITICAL)."""
+    order = {name: i for i, name in enumerate(RISK_LEVELS_ASCENDING)}
+    return order.get(str(level).upper(), -1) >= order.get(str(minimum).upper(), 0)
+
 
 VALID_RISK_LEVELS = [RISK_LOW, RISK_MEDIUM, RISK_HIGH, RISK_CRITICAL]
 
@@ -618,7 +626,9 @@ class RiskEngine:
         if persistence is not None and persistence < self.confirmation_frames:
             if preliminary_level in (RISK_HIGH, RISK_CRITICAL):
                 final_level = self.single_frame_risk_cap
-                final_score = min(final_score, self.medium_max)
+                # The score's ceiling follows the capped level, so score and level always agree.
+                level_ceiling = {RISK_LOW: self.low_max, RISK_MEDIUM: self.medium_max, RISK_HIGH: self.high_max}
+                final_score = min(final_score, level_ceiling.get(final_level, self.medium_max))
                 safeguard_reasons.append(
                     f"Evidence safeguard: Unconfirmed detection ({persistence}/{self.confirmation_frames} frames) "
                     f"capped at {final_level} to prevent noisy false alarms."

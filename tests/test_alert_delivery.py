@@ -467,3 +467,17 @@ def test_heartbeat_does_not_stall_when_the_clock_steps_backwards(env, monkeypatc
     w.run_once(now=T0 + 10_000)  # clock far ahead before NTP sync
     w.run_once(now=T0)  # clock corrected backwards
     assert len(pings) == 2
+
+
+def test_telegram_sent_reports_the_operator_chat_not_the_last_subscriber(env, monkeypatch):
+    def send(event, timeout=None, chat_id=None, buttons=True):
+        if chat_id is None:
+            return {"success": True, "status": "sent"}
+        return {"success": False, "status": "http_error", "error": "chat not found"}
+
+    monkeypatch.setattr(dispatcher, "is_telegram_configured", lambda: True)
+    monkeypatch.setattr(dispatcher, "send_telegram_alert", send)
+    monkeypatch.setattr(dispatcher, "_recipients", lambda channel, event: [None, "555"])
+    res = dispatch_alert(_event("HIGH"), queue=env, verbose=False)
+    assert res["telegram_sent"] is True and res["telegram_status"] == "sent"
+    assert res["channels"]["telegram:555"] != "sent"  # the subscriber's failure is still reported

@@ -189,7 +189,8 @@ def _execute_remote_attempt(
                 crashed = True
                 res = {"success": False, "status": "failed", "error": str(e)}
 
-            if channel == "telegram":
+            if channel == "telegram" and recipient is None:
+                # telegram_sent / telegram_status describe the operator chat; subscriber sends show in `channels`.
                 result["telegram_sent"] = bool(res.get("success"))
                 result["telegram_status"] = res.get("status", "unknown")
             if res.get("success"):

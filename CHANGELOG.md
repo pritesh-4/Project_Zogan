@@ -28,6 +28,9 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - A failed dead-man's-switch ping is retried after `HEARTBEAT_RETRY_SECONDS` (60 s), not a full interval later.
 - The dataset validator reports, instead of crashing on, image folders outside the dataset root and list-valued
   splits in `data.yaml`, and reads a `manifest.csv` saved with a byte-order mark (Excel).
+- `--min-risk` now means "this level or higher": CRITICAL no longer lets HIGH through, and LOW no longer drops MEDIUM.
+- A single-frame detection capped to a lower level also gets a score inside that level.
+- `telegram_sent` in a dispatch result describes the operator chat, not whichever subscriber was sent last.
 
 ## [0.9.0] - 2026-12-15
 
