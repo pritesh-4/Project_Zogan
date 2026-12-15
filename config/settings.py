@@ -70,6 +70,9 @@ ALERT_TIMEZONE_LABEL: str = "IST"
 # The local alert log still records every alert decision.
 ALERT_REMINDER_SECONDS: float = 600.0
 ALL_CLEAR_QUIET_SECONDS: float = 600.0
+# Nobody pressed Acknowledge this long after an incident began: one ESCALATION to operators on the louder
+# channels of ALERT_ROUTES['ESCALATION'] (default includes a voice call). 0 turns it off. Needs Telegram buttons.
+ALERT_ESCALATE_AFTER_SECONDS: float = 300.0
 SYSTEM_ALERT_MIN_INTERVAL_SECONDS: float = 900.0  # Per subsystem: camera/detector OFFLINE and recovery messages
 
 # Which channels receive which messages (alerts/channels). Unconfigured channels are skipped and logged.
@@ -78,6 +81,7 @@ ALERT_ROUTES: dict = {
     "HIGH": ["telegram", "ntfy", "sms"],
     "ALL_CLEAR": ["telegram", "ntfy", "sms"],
     "SYSTEM": ["telegram", "ntfy"],
+    "ESCALATION": ["telegram", "ntfy", "voice"],
 }
 
 # ntfy phone push (https://ntfy.sh or self-hosted). Use a long random topic: public topics are guessable.

@@ -21,12 +21,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import config
-from alerts.messages import KIND_ALL_CLEAR, KIND_SYSTEM, render_long, render_sms, title
+from alerts.messages import KIND_ALL_CLEAR, KIND_ESCALATION, KIND_SYSTEM, render_long, render_sms, title
 from alerts.models import AlertEvent
 
 PERMANENT_HTTP_CODES = (400, 401, 403, 404)
 NTFY_PRIORITY = {"CRITICAL": 5, "HIGH": 4}
-NTFY_TAGS = {KIND_ALL_CLEAR: "white_check_mark", KIND_SYSTEM: "warning"}
+NTFY_TAGS = {KIND_ALL_CLEAR: "white_check_mark", KIND_SYSTEM: "warning", KIND_ESCALATION: "sos"}
 
 
 def http_request(
@@ -84,7 +84,12 @@ def send_ntfy(event: AlertEvent, recipient: Optional[str] = None, timeout: float
     if not ntfy_configured():
         return {"success": False, "status": "not_configured", "error": "NTFY_TOPIC not set."}
     data = event.to_dict(exclude_none=True)
-    priority = 3 if event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM) else NTFY_PRIORITY.get(data.get("risk_level"), 4)
+    if event.kind == KIND_ESCALATION:
+        priority = 5  # nobody responded: ring through Do Not Disturb
+    elif event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM):
+        priority = 3
+    else:
+        priority = NTFY_PRIORITY.get(data.get("risk_level"), 4)
     tag = NTFY_TAGS.get(event.kind, "rotating_light")
     headers = {}
     token = _env("NTFY_TOKEN")

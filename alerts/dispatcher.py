@@ -42,7 +42,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Union
 import config
 from alerts.channels import CHANNELS, http_request, validate_routes
 from alerts.event_logger import log_alert
-from alerts.messages import KIND_ALL_CLEAR, KIND_SYSTEM
+from alerts.messages import KIND_ALL_CLEAR, KIND_ESCALATION, KIND_SYSTEM
 from alerts.models import (
     DELIVERY_FAILED,
     DELIVERY_NOT_CONFIGURED,
@@ -109,7 +109,7 @@ def set_alert_queue(queue: Optional[PersistentAlertQueue]) -> None:
 def route_for(event: AlertEvent) -> List[str]:
     """Channels for this message (config.ALERT_ROUTES): by kind for ALL_CLEAR / SYSTEM, otherwise by level."""
     level = (event.alert_level or "HIGH").upper()
-    key = event.kind if event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM) else level
+    key = event.kind if event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM, KIND_ESCALATION) else level
     return list(config.ALERT_ROUTES.get(key, ["telegram"]))
 
 
@@ -123,7 +123,8 @@ def _recipients(channel: str, event: AlertEvent) -> List[Optional[str]]:
     if channel != "telegram":
         return CHANNELS[channel][2]()
     # None is the operator's chat; approved subscribers (alerts/subscribers.py) follow, except for device messages.
-    if not config.TELEGRAM_SUBSCRIPTIONS_ENABLED or event.kind == KIND_SYSTEM:
+    # SYSTEM is device maintenance; ESCALATION asks operators to acknowledge. Neither goes to subscribers.
+    if not config.TELEGRAM_SUBSCRIPTIONS_ENABLED or event.kind in (KIND_SYSTEM, KIND_ESCALATION):
         return [None]
     try:
         admins = set(admin_chat_ids())

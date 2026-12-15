@@ -39,6 +39,7 @@ import config
 from alerts.history import load_alerts
 from alerts.messages import local_time, parse_time, render_long
 from alerts.models import AlertEvent
+import alerts.telegram as telegram
 from alerts.subscribers import APPROVED, PENDING, REJECTED, SubscriberStore
 from alerts.telegram import admin_chat_ids, alert_keyboard, call_api, get_telegram_credentials
 
@@ -126,13 +127,25 @@ class TelegramBot:
         self.api = api
         self.clock = clock
         self.offset: Optional[int] = None
+        self.username: Optional[str] = None
+        self.ready = False  # token checked, webhook cleared, menus registered
+        self.last_ok: Optional[float] = None
+        self.last_error: Optional[str] = None
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
     # ------------------------------------------------------------------ lifecycle
 
     def setup(self) -> Dict[str, Any]:
-        """Command menus ('/' list): the public one for everyone, the full one in admin chats."""
+        """
+        Checks the token (getMe), clears any webhook (it would block getUpdates for good) and registers the
+        command menus: the public one for everyone, the full one in admin chats.
+        """
+        me = self.api("getMe", {})
+        if not me.get("success"):
+            return me
+        self.username = ((me.get("response") or {}).get("result") or {}).get("username")
+        self.api("deleteWebhook", {"drop_pending_updates": False})
 
         def menu(cmds):
             return [{"command": c, "description": d} for c, d in cmds]
@@ -141,6 +154,7 @@ class TelegramBot:
         res = self.api("setMyCommands", {"commands": menu(public)})
         for chat_id in admin_chat_ids():
             self.api("setMyCommands", {"commands": menu(ADMIN_COMMANDS), "scope": {"type": "chat", "chat_id": chat_id}})
+        self.ready = bool(res.get("success"))
         return res
 
     def start(self) -> "TelegramBot":
@@ -154,17 +168,32 @@ class TelegramBot:
             self._thread.join(timeout=timeout)  # a long poll in flight is abandoned; the thread is a daemon
 
     def run_forever(self, poll_timeout: int = 25) -> None:
-        self.setup()
+        """Polls until stop(). Survives any error; logs when polling breaks and when it recovers, not every retry."""
         failures = 0
         while not self._stop.is_set():
-            res = self.poll_once(poll_timeout)
+            try:
+                if not self.ready:
+                    res = self.setup()
+                    if self.ready:
+                        print(f"[TELEGRAM BOT] Connected as @{self.username}.")
+                if self.ready:
+                    res = self.poll_once(poll_timeout)
+            except Exception as e:  # a bug in a handler or the network layer must not end the bot
+                res = {"success": False, "error": f"{type(e).__name__}: {e}"}
             if res.get("success"):
-                failures = 0
+                if failures:
+                    print(f"[TELEGRAM BOT] Polling restored after {failures} failed attempt(s).")
+                failures, self.last_ok, self.last_error = 0, self.clock(), None
                 continue
             failures += 1
-            if "409" in str(res.get("error")):
-                print("[TELEGRAM BOT] Another process is polling this bot token; retrying in 30 s.")
-                delay = 30.0
+            error = str(res.get("error"))
+            if error != self.last_error:
+                print(f"[TELEGRAM BOT] Telegram unreachable or refused: {error}. Retrying.")
+            self.last_error = error
+            if "409" in error:
+                delay = 30.0  # another process polls this token
+            elif "401" in error or "404" in error:
+                delay = 300.0  # token revoked or wrong: fix .env; no point hammering
             else:
                 delay = min(60.0, 2.0**failures)
             self._stop.wait(delay)
@@ -427,6 +456,13 @@ class TelegramBot:
 
         queue = PersistentAlertQueue()
         lines.append(f"Alert deliveries waiting to retry: {queue.pending_count} | given up: {queue.failed_count}")
+        if (ctx or {}).get("role", "admin") == "admin" and config.TELEGRAM_SUBSCRIPTIONS_ENABLED:
+            store = SubscriberStore()
+            waiting = len(store.by_status(PENDING))
+            lines.append(
+                f"Linked chats: {len(store.approved_ids())}"
+                + (f" | waiting for approval: {waiting}" if waiting else "")
+            )
         last = latest_sighting()
         when = parse_time(last.get("timestamp")) if last else None
         lines.append(
@@ -474,6 +510,9 @@ class TelegramBot:
         thumb = rec.get("thumbnail_path")
         if thumb and Path(thumb).is_file():
             fields = {"chat_id": chat_id, "caption": text[:1024], "reply_markup": keyboard}
+            file_id = telegram._PHOTO_IDS.get(str(thumb))  # the alert already uploaded it: no second upload
+            if file_id and self.api("sendPhoto", {**fields, "photo": file_id}).get("success"):
+                return
             self.api("sendPhoto", fields, "photo", thumb, "image/jpeg", timeout=30.0)
         else:
             self._reply(chat_id, text, reply_markup=keyboard)

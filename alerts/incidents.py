@@ -7,6 +7,7 @@ instead of a message every cooldown period.
   REMINDER   still there, same or lower level: at most every ALERT_REMINDER_SECONDS, until someone
              acknowledges the incident (Telegram button); UPDATE and ALL_CLEAR are still sent after that
   ALL_CLEAR  no elephant seen for ALL_CLEAR_QUIET_SECONDS after an alerted incident
+  ESCALATION nobody acknowledged within ALERT_ESCALATE_AFTER_SECONDS: once per incident, operators only
   SYSTEM     device health (camera/detector offline or recovered), rate-limited per subsystem and status
 
 A sighting before the quiet period ends continues the same incident, so an elephant that steps behind a tree
@@ -20,8 +21,17 @@ from datetime import datetime, timezone
 from typing import Callable, Dict, Optional, Tuple
 
 import config
-from alerts.messages import KIND_ALERT, KIND_ALL_CLEAR, KIND_REMINDER, KIND_SYSTEM, KIND_UPDATE, local_time
+from alerts.messages import (
+    KIND_ALERT,
+    KIND_ALL_CLEAR,
+    KIND_ESCALATION,
+    KIND_REMINDER,
+    KIND_SYSTEM,
+    KIND_UPDATE,
+    local_time,
+)
 from alerts.models import AlertEvent, create_alert_event
+from alerts.telegram import is_telegram_configured
 
 LEVEL_PRIORITY = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 
@@ -43,6 +53,7 @@ class IncidentNotifier:
         self.camera_id: Optional[str] = None
         self.acknowledged_by: Optional[str] = None
         self.acknowledged_at: Optional[float] = None
+        self.escalated = False
         self._system_sent: Dict[Tuple[str, str], float] = {}
 
     @property
@@ -66,6 +77,7 @@ class IncidentNotifier:
             self.sequence = 0
             self.camera_id = event.camera_id
             self.acknowledged_by = self.acknowledged_at = None
+            self.escalated = False
         elif LEVEL_PRIORITY.get(level, 3) > LEVEL_PRIORITY.get(self.max_sent_level or "", 0):
             kind = KIND_UPDATE
         elif self.acknowledged_by is None and now - self.last_sent >= config.ALERT_REMINDER_SECONDS:
@@ -102,10 +114,12 @@ class IncidentNotifier:
         }
 
     def tick(self, elephant_seen: bool, now: Optional[float] = None) -> Optional[AlertEvent]:
-        """Called every frame. Sends and returns the ALL_CLEAR once the quiet period has passed."""
+        """Called every frame. Sends and returns the ESCALATION or the ALL_CLEAR when they are due."""
         now = self.clock() if now is None else now
         if not self.active:
             return None
+        if self._escalation_due(now):
+            return self._escalate(now)
         if elephant_seen:
             self.last_seen = now
             return None
@@ -131,6 +145,36 @@ class IncidentNotifier:
         )
         self.incident_id = None
         self.max_sent_level = None
+        self._safe_send(event)
+        return event
+
+    def _escalation_due(self, now: float) -> bool:
+        after = config.ALERT_ESCALATE_AFTER_SECONDS
+        if after <= 0 or self.escalated or self.acknowledged_by is not None or now - self.started_at < after:
+            return False
+        # Without the Acknowledge button nobody *can* acknowledge, so escalating would fire on every incident.
+        return bool(config.TELEGRAM_BUTTONS and is_telegram_configured())
+
+    def _escalate(self, now: float) -> AlertEvent:
+        self.escalated = True
+        self.sequence += 1
+        level = self.max_sent_level or "HIGH"
+        mins = max(1, int(round((now - self.started_at) / 60)))
+        event = create_alert_event(
+            confidence=0.0,
+            event_id=f"{self.incident_id}-esc",
+            timestamp=_iso(now),
+            camera_id=self.camera_id,
+            risk_info={"risk_level": level},
+            kind=KIND_ESCALATION,
+            incident_id=self.incident_id,
+            sequence=self.sequence,
+        )
+        event.message = (
+            f"A {level} elephant alert has not been acknowledged for {mins} min. Elephant last seen "
+            f"{local_time(datetime.fromtimestamp(self.last_seen, timezone.utc), with_date=False)}. "
+            "If someone is handling it, press Acknowledge."
+        )
         self._safe_send(event)
         return event
 

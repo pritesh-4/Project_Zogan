@@ -127,7 +127,7 @@ def admin_chat_ids() -> List[str]:
 
 
 # Messages that ask a person to act get buttons; the bot (alerts/telegram_bot.py) handles the presses.
-BUTTON_KINDS = (None, "ALERT", "UPDATE", "REMINDER")
+BUTTON_KINDS = (None, "ALERT", "UPDATE", "REMINDER", "ESCALATION")
 
 
 def alert_keyboard(event: Union[AlertEvent, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -245,7 +245,27 @@ def send_telegram_photo(
     if len(caption) > TELEGRAM_CAPTION_LIMIT:
         caption = caption[: TELEGRAM_CAPTION_LIMIT - 3] + "..."
     fields = {"chat_id": chat_id, "caption": caption, "reply_markup": reply_markup}
-    return call_api("sendPhoto", fields, "photo", photo_path, "image/jpeg", token=token, timeout=timeout)
+    key = str(photo_path)
+    file_id = _PHOTO_IDS.get(key)
+    if file_id:  # already on Telegram's servers: send by reference, no upload
+        res = call_api("sendPhoto", {**fields, "photo": file_id}, token=token, timeout=timeout)
+        if res.get("success") or not res.get("permanent"):
+            return res
+        _PHOTO_IDS.pop(key, None)  # the reference was refused: upload again below
+    res = call_api("sendPhoto", fields, "photo", photo_path, "image/jpeg", token=token, timeout=timeout)
+    try:
+        sizes = res["response"]["result"]["photo"]
+        _PHOTO_IDS[key] = sizes[-1]["file_id"]
+        while len(_PHOTO_IDS) > 32:
+            _PHOTO_IDS.pop(next(iter(_PHOTO_IDS)))
+    except (KeyError, IndexError, TypeError):
+        pass
+    return res
+
+
+# Uploaded thumbnails by path -> Telegram file_id. Each alert photo is uploaded once, then sent by reference to
+# every other chat: 30 subscribers cost one upload, not 30, on a slow rural uplink.
+_PHOTO_IDS: Dict[str, str] = {}
 
 
 def _post(url: str, payload: bytes, content_type: str, timeout: float) -> Dict[str, Any]:
