@@ -23,6 +23,7 @@ Usage:
 =============================================================================
 """
 
+import os
 import subprocess
 import sys
 import time
@@ -45,10 +46,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE_IMAGE = str(Path(__file__).resolve().parent / "fixtures" / "elephant.jpg")
 
 
-def run_cmd(cmd_list, cwd=None):
+def run_cmd(cmd_list, cwd=None, env=None):
     res = subprocess.run(
         cmd_list,
         cwd=cwd or REPO_ROOT,
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -199,10 +201,18 @@ def test_live_detection_pipeline_with_custom_model():
     print("  ✓ Visual HUD with model identifier verified. Saved test_phase3_4_hud_preview.jpg")
 
 
-def test_phase2_regression():
+def test_phase2_regression(tmp_path):
     print("\n--- TEST 8: Phase 2 Backward Compatibility ---")
     phase2_script = str(Path(__file__).resolve().parent / "test_phase2.py")
-    code, stdout, stderr = run_cmd([sys.executable, phase2_script])
+    # The script logs real alerts: point it at tmp files, not the repo's logs/.
+    device = tmp_path / "device.yaml"
+    device.write_text(
+        f"ALERT_LOG_FILE: {(tmp_path / 'alerts.jsonl').as_posix()}\n"
+        f"ALERT_QUEUE_FILE: {(tmp_path / 'queue.jsonl').as_posix()}\n",
+        encoding="utf-8",
+    )
+    env = {**os.environ, "ZOGAN_DEVICE_CONFIG": str(device)}
+    code, stdout, stderr = run_cmd([sys.executable, phase2_script], env=env)
     print(stdout)
     assert code == 0, f"test_phase2.py failed! Code: {code}\n{stderr}"
     assert "ALL TESTS PASSED SUCCESSFULLY!" in stdout
