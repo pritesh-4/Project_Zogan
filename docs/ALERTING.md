@@ -70,6 +70,20 @@ Alerts carry the event thumbnail (`TELEGRAM_SEND_THUMBNAIL`).
 - `/stats`: real vs false alarms per model.
 - `/help`.
 
+**Letting other people link** (`alerts/subscribers.py`)
+1. Anyone who finds the bot sends `/subscribe`; a group can link too (add the bot, send `/subscribe` there).
+2. Every operator chat gets the request (name, username, chat ID) with **Approve / Reject** buttons.
+3. Approved chats receive ALERT, UPDATE, REMINDER and ALL CLEAR, without buttons and without SYSTEM (device maintenance) messages.
+   - They can use `/status`, `/incident`, `/last`, `/clip` and `/unsubscribe`.
+   - Only operators can acknowledge, review, see `/stats`, list `/subscribers` or `/remove <chat id>`.
+4. Each subscriber is a separate delivery, retried on its own. Someone who blocks the bot or removes it from their group is unlinked automatically.
+
+Alerts reveal where elephants are, and that is useful to poachers too, so approval is on by default (`TELEGRAM_SUBSCRIBE_APPROVAL`). Turning it off makes anyone who finds the bot a subscriber.
+
+Linked chats are stored in `logs/telegram_subscribers.json`. It holds names and chat IDs, which are personal data: keep it on the device, out of git.
+
+Strangers only see `/help` and `/subscribe`. Operators get the full command menu.
+
 **How it runs**
 - The bot long-polls Telegram, so the device needs no public IP or open port.
 - It starts with the pipeline when Telegram is configured (`TELEGRAM_BOT_ENABLED`).
@@ -142,6 +156,8 @@ All settings are in `config/settings.py` and can be overridden per device in `co
 | `HEARTBEAT_URL` / `HEARTBEAT_INTERVAL_SECONDS` | empty / 300 | Dead-man's switch |
 | `TELEGRAM_BOT_ENABLED` / `TELEGRAM_BUTTONS` | true / true | Two-way bot with the pipeline; buttons on alerts |
 | `ALERT_ACK_FILE` | `logs/acks.jsonl` | Who acknowledged which incident |
+| `TELEGRAM_SUBSCRIPTIONS_ENABLED` / `TELEGRAM_SUBSCRIBE_APPROVAL` | true / true | Others can link with /subscribe; an operator approves |
+| `TELEGRAM_SUBSCRIBERS_FILE` | `logs/telegram_subscribers.json` | Linked chats (personal data) |
 
 Retry and queue settings are in [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md).
 
