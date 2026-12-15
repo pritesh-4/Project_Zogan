@@ -1,8 +1,9 @@
-"""Where Zogan keeps its working files (models/, logs/, config/device.yaml, datasets/).
+"""The project folder: where Zogan looks for config/device.yaml and, when they are not in the working
+directory, the model weights under models/.
 
-Order: $ZOGAN_HOME, then the source checkout this package was installed from (editable install or
-`pip install -e .`), then the current directory. A device that installs Zogan from a wheel should set
-ZOGAN_HOME to the folder holding models/ and config/.
+Order: $ZOGAN_HOME, then the source checkout this package was installed from (`pip install -e .`), then the
+current directory. Runtime output (logs/) is still written relative to the working directory, so run Zogan
+from the project folder (the systemd unit and Windows task do).
 """
 
 import os

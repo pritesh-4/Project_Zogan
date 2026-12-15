@@ -32,7 +32,9 @@ Project_Zogan/
 
 Defaults live in `src/zogan/config/settings.py`. A device overrides them in `config/device.yaml` (or the file named by
 `$ZOGAN_DEVICE_CONFIG`). Code always reads `config.NAME` at call time, so overrides apply everywhere. Zogan looks for
-`models/`, `logs/` and `config/` in the source checkout it was installed from; set `$ZOGAN_HOME` to use another folder.
+`config/device.yaml`, and for model weights not found in the working directory, in the source checkout it was
+installed from; set `$ZOGAN_HOME` to use another folder. `logs/` is written relative to the working directory, so
+run Zogan from the project folder.
 
 ## Tests
 

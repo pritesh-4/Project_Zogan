@@ -19,6 +19,19 @@ from zogan import config
 logger = logging.getLogger(__name__)
 
 
+def locate(path: str) -> Path:
+    """A configured model path: as given if it exists from the working directory, else under the project folder.
+
+    The project folder is config.PROJECT_ROOT ($ZOGAN_HOME, or the source checkout), so `zogan run` finds the
+    default weights wherever it is started from. Returns the path as given when neither exists.
+    """
+    p = Path(path)
+    if p.is_absolute() or p.exists():
+        return p
+    under_root = Path(config.PROJECT_ROOT) / p
+    return under_root if under_root.exists() else p
+
+
 def resolve_model_path(
     use_custom: bool = True,
     override_path: Optional[str] = None,
@@ -43,8 +56,8 @@ def resolve_model_path(
         return str(p), f"Custom ({p.name})"
 
     if use_custom:
-        primary = Path(config.CUSTOM_MODEL_PATH)
-        fallback = Path(config.FALLBACK_CUSTOM_PATH)
+        primary = locate(config.CUSTOM_MODEL_PATH)
+        fallback = locate(config.FALLBACK_CUSTOM_PATH)
 
         if primary.exists():
             return str(primary), f"{primary.parent.name} (Custom)"
@@ -58,7 +71,7 @@ def resolve_model_path(
         )
         return None, "Custom"
 
-    pretrained = Path(config.PRETRAINED_MODEL_PATH)
+    pretrained = locate(config.PRETRAINED_MODEL_PATH)
     if pretrained.exists():
         return str(pretrained), "yolo26n (Pretrained)"
 
@@ -82,7 +95,7 @@ def check_model_pin(model_path: str) -> Optional[str]:
     an explicit --model override (e.g. a candidate under evaluation) is the operator's choice.
     """
     pin = config.CUSTOM_MODEL_SHA256.strip().lower()
-    if not pin or Path(model_path).resolve() != Path(config.CUSTOM_MODEL_PATH).resolve():
+    if not pin or Path(model_path).resolve() != locate(config.CUSTOM_MODEL_PATH).resolve():
         return None
     actual = file_sha256(model_path)
     if actual != pin:

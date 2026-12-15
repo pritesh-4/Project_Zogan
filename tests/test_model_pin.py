@@ -42,3 +42,23 @@ def test_alert_records_the_model_that_produced_it(alerts):  # noqa: F811
 
     event = create_alert_event(confidence=0.9, model="elephant_v2 @367460550c13")
     assert AlertEvent.from_dict(event.to_dict()).model == "elephant_v2 @367460550c13"
+
+
+def test_default_weights_are_found_and_pinned_from_any_folder(tmp_path, monkeypatch):
+    """`zogan run` started outside the project folder still uses (and checks) the project's weights."""
+    from pathlib import Path
+
+    from zogan.ai.model_manager import resolve_model_path
+
+    monkeypatch.chdir(tmp_path)
+    path, _ = resolve_model_path()
+    assert path is not None
+    assert Path(path).resolve() == (Path(config.PROJECT_ROOT) / config.CUSTOM_MODEL_PATH).resolve()
+    assert check_model_pin(path) is None  # pinned and matching
+
+    tampered = tmp_path / "models" / "elephant_v2" / "best.pt"
+    tampered.parent.mkdir(parents=True)
+    tampered.write_bytes(b"not the approved model")
+    path, _ = resolve_model_path()  # a copy in the working directory wins, and is still pin-checked
+    assert Path(path).resolve() == tampered.resolve()
+    assert "does not match" in check_model_pin(path)

@@ -17,7 +17,8 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 ### Added
 - Alert channel plugin interface: `Channel`, `FunctionChannel`, `register_channel()`, and discovery of third-party
   channels through the `zogan.channels` entry point group.
-- `$ZOGAN_HOME` to keep models, logs and device config outside the source checkout.
+- `$ZOGAN_HOME` to choose the project folder for `config/device.yaml` and model weights; default weights are now
+  found (and still SHA-256 checked) when Zogan is started from another folder.
 - Code of Conduct, security policy, issue and pull request templates.
 
 ## [0.9.0] - 2026-12-15
