@@ -60,6 +60,7 @@ def trigger_alert(
     health_monitor=None,
     async_delivery=False,
     clip=None,
+    model=None,
 ):
     """
     Prints a terminal notice and dispatches a structured AlertEvent.
@@ -102,7 +103,7 @@ def trigger_alert(
 
     try:
         event = create_alert_event(
-            confidence=max_confidence, tracked_info=tracked_info, risk_info=risk_info, **(clip or {})
+            confidence=max_confidence, tracked_info=tracked_info, risk_info=risk_info, model=model, **(clip or {})
         )
 
         def _record(result):
@@ -205,10 +206,12 @@ class Pipeline:
         min_alert_risk: Optional[str] = None,
         max_frames: Optional[int] = None,
         health_monitor: Optional[SystemHealthMonitor] = None,
+        model_warning: Optional[str] = None,
         camera_factory: Callable[[Union[int, str]], Any] = cv2.VideoCapture,
     ):
         self.model = model
         self.model_label = model_label
+        self.model_warning = model_warning  # e.g. weights failed the pin check: detector stays DEGRADED
         self.source = source
         self.source_desc = source_desc
         # Network streams behave like live cameras (reconnect on failure); files end at EOF.
@@ -457,7 +460,8 @@ class Pipeline:
         try:
             results = self.model.track(frame, persist=True, tracker=self.tracker_config, verbose=False)
             self.detector_consecutive_failures = 0
-            self.health.record_detector_status(SUBSYSTEM_READY)
+            # The pin warning itself was logged once at startup; per frame only the status is kept.
+            self.health.record_detector_status(SUBSYSTEM_DEGRADED if self.model_warning else SUBSYSTEM_READY)
         except Exception as e:
             return self._handle_detector_failure(frame, e, now)
 
@@ -618,6 +622,7 @@ class Pipeline:
                 health_monitor=self.health,
                 async_delivery=True,
                 clip=self.clips.current if self.clips is not None else None,
+                model=self.model_label,
             )
             self.event_manager.record_alert(assessment.level, now)
             self.last_alert_time = now

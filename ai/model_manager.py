@@ -9,6 +9,7 @@ files.
 =============================================================================
 """
 
+import hashlib
 import logging
 from pathlib import Path
 from typing import Optional, Tuple
@@ -63,6 +64,30 @@ def resolve_model_path(
 
     logger.warning("Pretrained model not found: %s", config.PRETRAINED_MODEL_PATH)
     return str(pretrained), "yolo26n (Pretrained)"
+
+
+def file_sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_model_pin(model_path: str) -> Optional[str]:
+    """
+    Compares the approved active model against its pinned SHA-256.
+
+    Returns an error message on mismatch, else None. Only the configured active path is pinned:
+    an explicit --model override (e.g. a candidate under evaluation) is the operator's choice.
+    """
+    pin = config.CUSTOM_MODEL_SHA256.strip().lower()
+    if not pin or Path(model_path).resolve() != Path(config.CUSTOM_MODEL_PATH).resolve():
+        return None
+    actual = file_sha256(model_path)
+    if actual != pin:
+        return f"Model file {model_path} does not match CUSTOM_MODEL_SHA256 (expected {pin[:12]}, got {actual[:12]})"
+    return None
 
 
 def verify_model(model_path: str) -> bool:

@@ -27,6 +27,10 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 # =============================================================================
 CUSTOM_MODEL_PATH: str = "models/elephant_v2/best.pt"
 FALLBACK_CUSTOM_PATH: str = "runs/detect/elephant_v2/weights/best.pt"
+# SHA-256 of the approved weights at CUSTOM_MODEL_PATH (elephant_v2). Startup warns and marks the detector
+# DEGRADED if the file differs, so a swapped or corrupted model never runs unnoticed. "" disables the check.
+# When promoting a model, update both lines together (see models/README.md).
+CUSTOM_MODEL_SHA256: str = "3674604550c13e1ef85fbf8c782a4d097dae07f1aac09274dd96bc0c439c49d4"
 PRETRAINED_MODEL_PATH: str = "models/yolo26n.pt"
 USE_CUSTOM_MODEL: bool = True
 

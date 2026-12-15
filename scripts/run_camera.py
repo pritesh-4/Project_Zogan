@@ -31,11 +31,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import config
-from ai.model_manager import resolve_model_path
+from ai.model_manager import check_model_pin, file_sha256, resolve_model_path
 from ai.pipeline import Pipeline, SimulatedElephantCoordinates, build_health_monitor, is_stream_url, trigger_alert
 from ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud
 from ai.risk_engine import RISK_CRITICAL, RISK_HIGH, RISK_LOW, RISK_MEDIUM
-from monitoring import SUBSYSTEM_FAILED, SUBSYSTEM_READY
+from monitoring import SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY
 from ultralytics import YOLO
 
 # Ensure UTF-8 output on Windows
@@ -123,7 +123,16 @@ def main(
 
     try:
         model = YOLO(model_path)
-        health.record_detector_status(SUBSYSTEM_READY)
+        pin_error = check_model_pin(model_path)
+        if pin_error:
+            # Keep running: an unverified detector still beats none in the field, but stay DEGRADED.
+            health.record_detector_status(SUBSYSTEM_DEGRADED, pin_error)
+            _print_error_box(
+                "WARNING: active model is not the approved file.", pin_error, "Restore it or update the pin."
+            )
+        else:
+            health.record_detector_status(SUBSYSTEM_READY)
+        model_label = f"{model_label} @{file_sha256(model_path)[:12]}"
     except Exception as e:
         health.record_detector_status(SUBSYSTEM_FAILED, str(e))
         print(f"\nERROR: Failed to load YOLO model from '{model_path}': {e}")
@@ -189,6 +198,7 @@ def main(
         min_alert_risk=min_alert_risk,
         max_frames=max_frames,
         health_monitor=health,
+        model_warning=pin_error,
     )
     return pipeline.run()
 

@@ -20,6 +20,16 @@ models/
 The active model is set by `CUSTOM_MODEL_PATH` in `config/settings.py` (currently `models/elephant_v2/best.pt`).
 A candidate becomes active only if it beats the active model on every comparison test.
 
+The active weights are pinned by `CUSTOM_MODEL_SHA256` (SHA-256 of `elephant_v2/best.pt`). If the file at
+`CUSTOM_MODEL_PATH` changes, startup prints a warning and the detector stays DEGRADED in health reports; it still
+runs, because a field device with an unverified detector is better than one with none. Every alert records the
+model that produced it (name and first 12 hex characters of the hash). To promote a model, change both settings
+together:
+
+```bash
+python -c "from ai.model_manager import file_sha256; print(file_sha256('models/elephant_vN/best.pt'))"
+```
+
 All weights here were trained with Ultralytics and are AGPL-3.0, unlike the repo's Apache-2.0 code (see [NOTICE](../NOTICE)).
 
 ---
