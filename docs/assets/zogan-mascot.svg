@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Zogan mascot: a calm elephant on watch</title>
+  <circle cx="256" cy="256" r="248" fill="#10302A"/>
+  <circle cx="256" cy="256" r="226" fill="none" stroke="#1C4A3E" stroke-width="8"/>
+  <!-- the watch: an amber sweep on the ring, like a sensor that is on -->
+  <path d="M116.9 77.9 A226 226 0 0 1 395.1 77.9" fill="none" stroke="#F4AE3D" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="395.1" cy="77.9" r="13" fill="#F4AE3D"/>
+  <g transform="translate(0 -22)">
+  <!-- ears -->
+  <path d="M226 186 C150 140 64 176 66 262 C68 338 132 374 214 318 Z" fill="#7C8BA1"/>
+  <path d="M286 186 C362 140 448 176 446 262 C444 338 380 374 298 318 Z" fill="#7C8BA1"/>
+  <path d="M210 206 C150 180 100 208 102 262 C104 308 140 334 196 306 Z" fill="#B7C3D1"/>
+  <path d="M302 206 C362 180 412 208 410 262 C408 308 372 334 316 306 Z" fill="#B7C3D1"/>
+  <!-- head, with the twin forehead domes of an Indian elephant -->
+  <path d="M156 252 C150 198 176 148 220 142 C236 140 248 141 256 146 C264 141 276 140 292 142 C336 148 362 198 356 252 C350 304 312 330 256 330 C200 330 162 304 156 252 Z" fill="#A3B1C2"/>
+  <!-- trunk, curling to the right -->
+  <path d="M232 300 C230 346 236 384 252 408 C268 432 302 438 322 420 C336 407 330 386 314 388 C304 389 300 398 304 406 C296 410 284 404 278 392 C270 376 278 340 280 300 Z" fill="#A3B1C2"/>
+  <g stroke="#8A99AE" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M240 352 L276 352"/>
+    <path d="M244 374 L276 372"/>
+  </g>
+  <!-- tusks -->
+  <path d="M228 318 C224 338 214 352 198 360 C220 362 238 350 242 324 Z" fill="#F6F1E6"/>
+  <path d="M284 318 C288 338 298 352 314 360 C292 362 274 350 270 324 Z" fill="#F6F1E6"/>
+  <!-- eyes -->
+  <ellipse cx="214" cy="250" rx="11" ry="14" fill="#16202B"/>
+  <ellipse cx="298" cy="250" rx="11" ry="14" fill="#16202B"/>
+  <circle cx="218" cy="245" r="4" fill="#FFFFFF"/>
+  <circle cx="302" cy="245" r="4" fill="#FFFFFF"/>
+  <!-- calm, watchful brows -->
+  <g stroke="#7C8BA1" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M198 222 Q214 216 230 220"/>
+    <path d="M282 220 Q298 216 314 222"/>
+  </g>
+  </g>
+</svg>
