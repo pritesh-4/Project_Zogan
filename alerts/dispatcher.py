@@ -127,7 +127,8 @@ def _recipients(channel: str, event: AlertEvent) -> List[Optional[str]]:
         return [None]
     try:
         admins = set(admin_chat_ids())
-        return [None] + [c for c in SubscriberStore().approved_ids() if c not in admins]
+        wanted = SubscriberStore().recipients_for(event.alert_level)
+        return [None] + [c for c in wanted if c not in admins]
     except Exception as e:
         print(f"[ALERT DISPATCHER] Subscriber list unreadable, operator chat only: {e}")
         return [None]

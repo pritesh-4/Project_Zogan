@@ -44,26 +44,37 @@ from alerts.telegram import admin_chat_ids, alert_keyboard, call_api, get_telegr
 
 # Who may do what. Anyone: learn about the bot and ask to link. Subscribers (approved): read-only views.
 # Admins (TELEGRAM_CHAT_ID / TELEGRAM_EXTRA_CHAT_IDS): everything, including the alert buttons and approvals.
-PUBLIC_COMMANDS = [("help", "What this bot does"), ("subscribe", "Ask to receive elephant alerts")]
+PUBLIC_COMMANDS = [
+    ("help", "What this bot does"),
+    ("subscribe", "Ask to receive elephant alerts"),
+    ("id", "This chat's ID and access"),
+]
 SUBSCRIBER_COMMANDS = [
     ("status", "Device health, model and alert delivery"),
     ("incident", "The elephant incident happening now"),
     ("last", "Latest elephant alert, with photo"),
     ("clip", "Video clip of the latest alert"),
+    ("history", "Recent alerts: /history [count]"),
+    ("settings", "Alert level and snooze"),
     ("unsubscribe", "Stop receiving alerts"),
+    ("id", "This chat's ID and access"),
     ("help", "What this bot does"),
 ]
-ADMIN_COMMANDS = [c for c in SUBSCRIBER_COMMANDS if c[0] != "unsubscribe"] + [
+ADMIN_COMMANDS = [c for c in SUBSCRIBER_COMMANDS if c[0] not in ("unsubscribe", "settings")] + [
     ("stats", "Reviewed alerts: real vs false alarms"),
     ("subscribers", "Linked chats and pending requests"),
     ("remove", "Unlink a chat: /remove <chat id>"),
+    ("broadcast", "Message every linked chat: /broadcast <text>"),
+    ("test", "Send a test alert to this chat"),
 ]
 COMMANDS = ADMIN_COMMANDS
 ROLE_COMMANDS = {
     "admin": {c for c, _ in ADMIN_COMMANDS} | {"start"},
     "subscriber": {c for c, _ in SUBSCRIBER_COMMANDS} | {"start", "subscribe"},
-    None: {"start", "help", "subscribe"},
+    None: {c for c, _ in PUBLIC_COMMANDS} | {"start"},
 }
+ROLE_NAMES = {"admin": "operator (full access)", "subscriber": "linked chat (receives alerts)", None: "not linked"}
+SNOOZE_HOURS = (1, 8)
 VERDICT_CODES = {"e": "elephant", "f": "false_alarm", "u": "unsure"}
 VERDICT_LABELS = {"elephant": "🐘 real elephant", "false_alarm": "❌ false alarm", "unsure": "❔ unsure"}
 VIDEO_LIMIT_BYTES = 49 * 1024 * 1024  # Bot API upload limit is 50 MB
@@ -215,7 +226,11 @@ class TelegramBot:
         user = query.get("from") or {}
         who = " ".join(p for p in (user.get("first_name"), user.get("last_name")) if p) or user.get("username") or "?"
         data = query.get("data") or ""
-        if role_of(chat_id) != "admin":
+        role = role_of(chat_id)
+        if data.startswith("set:") and role == "subscriber":
+            self._apply_setting(chat_id, data[4:], query.get("id"), msg.get("message_id"))
+            return
+        if role != "admin":
             self.api("answerCallbackQuery", {"callback_query_id": query.get("id"), "text": "Not authorised."})
             return
 
@@ -296,6 +311,9 @@ class TelegramBot:
         chat, user = msg.get("chat") or {}, msg.get("from") or {}
         store = SubscriberStore()
         was = (store.get(chat_id) or {}).get("status")
+        if was is None and len(store.by_status(PENDING)) >= config.TELEGRAM_MAX_PENDING_REQUESTS:
+            self._reply(chat_id, "Too many requests are waiting for the operator. Please try again later.")
+            return
         status = store.request(chat_id, _chat_name(chat, user), user.get("username"))
         if status == APPROVED:
             if was == APPROVED:
@@ -478,6 +496,119 @@ class TelegramBot:
             )
         self._reply(chat_id, "\n".join(lines))
 
+    # ------------------------------------------------------------------ everyone
+
+    def cmd_id(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        role = (ctx or {}).get("role")
+        self._reply(chat_id, f"Chat ID: {chat_id}\nAccess: {ROLE_NAMES[role]}")
+
+    # ------------------------------------------------------------------ linked chats
+
+    def cmd_history(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        args = (ctx or {}).get("args") or []
+        n = int(args[0]) if args and args[0].isdigit() else 10
+        n = max(1, min(n, 30))
+        sightings = [
+            r
+            for r in load_alerts()
+            if r.get("event_state") != "RESOLVED" and r.get("kind") not in ("ALL_CLEAR", "SYSTEM")
+        ][-n:]
+        if not sightings:
+            self._reply(chat_id, "No alerts recorded yet.")
+            return
+        lines = [f"🗂 Last {len(sightings)} alert{'s' if len(sightings) > 1 else ''} (newest first)"]
+        for r in reversed(sightings):
+            when = parse_time(r.get("timestamp"))
+            kind = f" {r['kind']}" if r.get("kind") and r["kind"] != "ALERT" else ""
+            zone = f", {r['zone']}" if r.get("zone") else ""
+            lines.append(f"{local_time(when) if when else r.get('timestamp')}  {r.get('risk_level', '?')}{kind}{zone}")
+        self._reply(chat_id, "\n".join(lines))
+
+    def _settings_view(self, chat_id: str):
+        rec = SubscriberStore().get(chat_id) or {}
+        level = rec.get("min_level", "HIGH")
+        snooze = rec.get("snooze_until", 0)
+        snoozed = snooze > self.clock()
+        text = "\n".join(
+            [
+                "⚙️ Alert settings for this chat",
+                "Alerts: " + ("CRITICAL only" if level == "CRITICAL" else "HIGH and CRITICAL"),
+                "Snooze: " + (f"on until {_fmt_ts(snooze)}" if snoozed else "off"),
+                "",
+                "CRITICAL alerts always come through, even when snoozed.",
+            ]
+        )
+        keyboard = {
+            "inline_keyboard": [
+                [
+                    {
+                        "text": ("• " if level != "CRITICAL" else "") + "HIGH + CRITICAL",
+                        "callback_data": "set:lvl:HIGH",
+                    },
+                    {
+                        "text": ("• " if level == "CRITICAL" else "") + "CRITICAL only",
+                        "callback_data": "set:lvl:CRITICAL",
+                    },
+                ],
+                [{"text": f"😴 Snooze {h} h", "callback_data": f"set:snz:{h}"} for h in SNOOZE_HOURS]
+                + ([{"text": "🔔 Resume", "callback_data": "set:snz:0"}] if snoozed else []),
+            ]
+        }
+        return text, keyboard
+
+    def cmd_settings(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        text, keyboard = self._settings_view(chat_id)
+        self._reply(chat_id, text, reply_markup=keyboard)
+
+    def _apply_setting(self, chat_id: str, data: str, query_id: Any, message_id: Any) -> None:
+        what, _, value = data.partition(":")
+        store = SubscriberStore()
+        if what == "lvl" and value in ("HIGH", "CRITICAL"):
+            store.set_prefs(chat_id, min_level=value)
+            note = "Level saved."
+        elif what == "snz" and value.isdigit() and (int(value) in SNOOZE_HOURS or value == "0"):
+            hours = int(value)
+            store.set_prefs(chat_id, snooze_until=self.clock() + hours * 3600 if hours else 0)
+            note = f"Snoozed for {hours} h." if hours else "Alerts resumed."
+        else:
+            return
+        self.api("answerCallbackQuery", {"callback_query_id": query_id, "text": note})
+        text, keyboard = self._settings_view(chat_id)
+        self.api(
+            "editMessageText", {"chat_id": chat_id, "message_id": message_id, "text": text, "reply_markup": keyboard}
+        )
+
+    # ------------------------------------------------------------------ operators
+
+    def cmd_broadcast(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        msg = ((ctx or {}).get("msg") or {}).get("text", "")
+        body = msg.split(maxsplit=1)[1].strip() if len(msg.split(maxsplit=1)) > 1 else ""
+        if not body:
+            self._reply(chat_id, "Usage: /broadcast <message to every linked chat>")
+            return
+        targets = SubscriberStore().approved_ids()
+        text = f"📢 Message from the Zogan operator ({config.DEVICE_ID}):\n\n{body}"
+        sent = sum(1 for t in targets if self._reply(t, text).get("success"))
+        self._reply(chat_id, f"Broadcast delivered to {sent} of {len(targets)} linked chats.")
+
+    def cmd_test(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        from alerts.telegram import send_telegram_alert
+
+        res = send_telegram_alert(_test_event(), chat_id=chat_id)
+        if not res.get("success"):
+            self._reply(chat_id, f"Test alert failed: {res.get('error')}")
+
+
+def _test_event() -> AlertEvent:
+    return AlertEvent(
+        alert_level="HIGH",
+        confidence=0.9,
+        camera_id=config.DEVICE_ID,
+        kind="ALERT",
+        incident_id="zogan-test",
+        message="🧪 TEST ALERT: no elephant. Checking that alerts reach this chat.",
+    )
+
 
 # ---------------------------------------------------------------------------- command line
 
@@ -486,14 +617,7 @@ def send_test_alert() -> Dict[str, Any]:
     """A clearly labelled test alert with buttons, through the normal Telegram sender."""
     from alerts.telegram import send_telegram_alert
 
-    event = AlertEvent(
-        alert_level="HIGH",
-        confidence=0.9,
-        camera_id=config.DEVICE_ID,
-        kind="ALERT",
-        message="🧪 TEST ALERT: no elephant. Checking that alerts reach this chat.",
-    )
-    return send_telegram_alert(event)
+    return send_telegram_alert(_test_event())
 
 
 def list_chats() -> List[str]:

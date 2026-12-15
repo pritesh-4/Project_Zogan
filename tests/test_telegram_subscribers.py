@@ -134,3 +134,84 @@ def test_blocked_subscriber_is_dropped_and_open_mode_needs_no_approval(chat, mon
     TelegramBot(api=api).poll_once()
     assert store.approved_ids() == ["888"]
     assert not [m for m in api.sent("sendMessage") if "Linking request" in m["text"]]
+
+
+def test_id_works_for_everyone(chat):
+    _approved("555", "Ravi")
+    api = FakeApi(
+        [_command("/id", chat_id="999"), _command("/id", chat_id="555", update_id=2), _command("/id", update_id=3)]
+    )
+    TelegramBot(api=api).poll_once()
+    texts = [m["text"] for m in api.sent("sendMessage")]
+    assert "999" in texts[0] and "not linked" in texts[0]
+    assert "linked chat" in texts[1] and "operator" in texts[2]
+
+
+def test_settings_level_and_snooze_filter_delivery_but_never_critical(chat, monkeypatch):
+    store = _approved("555", "Ravi")
+    _approved("556", "Meena")
+    api = FakeApi([_command("/settings", chat_id="555")])
+    bot = TelegramBot(api=api)
+    bot.poll_once()
+    buttons = [b["callback_data"] for row in api.sent("sendMessage")[0]["reply_markup"]["inline_keyboard"] for b in row]
+    assert "set:lvl:CRITICAL" in buttons and "set:snz:1" in buttons
+
+    api.updates = [
+        _press("set:lvl:CRITICAL", chat_id="555", update_id=2),
+        _press("set:snz:8", chat_id="556", update_id=3),
+    ]
+    bot.poll_once()
+    assert store.get("555")["min_level"] == "CRITICAL" and store.get("556")["snooze_until"] > time.time()
+    assert len(api.sent("editMessageText")) == 2  # the settings message updates in place
+
+    assert store.recipients_for("HIGH") == []
+    assert sorted(store.recipients_for("CRITICAL")) == ["555", "556"]  # CRITICAL always gets through
+    api.updates = [_press("set:snz:0", chat_id="556", update_id=4)]
+    bot.poll_once()
+    assert store.recipients_for("HIGH") == ["556"]
+
+    api = FakeApi([_press("set:lvl:CRITICAL", chat_id="999")])  # strangers cannot change settings
+    TelegramBot(api=api).poll_once()
+    assert api.sent("answerCallbackQuery")[0]["text"] == "Not authorised."
+
+
+def test_history_broadcast_and_test_alert(chat, monkeypatch):
+    from alerts.event_logger import log_alert
+
+    for level in ("HIGH", "CRITICAL"):
+        log_alert(AlertEvent(alert_level=level, event_id=f"zogan-{level}"))
+    _approved("555", "Ravi")
+    api = FakeApi(
+        [
+            _command("/history 5", chat_id="555"),
+            _command("/broadcast Road closed near the school", update_id=2),
+            _command("/broadcast", update_id=3),
+        ]
+    )
+    TelegramBot(api=api).poll_once()
+    msgs = api.sent("sendMessage")
+    assert msgs[0]["text"].startswith("🗂 Last 2 alerts") and msgs[0]["text"].index("CRITICAL") < msgs[0]["text"].index(
+        "HIGH"
+    )
+    assert any(m["chat_id"] == "555" and "Road closed near the school" in m["text"] for m in msgs)
+    assert "delivered to 1 of 1" in msgs[-2]["text"] and msgs[-1]["text"].startswith("Usage")
+
+    sent = []
+    import alerts.telegram as telegram
+
+    monkeypatch.setattr(
+        telegram,
+        "send_telegram_alert",
+        lambda e, chat_id=None, **k: sent.append((chat_id, e.message)) or {"success": True},
+    )
+    api = FakeApi([_command("/test")])
+    TelegramBot(api=api).poll_once()
+    assert sent[0][0] == CHAT and "TEST ALERT" in sent[0][1]
+
+
+def test_too_many_pending_requests_are_refused(chat, monkeypatch):
+    monkeypatch.setattr(config, "TELEGRAM_MAX_PENDING_REQUESTS", 1)
+    api = FakeApi([_subscribe("555"), _subscribe("556", update_id=2)])
+    TelegramBot(api=api).poll_once()
+    assert SubscriberStore().get("556") is None
+    assert "Too many requests" in api.sent("sendMessage")[-1]["text"]

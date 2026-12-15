@@ -10,6 +10,7 @@ Chat IDs and names are personal data: they stay on the device.
 import json
 import os
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -17,6 +18,7 @@ from typing import Dict, List, Optional
 import config
 
 PENDING, APPROVED, REJECTED = "pending", "approved", "rejected"
+LEVEL_PRIORITY = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 _LOCK = threading.Lock()
 
 
@@ -80,3 +82,32 @@ class SubscriberStore:
 
     def approved_ids(self) -> List[str]:
         return list(self.by_status(APPROVED))
+
+    def set_prefs(self, chat_id, **prefs) -> Optional[dict]:
+        """Per-chat preferences: min_level ('HIGH' or 'CRITICAL'), snooze_until (unix time, 0 = off)."""
+        with _LOCK:
+            chats = self._load()
+            rec = chats.get(str(chat_id))
+            if rec is None:
+                return None
+            rec.update(prefs)
+            self._save(chats)
+            return rec
+
+    def recipients_for(self, level: Optional[str], now: Optional[float] = None) -> List[str]:
+        """
+        Approved chats that want this message. CRITICAL always gets through, even when snoozed or filtered: a
+        preference must never hide the most dangerous situation. An ALL_CLEAR carries the incident's peak level,
+        so it reaches exactly those who were told about the incident.
+        """
+        now = time.time() if now is None else now
+        prio = LEVEL_PRIORITY.get((level or "HIGH").upper(), 3)
+        out = []
+        for cid, rec in self.by_status(APPROVED).items():
+            if prio < LEVEL_PRIORITY["CRITICAL"]:
+                if prio < LEVEL_PRIORITY.get(rec.get("min_level", "HIGH"), 3):
+                    continue
+                if rec.get("snooze_until", 0) > now:
+                    continue
+            out.append(cid)
+        return out

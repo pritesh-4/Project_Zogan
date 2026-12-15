@@ -114,6 +114,7 @@ ALERT_ACK_FILE: str = os.path.join("logs", "acks.jsonl")
 TELEGRAM_SUBSCRIPTIONS_ENABLED: bool = True
 TELEGRAM_SUBSCRIBE_APPROVAL: bool = True
 TELEGRAM_SUBSCRIBERS_FILE: str = os.path.join("logs", "telegram_subscribers.json")  # personal data: stays local
+TELEGRAM_MAX_PENDING_REQUESTS: int = 50  # Beyond this, new link requests are refused (spam guard)
 
 # Duration in seconds to display visual alert banner on screen
 ALERT_BANNER_DURATION_SECONDS: float = 4.0
