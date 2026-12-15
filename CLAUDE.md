@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Project Zogan: a software-only research prototype for elephant detection (Ultralytics YOLO), ByteTrack tracking, simulated geofence risk scoring, and alerting (JSONL log + Telegram). Elephant GPS coordinates are **simulated** — a monocular camera cannot produce them. Keep that distinction honest in code and docs; don't describe the risk engine as a validated behavior model.
 
+The code is Apache-2.0 (`LICENSE`, `NOTICE`). Ultralytics is AGPL-3.0 and so are weights trained with it (e.g. `models/elephant_v2`); import it only as a dependency (today `scripts/run_camera.py`, `ai/detector.py` and the training/eval tools do), never copy its source into the repo, and route new runtime model code through `ai/detector.py` so roadmap Track A can swap in an Apache-2.0 backend.
+
 ## Commands
 
 Windows dev setup uses `venv/` (`.\venv\Scripts\Activate.ps1`). Python 3.10/3.11; CI runs 3.11 on Ubuntu.

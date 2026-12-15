@@ -870,8 +870,10 @@ Contributions from wildlife technologists, computer vision researchers, and open
 
 ## License & Acknowledgments
 
-- **Dataset**: Sourced from the African Wildlife Detection Dataset curated by Ultralytics, licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
-- **Deep Learning Framework**: Built with [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) and [PyTorch](https://pytorch.org/).
+- **License**: Project Zogan's code is licensed under the **[Apache License 2.0](LICENSE)**. See [NOTICE](NOTICE).
+- **Ultralytics (AGPL-3.0)**: The default detector backend and the training tools use [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), which is AGPL-3.0, and Ultralytics treats models trained with it (including `models/elephant_v2`) as AGPL-3.0 too. A deployment using that backend must meet AGPL-3.0 or hold an Ultralytics license. An Apache-2.0 detector backend is planned ([roadmap Track A](docs/ROADMAP.md)).
+- **Dataset**: `elephant_v2` was trained on the Ultralytics African Wildlife dataset (CC-BY-4.0). Every dataset source records its license in `datasets/specs/`.
+- **Deep Learning Framework**: Built with [PyTorch](https://pytorch.org/).
 - **Tracking Algorithm**: Implemented using [ByteTrack](https://github.com/ifzhang/ByteTrack) via the LAP linear assignment solver.
 - **Documentation**: For in-depth engineering audit details, architectural specifications, and project history, refer to:
   - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)

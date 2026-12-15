@@ -1,0 +1,14 @@
+Project Zogan
+Copyright 2026 Pritesh Jena
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components keep their own licenses. In particular:
+- Ultralytics YOLO (https://github.com/ultralytics/ultralytics) is AGPL-3.0.
+  It is a dependency used by the default detector backend and the training
+  tools; it is not included in this repository. Ultralytics' licensing position
+  is that models trained with it are covered by AGPL-3.0 too, so deployments that use the
+  YOLO backend or YOLO-trained weights (such as models/elephant_v2) must meet
+  AGPL-3.0 or hold an Ultralytics Enterprise license.
+- Training data keeps the license recorded in each dataset spec
+  (datasets/specs/) and in each model card (models/*/README.md).

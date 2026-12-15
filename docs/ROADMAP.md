@@ -34,8 +34,11 @@ Bengal) sent alerts in about 42 s and had night detection as its weak point.
 | Data | Own field footage (with partners) + licensed public data; on Google Drive, never in git |
 | Pace | No deadline. About 16 weeks for stages 1–4; one PR per item |
 
-**Open decisions:** relicense the repo code to Apache-2.0 (recommended);
-the edge board (decided by the Track F benchmark); a field partner (forest
+**Decided 2026-12-15:** the repo code is Apache-2.0 (`LICENSE`, `NOTICE`).
+Until Track A ships, the default YOLO backend and `elephant_v2` weights remain
+AGPL-3.0 through Ultralytics.
+
+**Open decisions:** the edge board (decided by the Track F benchmark); a field partner (forest
 division or NGO) for footage and the pilot.
 
 ## Done so far
@@ -48,6 +51,7 @@ division or NGO) for footage and the pilot.
 | Colab training with resume, per-domain slice evaluation (`ai/evaluate_slices.py`) | Done |
 | elephant_v2 (African Wildlife) as the default model | Done |
 | Event clips: pre-/post-event video + thumbnail, disk quota (`ai/event_clips.py`) | Done (branch `phase3-event-clips`) |
+| Repo code relicensed to Apache-2.0 | Done (branch `phase3-event-clips`) |
 
 ## Stage 1 (weeks 1–4): foundations for adoption
 

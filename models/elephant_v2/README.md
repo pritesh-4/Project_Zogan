@@ -2,6 +2,8 @@
 
 YOLO26n trained in Colab on the full Ultralytics African Wildlife dataset (CC-BY-4.0), 2026-12-14.
 
+License: trained with Ultralytics (AGPL-3.0), which Ultralytics treats as covering trained weights, so these weights are not covered by the repo's Apache-2.0 license. See [NOTICE](../../NOTICE).
+
 - Classes: 0 buffalo, 1 elephant, 2 rhino, 3 zebra. Only `elephant` raises alerts; the others are just drawn.
 - Training: 50 epochs, 640 px, batch 8, base `yolo26n.pt`.
 - Validation (all 4 classes): precision 0.97, recall 0.89, mAP50 0.96, mAP50-95 0.80.
