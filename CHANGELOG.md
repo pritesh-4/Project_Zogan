@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to Zogan. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+versions follow [Semantic Versioning](https://semver.org/). Older engineering notes are in
+[docs/history](docs/history/).
+
+## [Unreleased]
+
+### Changed
+- Code moved into an installable package, `src/zogan/`. Install with `pip install -e .`.
+- One `zogan` command replaces the individual scripts: `zogan run`, `detect`, `zones`, `bot`, `health`, `simulate`,
+  `train`, `evaluate` and more (`zogan` alone lists them). `python scripts/run_camera.py` becomes `zogan run`.
+- `deploy/zogan.service` and `deploy/install_windows_task.ps1` start `zogan run`.
+- README rewritten as an overview; the full Telegram, camera, deployment, configuration and model guides moved to `docs/`.
+- Tests renamed by what they cover (`test_phase7.py` → `test_risk_engine.py`, and so on).
+
+### Added
+- Alert channel plugin interface: `Channel`, `FunctionChannel`, `register_channel()`, and discovery of third-party
+  channels through the `zogan.channels` entry point group.
+- `$ZOGAN_HOME` to keep models, logs and device config outside the source checkout.
+- Code of Conduct, security policy, issue and pull request templates.
+
+## [0.9.0] - 2026-12-15
+
+### Added
+- `elephant_v2` detector (YOLO26n on the African Wildlife dataset) as the default, pinned by SHA-256; `elephant_v3` as a candidate.
+- Risk zones drawn on each camera's own image (`zogan zones`), replacing simulated GPS when set.
+- Event clips (5 s before to 10 s after) and photos for every confirmed elephant.
+- Incident threads: ALERT, UPDATE, REMINDER, ESCALATION and ALL CLEAR instead of one message per detection.
+- Offline-safe delivery: every alert is logged locally first, then retried per channel and recipient for up to 6 hours.
+- Two-way Telegram bot: acknowledge and review buttons, linking requests with operator approval, `/status`,
+  `/incident`, `/clip`, `/history`, `/settings`, `/broadcast` and more.
+- ntfy push, Exotel SMS and voice call channels, and one-command ntfy setup.
+- Review loop that exports false alarms as hard negatives for retraining.
+- Camera visibility monitor (fog, dust, dark, blur, blocked, moved, frozen) that blocks ALL CLEAR while blind.
+- Synthetic weather corruptions and a weather robustness benchmark.
+- Unattended running: systemd unit with watchdog, Windows Task Scheduler installer.
+- Dataset tooling: frame extraction, auto-labelling, a spec-driven dataset builder with per-source licenses, per-domain evaluation, Colab notebook.
+
+### Changed
+- Code licensed under Apache-2.0 (Ultralytics backend and trained weights remain AGPL-3.0; see NOTICE).
+- Taxonomy is elephant-only; look-alike animals are kept as background negatives.
+
+### Removed
+- `elephant_v1` model and its dataset.
+
+[Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/pritesh-4/Project_Zogan/commits/main

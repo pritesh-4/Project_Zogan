@@ -1,141 +1,54 @@
-# 🐘 Project Zogan — Repository Structure & File Organization
-
-This document details the standardized directory layout, package responsibilities, and file organization for **Project Zogan**.
-
----
-
-## 📁 Repository Overview
+# Project structure
 
 ```text
-Elephant_detector/
-├── .github/
-│   └── workflows/
-│       └── ci.yml                 # GitHub Actions continuous integration pipeline
-│
-├── ai/                            # AI/ML core detection, tracking, spatial, and training modules
-│   ├── __init__.py                # Package exports and module definitions
-│   ├── compare_models.py          # Side-by-side inference comparison utility
-│   ├── detector.py                # Detector abstraction and dataclass interfaces
-│   ├── evaluate_slices.py         # Per-domain evaluation of a trained model
-│   ├── geofence.py                # Haversine geodesic distance and zone classification
-│   ├── model_manager.py           # Model path resolution, fallback, and validation
-│   ├── predict_custom.py          # Single-image custom model prediction CLI
-│   ├── renderer.py                # Visual rendering: bounding boxes, HUD, alerts
-│   ├── risk_engine.py             # Rule-based early warning risk assessment heuristics
-│   ├── simulate_risk.py           # Spatial trajectory and approach risk simulation demo
-│   ├── tracking.py                # ByteTrack multi-object tracking and movement estimation
-│   ├── train.py                   # Transfer learning fine-tuning pipeline
-│   ├── validate_dataset.py        # Dataset structure and annotation integrity validator
-│   └── visualize_dataset.py       # Ground-truth annotation visualizer
-│
-├── alerts/                        # Alerting and incident notification subsystem
-│   ├── __init__.py                # Package exports for alerts layer
-│   ├── dispatcher.py              # Unified dispatcher (local JSON Lines + Telegram)
-│   ├── event_logger.py            # Append-only JSON Lines event logger (logs/alerts.jsonl)
-│   ├── history.py                 # Incident query, filtering, and latest-alert reader
-│   ├── history_cli.py             # Command-line inspection tool for alert events
-│   ├── models.py                  # Structured AlertEvent model and factory function
-│   └── telegram.py                # Telegram Bot API notification client
-│
-├── config/                        # Application configuration and settings
-│   ├── __init__.py                # Re-exports settings for convenient access
-│   ├── settings.py                # Central system parameters, thresholds, and paths
-│   └── zones.example.yaml         # Example YAML schema for spatial zone perimeters
-│
-├── datasets/
-│   └── specs/                     # Dataset recipes
-│
-├── docs/                          # Comprehensive project documentation
-│   ├── ARCHITECTURE.md            # System architecture and engineering specifications
-│   ├── AUDIT_REPORT.md            # Comprehensive engineering audit report
-│   ├── CHANGELOG.md               # Version changelog and migration notes
-│   ├── CONTRIBUTING.md            # Contributor guidelines and quality standards
-│   └── PROJECT_STRUCTURE.md       # Repository layout and module responsibilities (this file)
-│
-├── logs/                          # Runtime log directories
-│   ├── .gitkeep                   # Directory placeholder
-│   └── alerts.jsonl               # Runtime alert event log (gitignored)
-│
-├── models/                        # Trained model checkpoints and baseline weights
-│   ├── README.md                  # Model catalog, evaluation benchmarks, and deployment notes
-│   ├── yolo26n.pt                 # Pretrained COCO baseline weights
-│   └── elephant_v2/
-│       ├── best.pt                # Custom fine-tuned elephant detector weights
-│       └── README.md              # Version-specific training and performance notes
-│
-├── scripts/                       # Executable entrypoints and CLI utilities
-│   ├── __init__.py                # Package initialization for scripts
-│   ├── detect_image.py            # User-friendly single-image detection CLI
-│   ├── health_check.py            # Comprehensive system diagnostic and pre-flight check
-│   └── run_camera.py              # Main real-time detection, tracking & risk orchestrator
-│
-├── tests/                         # Automated test suite and test fixtures
-│   ├── __init__.py                # Tests package initialization
-│   ├── fixtures/
-│   │   └── elephant.jpg           # Standard test fixture image
-│   ├── test_alerts.py             # Alert subsystem pytest suite
-│   ├── test_phase2.py             # Phase 2 test suite (Persistence & Cooldown)
-│   ├── test_phase3_1.py           # Phase 3.1 test suite (Validator & Visualizer)
-│   ├── test_phase3_4.py           # Phase 3.4 test suite (Custom Model Pipeline)
-│   ├── test_phase4.py             # Phase 4 test suite (ByteTrack Tracking & Motion)
-│   ├── test_phase5.py             # Phase 5 test suite (Geofencing & Risk Engine)
-│   └── test_phase6.py             # Phase 6 test suite (Event Logging & Telegram Dispatcher)
-│
-├── .env.example                   # Environment variable template for credentials
-├── .gitignore                     # Git exclusion rules
-├── pyproject.toml                 # Tool configurations (Ruff, Pytest)
-├── README.md                      # Primary project overview and quickstart guide
-├── requirements.txt               # Runtime production dependencies
-└── requirements-dev.txt           # Testing and development dependencies
+Project_Zogan/
+├── src/zogan/                 the installable package (`pip install -e .` gives the `zogan` command)
+│   ├── cli.py                 `zogan <command>`: one entry point for every tool below
+│   ├── ai/                    detection, tracking, zones, risk engine, event clips, visibility, weather, training tools
+│   │   └── data/              dataset tools: frame extraction, auto-labelling, dataset builder, taxonomy
+│   ├── alerts/                alert log, incidents, dispatcher, retry queue, channels (plugin interface),
+│   │                          Telegram client and bot, subscribers, review loop, history
+│   ├── commands/              run_camera, detect_image, draw_zones, health_check, setup_ntfy
+│   ├── config/                settings.py (all defaults) and device.py (per-device overrides)
+│   └── monitoring/            system health, systemd watchdog, test doubles
+├── config/                    per-device files: device.example.yaml, zones.example.yaml (device.yaml is git-ignored)
+├── models/                    model cards and weights (elephant_v2 is the default)
+├── datasets/specs/            dataset recipes, each source with its license
+├── deploy/                    systemd unit (Linux) and Task Scheduler installer (Windows)
+├── notebooks/                 Colab training workflow
+├── docs/                      guides and design notes (history/ keeps older reports)
+├── tests/                     pytest suite, no network and no real Telegram
+└── logs/                      runtime output (git-ignored): alerts, clips, queue, acks, reviews, subscribers
 ```
 
----
+## Where to start reading
 
-## 🏛️ Directory Responsibilities
+1. `src/zogan/ai/pipeline.py`: the per-frame orchestrator; everything else plugs into it.
+2. `src/zogan/ai/risk_engine.py`: how a tracked elephant becomes a LOW … CRITICAL score ([RISK_ENGINE.md](RISK_ENGINE.md)).
+3. `src/zogan/alerts/dispatcher.py` and `incidents.py`: what gets sent, to whom, and how failures are retried ([ALERTING.md](ALERTING.md)).
+4. `src/zogan/alerts/channels.py`: the `Channel` interface for new alert channels.
 
-### `ai/` — AI/ML Core Modules
-Contains all algorithmic components for computer vision inference, object tracking, spatial geofencing, and risk evaluation:
-* **Detection (`detector.py`, `model_manager.py`)**: Encapsulates YOLO model loading, fallback resolution, and inference abstractions.
-* **Tracking (`tracking.py`)**: Multi-object ByteTrack tracking, trajectory history, and image-space movement estimation.
-* **Spatial & Risk (`geofence.py`, `risk_engine.py`, `simulate_risk.py`)**: Haversine distance calculations, multi-tier zone classification (Village, Buffer, Forest), and deterministic rule-based threat evaluation.
-* **Dataset & Training Utilities (`train.py`, `evaluate_slices.py`, `validate_dataset.py`, `visualize_dataset.py`)**: End-to-end model training, dynamic metric evaluation, dataset integrity verification, and bounding box visualization.
+## Settings
 
-### `alerts/` — Alerting & Incident Notification
-Provides structured incident event generation and multi-channel delivery:
-* **Data Modeling (`models.py`)**: Dataclass-based `AlertEvent` schema with serialization and deserialization.
-* **Logging (`event_logger.py`, `history.py`, `history_cli.py`)**: Append-only JSON Lines logging with crash resilience and query utilities.
-* **Notification (`telegram.py`, `dispatcher.py`)**: Telegram Bot API integration with graceful unconfigured fallback and unified multi-channel dispatch.
+Defaults live in `src/zogan/config/settings.py`. A device overrides them in `config/device.yaml` (or the file named by
+`$ZOGAN_DEVICE_CONFIG`). Code always reads `config.NAME` at call time, so overrides apply everywhere. Zogan looks for
+`models/`, `logs/` and `config/` in the source checkout it was installed from; set `$ZOGAN_HOME` to use another folder.
 
-### `config/` — Configuration & Settings
-Houses central configuration:
-* **Settings (`settings.py`, `__init__.py`)**: Parameterized thresholds, camera settings, zone radii, and file paths. Re-exported at package root (`import config`).
-* **Zone Schema (`zones.example.yaml`)**: Example declarative YAML configuration for spatial boundaries.
+## Tests
 
-### `datasets/` — Dataset Recipes
-Holds only the specs in `datasets/specs/`. Images and labels live on Google Drive, not in git.
-
-### `docs/` — Project Documentation
-Project-wide documentation migrated out of repository root:
-* `ARCHITECTURE.md`: Technical architecture and dataflow diagrams.
-* `AUDIT_REPORT.md`: Comprehensive engineering audit findings and remediation records.
-* `CHANGELOG.md`: Chronological log of changes and refactoring phases.
-* `CONTRIBUTING.md`: Development guidelines, pull request protocols, and code quality standards.
-* `PROJECT_STRUCTURE.md`: Repository layout and package responsibilities.
-
-### `models/` — Trained Model Checkpoints
-Stores model weights and evaluation documentation:
-* `yolo26n.pt`: Pretrained baseline YOLO model.
-* `elephant_v2/best.pt`: Custom fine-tuned weights for elephant detection.
-* `README.md`: Version specifications, benchmark numbers, and deployment guides.
-
-### `scripts/` — Executable Utilities & Entrypoints
-Command-line programs and application entrypoints:
-* `run_camera.py`: Primary application entrypoint for webcam or video file surveillance.
-* `detect_image.py`: Command-line utility to run inference on single images.
-* `health_check.py`: System diagnostic script verifying environment and dependencies.
-
-### `tests/` — Automated Test Suite
-Automated quality gates and test fixtures:
-* Phase test suites (`test_phase2.py` through `test_phase6.py`): Comprehensive behavioral verification.
-* Subsystem tests (`test_alerts.py`): Pytest-based unit and integration test suite.
-* `fixtures/`: Test media fixtures (`elephant.jpg`).
+| File | Covers |
+|:--|:--|
+| `test_detection_gate.py` | Confidence and persistence gate, cooldown, HUD |
+| `test_tracking.py` | Track IDs, history, direction |
+| `test_geofence_risk.py` | Haversine geofence and the first risk rules |
+| `test_risk_engine.py` | Risk engine scenarios and safeguards |
+| `test_image_zones.py` | Zones drawn on the camera image |
+| `test_alert_events.py`, `test_alerts.py` | Alert events, the local log, Telegram formatting |
+| `test_alert_delivery.py` | Channels, plugins, routing, retry queue, delivery worker |
+| `test_alert_escalation.py` | Incidents, reminders, escalation |
+| `test_telegram_*.py` | The bot, photos, subscribers |
+| `test_health.py`, `test_offline_recovery.py` | Health states, offline-first delivery and recovery |
+| `test_visibility.py`, `test_weather.py` | Blind-camera detection, synthetic weather |
+| `test_model_selection.py`, `test_model_pin.py` | Model resolution and the pinned weights hash |
+| `test_dataset_validator.py`, `test_data_tools.py` | Dataset validation and data tools |
+| `test_pipeline.py`, `test_event_clips.py`, `test_deploy.py`, `test_device_config.py`, `test_review.py`, `test_cli.py` | Pipeline, clips, unattended running, device config, review loop, the `zogan` command |

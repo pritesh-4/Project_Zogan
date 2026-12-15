@@ -107,7 +107,7 @@ Remote alert delivery must **never** stall the video detection loop. Waiting 10 
 
 Zogan guarantees non-blocking operation via two mechanisms:
 1. **Fast Delivery Timeouts**: Synchronous network calls are capped at `ALERT_DELIVERY_TIMEOUT_SECONDS = 3.0`.
-2. **Asynchronous Dispatch Worker**: In `scripts/run_camera.py`, alert dispatches use `async_delivery=True`, submitting remote network requests to a background `ThreadPoolExecutor`. The video frame capture and risk processing continue immediately without interruption.
+2. **Asynchronous Dispatch Worker**: In `src/zogan/commands/run_camera.py`, alert dispatches use `async_delivery=True`, submitting remote network requests to a background `ThreadPoolExecutor`. The video frame capture and risk processing continue immediately without interruption.
 3. **Background Delivery Worker**: `alerts.dispatcher.DeliveryWorker`, a thread started by `Pipeline.run()`, retries queued deliveries every `ALERT_RETRY_POLL_SECONDS` (5 s), independent of the video loop. Alerts therefore still go out when the link returns even if the camera has stalled. Its first pass at startup sends what a previous run left in the queue.
 4. **Bounded shutdown flush**: `Pipeline.close()` gives in-flight sends and ready retries up to `ALERT_SHUTDOWN_FLUSH_SECONDS` (10 s); whatever is still undelivered stays in the queue for the next start.
 5. **Heartbeat**: the worker pings `HEARTBEAT_URL` while the pipeline is not OFFLINE, so an external monitor notices a dead device (see [ALERTING.md](ALERTING.md)).
@@ -161,7 +161,7 @@ Phase 9 integrates network and queue observability directly into the Phase 8 `Sy
 
 ## 9. Configuration Reference
 
-All settings reside centrally in `config/settings.py` (with override support via environment variables):
+All settings reside centrally in `src/zogan/config/settings.py` (with override support via environment variables):
 
 ```python
 # -----------------------------------------------------------------------------
@@ -197,7 +197,7 @@ DETECTOR_MAX_CONSECUTIVE_FAILURES: int = 3
 
 ## 10. Automated Testing Coverage
 
-The Phase 9 test suite (`tests/test_phase9.py`) validates all 20 required resilience scenarios without requiring physical cameras, internet connectivity, or GPU hardware:
+The Phase 9 test suite (`tests/test_offline_recovery.py`) validates all 20 required resilience scenarios without requiring physical cameras, internet connectivity, or GPU hardware:
 
 1. `test_1_event_saved_before_alert_delivery`: Verified local disk write strictly precedes remote call.
 2. `test_2_successful_delivery`: Full delivery cycle with state `SENT`.

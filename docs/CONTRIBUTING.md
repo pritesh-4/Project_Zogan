@@ -1,89 +1,47 @@
-# 🐘 Contributing to Project Zogan
+# Contributing to Zogan
 
-Thank you for contributing to Project Zogan! To ensure stability and protect the wildlife monitoring system, all contributions must pass our automated quality gates before merging into `main`.
+Thanks for helping. Zogan is a safety-adjacent system that may one day run unattended next to a village, so the bar
+is: tested, honest about what it does, and never failing silently.
 
----
+## Where help matters most
 
-## 🚀 Development Workflow
+- **Field data**: Asian elephant footage (day, IR night, thermal) with permission to train on it. Open an issue
+  first; never commit footage or images to git.
+- **An Apache-2.0 detector backend** to replace Ultralytics ([ROADMAP](ROADMAP.md), Track A). New runtime model code
+  goes through `src/zogan/ai/detector.py`.
+- **Alert channels**: implement the `Channel` interface in `src/zogan/alerts/channels.py` (see the README), with
+  tests that fake the network.
+- **Local-language** SMS and voice templates.
+- Issues labelled [good first issue](https://github.com/pritesh-4/Project_Zogan/labels/good%20first%20issue).
 
-```
-main (Protected)
-  ▲
-  │  (Pull Request — CI status checks must pass)
-  │
-feature/your-feature-name
-```
+## Set up
 
-### 1. Create a Feature Branch
-Always branch off the latest `main` branch with a descriptive name:
 ```bash
-git checkout main
-git pull origin main
-git checkout -b feature/your-feature-name
+git clone https://github.com/pritesh-4/Project_Zogan.git && cd Project_Zogan
+python -m venv venv && source venv/bin/activate      # Windows: .\venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
 ```
 
-### 2. Set Up Local Environment
-Ensure your Python environment is up to date with project and development dependencies:
-```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m pip install -r requirements-dev.txt
-```
+## Before you open a pull request
 
-### 3. Make Changes and Verify Locally
-Before committing or opening a pull request, run all local CI checks:
 ```bash
-# 1. Check Python syntax
-python -m compileall -q -x "venv|\.venv" .
-
-# 2. Check code quality and style
 ruff check .
-
-# 3. Check code formatting
-ruff format --check .
-
-# 4. Verify environment and configuration
-python scripts/health_check.py
-
-# 5. Run automated test suites
-python tests/test_phase2.py
-python tests/test_phase3_1.py
-python tests/test_phase3_4.py
-python tests/test_phase4.py
-python tests/test_phase5.py
-python tests/test_phase6.py
-python -m pytest tests/test_alerts.py
-python ai/simulate_risk.py
+ruff format --check .        # fix with: ruff format .
+pytest
+zogan simulate               # risk-engine scenarios, also a CI gate
 ```
 
-To auto-format code locally:
-```bash
-ruff format .
-ruff check --fix .
-```
+CI runs the same checks on every pull request.
 
-### 4. Push Branch & Open Pull Request
-Commit your changes with clear messages and push your branch to GitHub:
-```bash
-git add .
-git commit -m "feat: describe your change"
-git push origin feature/your-feature-name
-```
+## Rules of the road
 
-### 5. Automated CI Verification
-- Opening a PR against `main` automatically triggers GitHub Actions workflow (`.github/workflows/ci.yml`).
-- If any check fails (syntax, lint, format, or test), inspect the CI failure logs and fix it locally.
-- Pushing new commits to your branch automatically cancels outdated runs and re-runs CI on the latest commit.
+- Branch from `main` (`feat/…`, `fix/…`, `docs/…`) and open a pull request; `main` only changes through PRs.
+- Add tests for new logic. Tests never open windows, use webcams, reach the network or touch `logs/`:
+  `tests/conftest.py` and `zogan.monitoring.test_doubles` give you fakes.
+- New settings go in `src/zogan/config/settings.py`; read them as `config.NAME` at call time.
+- Keep the docs honest. If something is simulated, untested in the field or tested only against fakes, say so.
+- Never commit secrets (`.env`), real locations, subscriber data, footage or new large weights.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(alerts): …`).
 
-### 6. Merge Requirements
-Direct pushes to `main` are restricted. A PR can only be merged when:
-- ✅ The **`ci`** workflow job ("Code Quality & Test Gate") has passed.
-- ✅ The branch is up to date with `main`.
-- ✅ No merge conflicts or failing tests exist.
-
----
-
-## 🔒 Security & Privacy Guidelines
-- **Never commit credentials, API keys, or private coordinates**: Keep all local credentials in `.env` (which is excluded by `.gitignore`).
-- **Simulated Coordinates Only**: All unit tests and default configurations must use synthetic demo coordinates (e.g. `20.123456, 85.123456`), never real private locations.
-- **Headless Testing**: Do not add tests that open GUI windows (`cv2.imshow`), require webcams, or download multi-gigabyte models in automated test scripts.
+By contributing you agree that your contribution is licensed under Apache-2.0 and that you follow the
+[Code of Conduct](../CODE_OF_CONDUCT.md).

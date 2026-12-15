@@ -3,7 +3,7 @@
 # =============================================================================
 # This file provides an example YAML schema for defining spatial monitoring
 # perimeters around human settlements. In hardware deployments, this replaces
-# default coordinates in config/settings.py.
+# default coordinates in src/zogan/config/settings.py.
 #
 # ⚠️ All coordinates are synthetic demo locations. Replace with verified
 # field coordinates before production deployment.
