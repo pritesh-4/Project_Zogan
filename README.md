@@ -31,6 +31,7 @@ Zogan runs next to a camera (a laptop today, an edge device later). It:
   - [Privacy and safety](#privacy-and-safety)
 - [Other alert channels](#other-alert-channels)
 - [Set up a camera](#set-up-a-camera)
+- [Run it all the time](#run-it-all-the-time)
 - [What is real and what is not](#what-is-real-and-what-is-not)
 - [The model](#the-model)
 - [Configuration](#configuration)
@@ -273,7 +274,7 @@ Telegram needs a smartphone and data. For villages that need more, Zogan can als
 
 | Channel | Good for | Setup |
 |:---|:---|:---|
-| **ntfy** push | A loud phone notification; CRITICAL rings through Do Not Disturb on Android | Install the ntfy app, subscribe to a long random topic, set `NTFY_TOPIC` |
+| **ntfy** push | A loud phone notification; CRITICAL rings through Do Not Disturb on Android | `python scripts/setup_ntfy.py`, then subscribe to the printed topic in the ntfy app |
 | **SMS** (Exotel) | Basic phones, no data | Exotel account + TRAI DLT registration (India) |
 | **Voice call** (Exotel) | People who don't read SMS; recorded message in the local language | Exotel call flow |
 | **Heartbeat** | Knowing when the device itself is dead | A free [Healthchecks.io](https://healthchecks.io) or self-hosted Uptime Kuma URL in `HEARTBEAT_URL` |
@@ -305,6 +306,42 @@ Without drawn zones, Zogan runs in **simulation mode** (fake elephant GPS, for d
 ```bash
 python ai/simulate_risk.py
 ```
+
+---
+
+## Run it all the time
+
+The bot and the detection run together in one program on the device next to the camera; there is no separate server to host. Telegram is reached by long polling, so the device only needs ordinary internet. What the device needs is to **start on boot and come back by itself** after a crash, a power cut or a lost camera.
+
+**Linux (Raspberry Pi, Jetson, any Linux box): systemd**
+
+1. Edit the three `EDIT` lines in [`deploy/zogan.service`](deploy/zogan.service): user, project folder, camera.
+2. Install and start it:
+   ```bash
+   sudo cp deploy/zogan.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now zogan
+   journalctl -u zogan -f        # live log;  systemctl status zogan   # is it up?
+   ```
+
+It restarts 10 s after any exit, never gives up, and has a **watchdog**: the frame loop checks in with systemd, and if no frame is processed for 60 s (a frozen camera read, a hang), systemd restarts it.
+
+**Windows laptop: Task Scheduler**
+
+In an **Administrator** PowerShell, from the project folder:
+
+```powershell
+.\deploy\install_windows_task.ps1 -Source "rtsp://user:pass@192.168.1.20/stream"   # or -Source 0 for a webcam
+Start-ScheduledTask ProjectZogan          # start now instead of at the next boot
+.\deploy\install_windows_task.ps1 -Uninstall
+```
+
+It starts at boot (no login needed), restarts 10 s after any exit, and logs to `logs\service.log`. Add `-DryRun` to see what would be registered. Set the laptop to **never sleep when plugged in**, or detection stops.
+
+**Either way:**
+- Only one program may run the bot token: don't also run `python alerts/telegram_bot.py` by hand.
+- A UPS or battery covers short power cuts. Alerts that can't go out are queued for up to 6 hours.
+- A device can't report its own death: put a free [Healthchecks.io](https://healthchecks.io) ping URL in `HEARTBEAT_URL`, and it messages you when the pings stop.
 
 ---
 
@@ -375,8 +412,9 @@ ai/data/       dataset tools: frame extraction, auto-labelling, dataset builder
 alerts/        alert log, incidents, dispatcher, retry queue, channels, Telegram bot,
                subscribers, review loop, history CLI
 config/        settings.py (defaults), device.yaml (per device), device.py (loader)
-monitoring/    system health and test doubles
-scripts/       run_camera.py, detect_image.py, draw_zones.py, health_check.py
+monitoring/    system health, systemd watchdog, test doubles
+scripts/       run_camera.py, detect_image.py, draw_zones.py, setup_ntfy.py, health_check.py
+deploy/        systemd service (Linux) and Task Scheduler installer (Windows)
 models/        elephant_v2 and baseline weights
 docs/          architecture, alerting, risk engine, health, datasets, roadmap
 tests/         pytest suite
@@ -390,7 +428,7 @@ More: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md).
 ## Development
 
 ```bash
-pytest                        # full suite (258 tests)
+pytest                        # full suite (265 tests)
 ruff check .                  # lint
 ruff format --check .         # formatting (CI fails if unformatted; fix with `ruff format .`)
 python ai/simulate_risk.py    # risk-engine scenarios (CI gate)

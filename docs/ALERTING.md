@@ -102,8 +102,12 @@ Strangers only see `/help` and `/subscribe`. Operators get the full command menu
 
 ### ntfy: phone push that rings through Do Not Disturb
 [ntfy](https://github.com/binwiederhier/ntfy) is open-source push notification (Android, iOS, web), free on ntfy.sh or self-hosted.
-1. Install the ntfy app and subscribe to a topic. Topics on ntfy.sh are public to anyone who knows the name, so use a long random one (e.g. `zogan-7f3k2q9x`), or self-host with access control and put the token in `.env` as `NTFY_TOKEN`.
+**Quick setup:** `python scripts/setup_ntfy.py`. It makes a long random topic, saves it as `NTFY_TOPIC` in `config/device.yaml` (keeping your other settings), prints the phone steps and sends a test alert. Run it again to send another test (`--level CRITICAL` for the urgent sound), `--new` to replace a leaked topic, or `--topic NAME` to use one you chose (16+ characters).
+
+By hand:
+1. Install the ntfy app and subscribe to a topic. Topics on ntfy.sh are public to anyone who knows the name, so use a long random one, or self-host with access control and put the token in `.env` as `NTFY_TOKEN`.
 2. Set `NTFY_TOPIC` (and `NTFY_SERVER` when self-hosting) in `config/device.yaml`.
+3. On Android, set ntfy's battery use to Unrestricted, or pushes can arrive late.
 
 Priorities:
 - CRITICAL is sent at priority 5 ("urgent"), which on Android can override Do Not Disturb; allow it in the app's notification settings.

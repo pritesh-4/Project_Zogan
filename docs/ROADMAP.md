@@ -77,7 +77,8 @@ division or NGO) for footage and the pilot.
 | E | Fusion layer in front of `ai/risk_engine.py`: seismic says "possible" early, vision/thermal confirms | To do |
 | F. Edge runtime | TensorRT / Hailo export + FPS/latency/power benchmark that decides Jetson Orin Nano vs Pi 5 + Hailo-8 | To do |
 | F | Night via thermal; PIR/seismic wake for power saving | To do |
-| F | systemd watchdog, signed OTA model updates with rollback, disk/thermal/power health, log rotation | To do |
+| F | Start on boot and restart: systemd service with watchdog (`deploy/zogan.service`, `monitoring/watchdog.py`), Windows Task Scheduler installer | Done |
+| F | Signed OTA model updates with rollback, disk/thermal/power health, log rotation | To do |
 | F | 24-hour soak test with the network unplugged: no lost events | To do |
 
 ## Stage 3 (weeks 10–13): alerts that reach villages
