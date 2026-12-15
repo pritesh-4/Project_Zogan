@@ -1,0 +1,120 @@
+# Alerting
+
+How Project Zogan tells people about an elephant, and how to set up each channel.
+
+The order never changes: every alert decision is written to `logs/alerts.jsonl` first, on the device. Remote delivery comes second, runs in the background, and its failures never slow or stop detection (see [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md)).
+
+## What recipients receive: incident threads
+
+An elephant that stays near a village for an hour should produce a handful of useful messages, not 120. Remote channels get an **incident thread** (`alerts/incidents.py`):
+
+| Message | When |
+|---|---|
+| **ALERT** | First HIGH or CRITICAL decision of an incident |
+| **UPDATE** | Risk rose above anything already sent (e.g. HIGH → CRITICAL); sent at once |
+| **REMINDER** | Still there at the same or a lower level; at most every `ALERT_REMINDER_SECONDS` (10 min) |
+| **ALL CLEAR** | No elephant seen for `ALL_CLEAR_QUIET_SECONDS` (10 min) after an alerted incident |
+| **SYSTEM** | The device went OFFLINE (camera or detector) or recovered; at most once per `SYSTEM_ALERT_MIN_INTERVAL_SECONDS` per status |
+
+A sighting before the quiet period ends continues the same incident, so an elephant stepping behind a tree is not a new alert. MEDIUM and LOW decisions are logged but never sent. The local log keeps every decision, tagged with `kind`, `incident_id` and `sequence` when it was sent.
+
+Every message names the place and the time:
+- the camera (`DEVICE_ID`) and site (`SITE_NAME`);
+- local time (`ALERT_UTC_OFFSET_MINUTES`, IST by default);
+- optionally a map link to the camera's surveyed position (`SITE_MAP_URL`).
+
+A message that goes out more than `ALERT_STALE_SECONDS` (2 min) after the sighting starts with `⏳ DELAYED: seen 14:32 IST (47 min ago)`, so nobody acts on an old alert as if it were live. Distances from image zones are not measured in metres and are never invented (see the README).
+
+## Who gets what: routes
+
+`ALERT_ROUTES` (in `config/device.yaml`) maps each message to channels:
+
+```yaml
+ALERT_ROUTES:
+  CRITICAL:  [telegram, ntfy, sms, voice]
+  HIGH:      [telegram, ntfy, sms]
+  ALL_CLEAR: [telegram, ntfy, sms]
+  SYSTEM:    [telegram, ntfy]        # maintenance: keep villagers out of device chatter
+```
+
+Behaviour:
+- A channel that is not configured is skipped and shows as `not_configured` in the dispatch log line.
+- An unknown channel name stops the program at startup, so a typo cannot silently drop alerts.
+- Each channel, and each SMS/voice recipient, is a separate delivery that is retried on its own: one bad phone number never blocks the others, and a Telegram outage does not resend SMS.
+
+## Channels
+
+### Telegram (existing)
+Create a bot with @BotFather and put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`. Alerts carry the event thumbnail (`TELEGRAM_SEND_THUMBNAIL`). Good for ranger and NGO groups.
+
+### ntfy: phone push that rings through Do Not Disturb
+[ntfy](https://github.com/binwiederhier/ntfy) is open-source push notification (Android, iOS, web), free on ntfy.sh or self-hosted.
+1. Install the ntfy app and subscribe to a topic. Topics on ntfy.sh are public to anyone who knows the name, so use a long random one (e.g. `zogan-7f3k2q9x`), or self-host with access control and put the token in `.env` as `NTFY_TOKEN`.
+2. Set `NTFY_TOPIC` (and `NTFY_SERVER` when self-hosting) in `config/device.yaml`.
+
+Priorities:
+- CRITICAL is sent at priority 5 ("urgent"), which on Android can override Do Not Disturb; allow it in the app's notification settings.
+- HIGH is sent at priority 4.
+- ALL CLEAR and SYSTEM are sent at priority 3.
+
+Thumbnails are attached.
+
+### SMS and voice calls (Exotel, India)
+SMS and phone calls reach people without smartphones or data. This is the channel Valparai's early-warning system uses: bulk SMS to registered families within about 2 km of a sighting.
+
+Indian commercial SMS needs **TRAI DLT registration**. Plan for weeks, and an Indian legal entity (an NGO or a forest-department partner):
+1. Register the entity on a DLT portal (operator portals such as Jio, Airtel, Vi). You receive a **Principal Entity ID**.
+2. Register a 6-letter **sender ID / header** (e.g. `ZOGANA`) for transactional or service messages.
+3. Register the **message template**. The text sent must match it exactly, with variables where the template has them. The default is:
+   `ZOGAN {kind}: elephant {level} at {site} cam {camera}, {time}. {action}`.
+   Register your own wording, including in the local language, and put the identical text in `ALERT_SMS_TEMPLATE`. Placeholders available:
+   - `{kind}`, `{level}`, `{site}`, `{camera}`;
+   - `{time}`, `{action}`, `{delayed}`, `{incident}`.
+4. In Exotel, link the DLT entity and template, then fill in the settings:
+   - `.env`: `EXOTEL_SID`, `EXOTEL_API_KEY`, `EXOTEL_API_TOKEN`;
+   - `config/device.yaml`: `EXOTEL_SMS_FROM`, `EXOTEL_DLT_ENTITY_ID`, `EXOTEL_DLT_TEMPLATE_ID` and `ALERT_SMS_RECIPIENTS`.
+
+**Voice:**
+1. Build a call flow in Exotel that plays a recorded warning in the local language.
+2. Set `EXOTEL_CALLER_ID`, `EXOTEL_VOICE_FLOW_URL` and `ALERT_VOICE_RECIPIENTS`.
+
+Calls go to CRITICAL by default. A call is the hardest alert to sleep through.
+
+**Phone numbers are personal data.** Keep them only in `config/device.yaml` (git-ignored), collect consent when registering families, and give an easy way to opt out.
+
+The SMS and voice code was tested only against fake servers. Verify with a real Exotel account and your approved template before relying on it.
+
+### Dead-man's switch: knowing the device is alive
+A device that has lost power or crashed cannot report its own death. Instead:
+1. Create a check on [Healthchecks.io](https://healthchecks.io) or a self-hosted Uptime Kuma "push" monitor.
+2. Put its ping URL in `HEARTBEAT_URL`.
+
+The delivery worker pings it every `HEARTBEAT_INTERVAL_SECONDS` (5 min) while the pipeline is not OFFLINE. When pings stop, the monitor alerts you through its own channels (email, Telegram, SMS).
+
+## Settings reference
+
+All settings are in `config/settings.py` and can be overridden per device in `config/device.yaml`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DEVICE_ID` / `SITE_NAME` / `SITE_MAP_URL` | `zogan-cam-01` / empty / empty | Identity on every message |
+| `ALERT_UTC_OFFSET_MINUTES` / `ALERT_TIMEZONE_LABEL` | 330 / `IST` | Local time in messages |
+| `ALERT_REMINDER_SECONDS` | 600 | Minimum gap between reminders |
+| `ALL_CLEAR_QUIET_SECONDS` | 600 | Quiet time before ALL CLEAR |
+| `SYSTEM_ALERT_MIN_INTERVAL_SECONDS` | 900 | Rate limit for device-health messages |
+| `ALERT_STALE_SECONDS` | 120 | Older than this at send time → DELAYED |
+| `ALERT_ROUTES` | see above | Channels per message |
+| `NTFY_SERVER` / `NTFY_TOPIC` | ntfy.sh / empty | ntfy push |
+| `EXOTEL_*`, `ALERT_SMS_*`, `ALERT_VOICE_RECIPIENTS` | empty | SMS and voice |
+| `HEARTBEAT_URL` / `HEARTBEAT_INTERVAL_SECONDS` | empty / 300 | Dead-man's switch |
+
+Retry and queue settings are in [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md).
+
+## Not built yet
+- SMS through a local GSM modem (works with no internet at all).
+- A webhook or CAP 1.2 feed for NDMA's SACHET system and EarthRanger.
+- WhatsApp.
+- Acknowledgement and escalation ("nobody acknowledged in 5 minutes → call the next person").
+- Local-language templates (the mechanism exists; the wording needs native speakers).
+
+These are tracked in [ROADMAP.md](ROADMAP.md), Track G.

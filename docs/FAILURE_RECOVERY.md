@@ -30,7 +30,7 @@ When a confirmed elephant encounter occurs:
            ↓
 [3] PERSISTENT OFFLINE QUEUE ──> logs/delivery_queue.jsonl
            ↓
-[4] BOUNDED RETRY WORKER   ──> Exponential Backoff (1s, 2s, 4s...)
+[4] BACKGROUND RETRY WORKER ──> Capped exponential backoff (2s, 4s, ... 5 min), for up to 6 hours
 ```
 
 If the internet is severed, Telegram servers are down, or API limits are exhausted:
@@ -70,25 +70,34 @@ The offline queue (`alerts.queue.PersistentAlertQueue`) manages deferred deliver
 - **Disk Persistence**: Stored as JSON Lines in `logs/delivery_queue.jsonl`.
 - **Process Restart Survival**: Survives process crashes and restarts. When Zogan starts up, any pending items are restored into memory.
 - **Thread Safety**: Synchronized using a reentrant lock (`threading.RLock`) with atomic temporary file swapping (`.tmp` -> `os.replace`).
-- **Stable Identity Deduplication**: Events are indexed by their unique `event_id`. Re-enqueuing an existing event updates its error and attempt metadata without generating duplicate queue entries (`EVENT-001`, `EVENT-002`).
-- **Bounded Capacity**: Automatically enforces `ALERT_QUEUE_MAX_SIZE` (default: 100), pruning completed (`SENT`/`FAILED`) items first, followed by oldest entries to prevent unbounded disk growth.
+- **One item per delivery**:
+  - Items are keyed by `alerts.models.delivery_key`: the event id, plus the message kind and sequence for incident messages, plus the channel and recipient when not Telegram.
+  - An incident's ALERT and its later UPDATE (HIGH → CRITICAL) are separate items, so an escalation is never swallowed while the first alert waits in the queue.
+  - Each channel and phone number retries on its own.
+  - Re-enqueuing the same delivery updates it rather than duplicating it.
+  - Queue files written before channels existed load as Telegram items.
+- **Bounded Capacity**:
+  - `ALERT_QUEUE_MAX_SIZE` (default: 1000) is enforced by pruning finished (`SENT`/`FAILED`) items first.
+  - Only then is an undelivered alert dropped: the oldest of the lowest level, with a warning in the log.
+- **Severity order**: When the link returns, CRITICAL deliveries go out before HIGH ones.
 
 ---
 
-## 4. Bounded Retry Policy with Exponential Backoff
+## 4. Retry Policy: Bounded by Age, Not Attempt Count
 
-To prevent infinite loops, busy-waiting, and API flooding, remote retries adhere to a strictly bounded exponential backoff schedule:
+Rural links drop for minutes or hours, and an alert still matters when the link returns. The old policy marked an alert `FAILED` after 3 attempts, about 6 seconds offline; that is gone. Retries are now bounded by time:
 
 - **Formula**:
-  $$\text{Delay} = \text{base\_delay} \times (\text{backoff\_factor})^{(\text{attempts} - 1)}$$
+  $$\text{Delay} = \min(\text{max\_delay}, \text{base\_delay} \times \text{backoff\_factor}^{(\text{attempts} - 1)})$$
 - **Defaults**:
-  - `ALERT_RETRY_LIMIT = 3`
   - `ALERT_RETRY_BASE_DELAY_SECONDS = 2.0`
   - `ALERT_RETRY_BACKOFF_FACTOR = 2.0`
-- **Schedule**:
-  - Attempt 1 failure $\to$ Next retry in 2.0s
-  - Attempt 2 failure $\to$ Next retry in 4.0s
-  - Attempt 3 failure $\to$ Marked `FAILED` (bounded, no further retries)
+  - `ALERT_RETRY_MAX_DELAY_SECONDS = 300`: a restored link is used within 5 minutes.
+  - `ALERT_MAX_DELIVERY_AGE_SECONDS = 21600`: after 6 hours the delivery is marked `FAILED`. By then an ALL CLEAR or a newer alert has taken its place.
+  - `ALERT_RETRY_LIMIT = 0`: no attempt-count limit. Set a number to restore one.
+- **Permanent errors fail at once**: HTTP 400/401/403/404 (bad token, unknown chat, bad request) cannot succeed on retry and are marked `FAILED` immediately, with the error in the queue file.
+- **Rate limits are honoured**: a 429 response's `retry_after` (Telegram) or `Retry-After` header delays the next attempt at least that long.
+- **Late delivery is labelled**: a message delivered more than `ALERT_STALE_SECONDS` after the sighting starts with `DELAYED: seen 14:32 IST (47 min ago)`.
 
 ---
 
@@ -99,7 +108,9 @@ Remote alert delivery must **never** stall the video detection loop. Waiting 10 
 Zogan guarantees non-blocking operation via two mechanisms:
 1. **Fast Delivery Timeouts**: Synchronous network calls are capped at `ALERT_DELIVERY_TIMEOUT_SECONDS = 3.0`.
 2. **Asynchronous Dispatch Worker**: In `scripts/run_camera.py`, alert dispatches use `async_delivery=True`, submitting remote network requests to a background `ThreadPoolExecutor`. The video frame capture and risk processing continue immediately without interruption.
-3. **Background Queue Draining**: Queue retries are checked periodically (every 30 frames) and executed asynchronously via `drain_delivery_queue_async()`.
+3. **Background Delivery Worker**: `alerts.dispatcher.DeliveryWorker`, a thread started by `Pipeline.run()`, retries queued deliveries every `ALERT_RETRY_POLL_SECONDS` (5 s), independent of the video loop. Alerts therefore still go out when the link returns even if the camera has stalled. Its first pass at startup sends what a previous run left in the queue.
+4. **Bounded shutdown flush**: `Pipeline.close()` gives in-flight sends and ready retries up to `ALERT_SHUTDOWN_FLUSH_SECONDS` (10 s); whatever is still undelivered stays in the queue for the next start.
+5. **Heartbeat**: the worker pings `HEARTBEAT_URL` while the pipeline is not OFFLINE, so an external monitor notices a dead device (see [ALERTING.md](ALERTING.md)).
 
 ---
 
@@ -158,11 +169,16 @@ All settings reside centrally in `config/settings.py` (with override support via
 # -----------------------------------------------------------------------------
 ALERT_QUEUE_FILE: str = "logs/delivery_queue.jsonl"
 OFFLINE_QUEUE_ENABLED: bool = True
-ALERT_QUEUE_MAX_SIZE: int = 100
-ALERT_RETRY_LIMIT: int = 3
+ALERT_QUEUE_MAX_SIZE: int = 1000
+ALERT_RETRY_LIMIT: int = 0  # 0 = bounded by age only
+ALERT_MAX_DELIVERY_AGE_SECONDS: float = 21600.0  # 6 hours
 ALERT_RETRY_BASE_DELAY_SECONDS: float = 2.0
 ALERT_RETRY_BACKOFF_FACTOR: float = 2.0
+ALERT_RETRY_MAX_DELAY_SECONDS: float = 300.0
 ALERT_DELIVERY_TIMEOUT_SECONDS: float = 3.0
+ALERT_RETRY_POLL_SECONDS: float = 5.0
+ALERT_SHUTDOWN_FLUSH_SECONDS: float = 10.0
+ALERT_STALE_SECONDS: float = 120.0
 
 # -----------------------------------------------------------------------------
 # CAMERA RECOVERY POLICY (PHASE 9)

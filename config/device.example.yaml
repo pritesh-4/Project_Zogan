@@ -20,6 +20,28 @@ REQUIRED_DETECTIONS: 5
 # Alerting
 ALERT_COOLDOWN_SECONDS: 30
 
+# Who and where (shown on every message); see docs/ALERTING.md
+DEVICE_ID: zogan-cam-01
+# SITE_NAME: Valparai east tea estate
+# SITE_MAP_URL: https://maps.google.com/?q=10.3270,76.9550   # the camera's surveyed position
+
+# Channels per message. Unconfigured channels are skipped.
+# ALERT_ROUTES:
+#   CRITICAL: [telegram, ntfy, sms, voice]
+#   HIGH: [telegram, ntfy, sms]
+#   ALL_CLEAR: [telegram, ntfy, sms]
+#   SYSTEM: [telegram, ntfy]
+# NTFY_TOPIC: zogan-7f3k2q9x                 # long and random: ntfy.sh topics are public by name
+# EXOTEL_SMS_FROM: ZOGANA                    # DLT-registered header
+# EXOTEL_DLT_ENTITY_ID: "1101xxxxxxxxxxxxx"
+# EXOTEL_DLT_TEMPLATE_ID: "1107xxxxxxxxxxxxx"
+# ALERT_SMS_TEMPLATE: "ZOGAN {kind}: elephant {level} at {site} cam {camera}, {time}. {action}"
+# ALERT_SMS_RECIPIENTS: ["+9198xxxxxxxx"]    # personal data: only with consent, never in git
+# EXOTEL_CALLER_ID: "0xxxxxxxxxx"
+# EXOTEL_VOICE_FLOW_URL: http://my.exotel.com/<sid>/exoml/start_voice/<flow id>
+# ALERT_VOICE_RECIPIENTS: ["+9198xxxxxxxx"]
+# HEARTBEAT_URL: https://hc-ping.com/<uuid>  # dead-man's switch
+
 # Image-space zones for this camera (replace the simulated GPS when set).
 # Draw them with: python scripts/draw_zones.py --source 0
 # Coordinates are fractions of the frame width/height; y = 0 is the top.

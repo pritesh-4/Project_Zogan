@@ -62,7 +62,8 @@ Visual Input (Camera / Video)
            │
            ▼
   Unified Alert Dispatcher ──► Local Event Log (logs/alerts.jsonl)
-                           └──► Telegram Bot API (Remote Alerts)
+                           └──► Incident thread ──► Telegram · ntfy push · SMS / voice (Exotel)
+                                (ALERT, UPDATE, REMINDER, ALL CLEAR, SYSTEM; offline queue, retried for hours)
 ```
 
 > **Engineering Status**: Project Zogan is currently a **software-only research prototype and field evaluation platform**. It is **not** an autonomous life-safety system, certified perimeter defense product, or field-hardened hardware appliance. Zone membership is real when image-space zones are drawn for a camera; distances in metres are not measured until a ground calibration exists, and geographic elephant coordinates are only ever simulated (demo mode).
@@ -118,6 +119,9 @@ Project Zogan addresses these issues at a software architecture level:
 | **Telegram Remote Alerting** | **Implemented** | Asynchronous HTTP Bot API delivery with non-blocking error recovery and zero pipeline crashes. Alerts carry the event thumbnail (photo + caption), falling back to text if the image is gone. | `alerts/telegram.py`, `alerts/dispatcher.py` |
 | **System Health & Observability** | **Implemented** | Continuous pipeline telemetry, rolling FPS, frame freshness, and state transition monitoring. | `monitoring/`, `docs/SYSTEM_HEALTH.md` |
 | **Active Model Pin** | **Implemented** | `CUSTOM_MODEL_SHA256` fixes elephant_v2 as the approved weights; a changed file is reported at startup and keeps the detector DEGRADED. Every alert records the model that produced it. | `ai/model_manager.py`, `models/README.md` |
+| **Incident Threads** | **Implemented** | One ALERT per incident, an UPDATE when risk rises, a REMINDER at most every 10 min, an ALL CLEAR after 10 quiet minutes, and SYSTEM messages when the device goes offline or recovers. Every message names the camera, site and local time, and late ones are marked DELAYED. | `alerts/incidents.py`, `alerts/messages.py`, [docs/ALERTING.md](docs/ALERTING.md) |
+| **More Alert Channels** | **Implemented, untested on real accounts** | ntfy phone push (urgent priority rings through Do Not Disturb), Exotel SMS (DLT template) and voice calls, routed per level in `ALERT_ROUTES`; each channel and recipient retries on its own. | `alerts/channels.py` |
+| **Offline-Safe Delivery** | **Implemented** | Failed deliveries are retried by a background worker for up to 6 hours (backoff capped at 5 min), most severe first; bad credentials fail at once; an optional heartbeat URL lets an external monitor detect a dead device. | `alerts/queue.py`, `alerts/dispatcher.py` |
 | **Alert Review & Hard Negatives** | **Implemented** | Mark alerts as elephant / false alarm, see the false-alarm rate per model, and export false-alarm clips as background images for the next retrain. | `alerts/review.py` (`logs/reviews.jsonl`) |
 | **Alert History CLI** | **Implemented** | Terminal viewer for filtering, querying, and inspecting historical alert incidents. | `alerts/history_cli.py` |
 | **Hardware GPS / Telemetry** | **Planned** | Direct NMEA serial GPS integration, PTZ control, or laser ranging sensors. | Not implemented (currently simulated) |
@@ -140,6 +144,7 @@ To maintain strict technical transparency, the table below delineates what runs 
 | **Risk Assessment Engine** | **Experimental Heuristic** | Deterministic, rule-based decision support logic. **Not** a biologically validated animal behavior model. An elephant is not inherently dangerous simply because it exists. |
 | **Alert Event Logging** | **Real** | Writes real, un-fabricated `AlertEvent` objects to `logs/alerts.jsonl`. |
 | **Telegram Alert Dispatcher** | **Real** | Makes real HTTPS requests to `api.telegram.org` using user-provided bot tokens. Fails gracefully if offline. |
+| **ntfy / SMS / Voice Channels** | **Real code, fake-tested** | Request formats follow the ntfy and Exotel APIs and are tested against fake servers only. SMS in India also needs TRAI DLT registration ([docs/ALERTING.md](docs/ALERTING.md)). |
 
 ---
 
@@ -256,11 +261,16 @@ Elephant_detector/
 │
 ├── alerts/                        # Alerting and incident notification subsystem
 │   ├── __init__.py                # Package exports for alerts layer
-│   ├── dispatcher.py              # Unified dispatcher (local JSON Lines + Telegram)
+│   ├── channels.py                # ntfy push, Exotel SMS and voice channels
+│   ├── dispatcher.py              # Unified dispatcher: local log first, then routed channels; delivery worker
 │   ├── event_logger.py            # Append-only JSON Lines event logger (logs/alerts.jsonl)
 │   ├── history.py                 # Incident query, filtering, and latest-alert reader
 │   ├── history_cli.py             # Command-line inspection tool for alert events
+│   ├── incidents.py               # Incident threads: ALERT / UPDATE / REMINDER / ALL CLEAR / SYSTEM
+│   ├── messages.py                # Message text for every channel (local time, DELAYED, SMS template)
 │   ├── models.py                  # Structured AlertEvent model and factory function
+│   ├── queue.py                   # Persistent per-delivery retry queue (logs/delivery_queue.jsonl)
+│   ├── review.py                  # Alert review and hard-negative export
 │   └── telegram.py                # Telegram Bot API notification client
 │
 ├── config/                        # Application configuration and settings
@@ -686,10 +696,15 @@ Confirmed detection incidents are gated through temporal verification before dis
            ▼
   create_alert_event()
            │
-           ├──► alerts.event_logger.log_alert() ──► logs/alerts.jsonl
+           ├──► alerts.event_logger.log_alert() ──► logs/alerts.jsonl   (every decision)
            │
-           └──► alerts.telegram.send_telegram_alert() (if configured)
+           └──► IncidentNotifier ──► ALERT / UPDATE / REMINDER / ALL CLEAR
+                      │
+                      └──► ALERT_ROUTES ──► Telegram · ntfy · SMS · voice (each configured channel)
+                                failures ──► logs/delivery_queue.jsonl ──► DeliveryWorker retries
 ```
+
+Channels, incident rhythm, DLT registration for SMS and the heartbeat are described in [docs/ALERTING.md](docs/ALERTING.md).
 
 ### Structured `AlertEvent` Schema
 

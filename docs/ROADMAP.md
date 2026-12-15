@@ -84,8 +84,13 @@ division or NGO) for footage and the pilot.
 
 | Track | Item | Status |
 |---|---|---|
-| G. Alert channels | GSM modem: SMS plus voice calls (IVR) in local languages (Tamil, Kannada, Malayalam, Odia, Bengali, Assamese) for low-literacy users | To do |
-| G | LoRa for short alert packets between nodes; escalation lists per level in `device.yaml` | To do |
+| G. Alert channels | Incident threads (ALERT, UPDATE, REMINDER, ALL CLEAR, SYSTEM), camera/site/local time on every message, DELAYED marking ([ALERTING.md](ALERTING.md)) | Done |
+| G | Offline-safe delivery: per-channel/recipient queue items, retries for 6 h with capped backoff, background worker, heartbeat URL (dead-man's switch) | Done |
+| G | ntfy push and Exotel SMS / voice, routed per level in `ALERT_ROUTES` | Done in code, not yet tried with real accounts (SMS needs DLT registration) |
+| G | GSM modem: SMS with no internet at all; local-language SMS templates and IVR recordings (Tamil, Kannada, Malayalam, Odia, Bengali, Assamese) | To do |
+| G | Acknowledgement and escalation chains (nobody acknowledged in N min → call the next person) | To do |
+| G | Webhook / CAP 1.2 feed for NDMA SACHET and EarthRanger | To do |
+| G | LoRa for short alert packets between nodes | To do |
 | G | Thumbnail with Telegram alerts, behind `alerts/dispatcher.py` and the offline queue | Done |
 | G | WhatsApp channel | To do |
 | H. Command centre | Self-hosted dashboard: events, clips, device health, map | To do |
