@@ -212,7 +212,7 @@ def test_list_valued_split_is_a_validation_error(tmp_path):
 
     v = DatasetValidator(_make_dataset(tmp_path, train=["images/train", "images/more"]))
     assert v.run() is False
-    assert sum("must be one folder path" in e for e in v.errors) == 1
+    assert sum("must be one non-empty folder path" in e for e in v.errors) == 1
 
 
 def test_manifest_with_a_byte_order_mark_still_checks_group_leakage(tmp_path):
