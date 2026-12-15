@@ -21,6 +21,14 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   found (and still SHA-256 checked) when Zogan is started from another folder.
 - Code of Conduct, security policy, issue and pull request templates.
 
+### Fixed
+- Error text kept by the health monitor no longer stores Telegram bot tokens, URL passwords (for example RTSP
+  camera logins) or `token=`-style secrets; the rest of the message stays readable.
+- Alert delivery health returns to HEALTHY once the offline queue is delivered, instead of staying DEGRADED.
+- A failed dead-man's-switch ping is retried after `HEARTBEAT_RETRY_SECONDS` (60 s), not a full interval later.
+- The dataset validator reports, instead of crashing on, image folders outside the dataset root and list-valued
+  splits in `data.yaml`, and reads a `manifest.csv` saved with a byte-order mark (Excel).
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

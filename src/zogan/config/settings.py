@@ -281,6 +281,7 @@ ALERT_STALE_SECONDS: float = 120.0  # Messages delivered later than this are mar
 # ping every interval and alerts when pings stop -- a dead device cannot report its own death. "" = off.
 HEARTBEAT_URL: str = ""
 HEARTBEAT_INTERVAL_SECONDS: float = 300.0
+HEARTBEAT_RETRY_SECONDS: float = 60.0  # After a failed ping, try again this soon instead of a full interval
 
 # =============================================================================
 # CAMERA VISIBILITY ("can the camera see?", src/zogan/ai/visibility.py)

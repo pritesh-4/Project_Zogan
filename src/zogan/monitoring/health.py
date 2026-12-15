@@ -15,6 +15,7 @@ for the Project Zogan wildlife monitoring pipeline:
 =============================================================================
 """
 
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -22,6 +23,28 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from zogan import config
 from zogan.monitoring.metrics import RollingFPS, RuntimeMetrics
+
+
+# Secrets that can appear inside error text. Each match keeps its label and loses its value.
+_SECRET_PATTERNS = (
+    (re.compile(r"bot\d{5,}:[A-Za-z0-9_-]{20,}"), "bot[REDACTED]"),  # Telegram Bot API URL token
+    (re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b"), "[REDACTED]"),  # bare Telegram token
+    (re.compile(r"(?<=://)[^/\s:@]+:[^/\s@]+@"), "[REDACTED]@"),  # user:password@ in a URL (RTSP cameras)
+    (
+        re.compile(
+            r"(?i)\b([\w-]*(?:token|password|passwd|secret|api[_-]?key|apikey|auth)[\w-]*)(\s*[=:]\s*)[^\s&,;]+"
+        ),
+        r"\1\2[REDACTED]",
+    ),
+)
+
+
+def redact_secrets(text: str) -> str:
+    """Removes credentials from free text while keeping the rest of the message readable."""
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
+
 
 # =============================================================================
 # 🏷️ STATUS CONSTANTS
@@ -343,12 +366,8 @@ class SystemHealthMonitor:
         current_time = time.time() if now is None else now
         raw_msg = str(error)
 
-        # Sanitize against accidental token/credential leaks
-        sanitized = raw_msg
-        for secret_cue in ("bot", "token", "password", "key", "secret"):
-            if secret_cue in sanitized.lower() and "=" in sanitized:
-                sanitized = "[REDACTED_CREDENTIAL]"
-                break
+        # Sanitize against accidental token/credential leaks (Telegram URLs, camera URLs, key=value pairs)
+        sanitized = redact_secrets(raw_msg)
 
         msg = f"[{component.upper()}] {sanitized}"
         time_str = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(current_time))
@@ -386,6 +405,13 @@ class SystemHealthMonitor:
         self._pending_alert_count = count
         if count > 0 and self._alert_delivery_status == ALERT_DELIVERY_HEALTHY:
             self._alert_delivery_status = ALERT_DELIVERY_DEGRADED
+        elif (
+            count == 0
+            and self._alert_delivery_status == ALERT_DELIVERY_DEGRADED
+            and self._network_status != NETWORK_UNAVAILABLE
+        ):
+            # The backlog was delivered: nothing is waiting, so delivery is healthy again.
+            self._alert_delivery_status = ALERT_DELIVERY_HEALTHY
 
     def record_heartbeat(self, now: Optional[float] = None) -> None:
         """Records a pulse proving the monitoring pipeline is alive."""

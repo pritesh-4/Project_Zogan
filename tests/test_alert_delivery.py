@@ -435,3 +435,23 @@ def test_broken_plugin_is_reported_not_fatal(monkeypatch, capsys):
     monkeypatch.setattr(channels, "entry_points", lambda group: [EP()])
     assert channels.load_plugin_channels() == []
     assert "broken" in capsys.readouterr().out
+
+
+def test_failed_heartbeat_is_retried_soon_not_after_a_full_interval(env, monkeypatch):
+    FlakyTelegram(monkeypatch, down=False)
+    up = {"ok": False}
+    pings = []
+    monkeypatch.setattr(dispatcher, "http_request", lambda url, **kw: pings.append(url) or {"success": up["ok"]})
+    monkeypatch.setattr(config, "HEARTBEAT_URL", "https://hc.example/ping/abc")
+    monkeypatch.setattr(config, "HEARTBEAT_INTERVAL_SECONDS", 300.0)
+    monkeypatch.setattr(config, "HEARTBEAT_RETRY_SECONDS", 60.0)
+    w = DeliveryWorker(queue=env)
+
+    w.run_once(now=T0)  # monitor unreachable
+    w.run_once(now=T0 + 30)
+    assert len(pings) == 1 and w.heartbeats_sent == 0  # no hammering
+    up["ok"] = True
+    w.run_once(now=T0 + 61)  # retried after a minute, not five
+    assert len(pings) == 2 and w.heartbeats_sent == 1
+    w.run_once(now=T0 + 200)
+    assert len(pings) == 2  # back on the normal interval

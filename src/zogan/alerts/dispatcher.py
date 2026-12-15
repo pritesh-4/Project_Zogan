@@ -488,7 +488,8 @@ class DeliveryWorker:
         self.on_stats = on_stats
         self.alive = alive
         self.clock = clock
-        self.last_heartbeat: Optional[float] = None
+        self.last_heartbeat: Optional[float] = None  # last ping the monitor accepted
+        self._last_heartbeat_attempt: Optional[float] = None
         self.heartbeats_sent = 0
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -520,16 +521,22 @@ class DeliveryWorker:
 
     def _heartbeat(self, now: float) -> None:
         url = config.HEARTBEAT_URL
-        if not url or (
-            self.last_heartbeat is not None and now - self.last_heartbeat < config.HEARTBEAT_INTERVAL_SECONDS
+        if not url:
+            return
+        if self.last_heartbeat is not None and now - self.last_heartbeat < config.HEARTBEAT_INTERVAL_SECONDS:
+            return
+        # A failed ping is retried after HEARTBEAT_RETRY_SECONDS, not a whole interval later.
+        if self._last_heartbeat_attempt is not None and now - self._last_heartbeat_attempt < min(
+            config.HEARTBEAT_RETRY_SECONDS, config.HEARTBEAT_INTERVAL_SECONDS
         ):
             return
         try:
             if self.alive is not None and not self.alive():
                 return  # silence is the signal: the monitor alerts when pings stop
-            self.last_heartbeat = now
+            self._last_heartbeat_attempt = now
             res = http_request(url, method="GET", timeout=5.0)
             if res.get("success"):
+                self.last_heartbeat = now
                 self.heartbeats_sent += 1
         except Exception:
             pass

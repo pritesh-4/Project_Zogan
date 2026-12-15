@@ -146,7 +146,7 @@ A device that has lost power or crashed cannot report its own death. Instead:
 1. Create a check on [Healthchecks.io](https://healthchecks.io) or a self-hosted Uptime Kuma "push" monitor.
 2. Put its ping URL in `HEARTBEAT_URL`.
 
-The delivery worker pings it every `HEARTBEAT_INTERVAL_SECONDS` (5 min) while the pipeline is not OFFLINE. When pings stop, the monitor alerts you through its own channels (email, Telegram, SMS).
+The delivery worker pings it every `HEARTBEAT_INTERVAL_SECONDS` (5 min) while the pipeline is not OFFLINE; a failed ping is retried after `HEARTBEAT_RETRY_SECONDS` (1 min). When pings stop, the monitor alerts you through its own channels (email, Telegram, SMS).
 
 ## Settings reference
 
@@ -164,7 +164,7 @@ All settings are in `src/zogan/config/settings.py` and can be overridden per dev
 | `ALERT_ROUTES` | see above | Channels per message |
 | `NTFY_SERVER` / `NTFY_TOPIC` | ntfy.sh / empty | ntfy push |
 | `EXOTEL_*`, `ALERT_SMS_*`, `ALERT_VOICE_RECIPIENTS` | empty | SMS and voice |
-| `HEARTBEAT_URL` / `HEARTBEAT_INTERVAL_SECONDS` | empty / 300 | Dead-man's switch |
+| `HEARTBEAT_URL` / `HEARTBEAT_INTERVAL_SECONDS` / `HEARTBEAT_RETRY_SECONDS` | empty / 300 / 60 | Dead-man's switch |
 | `TELEGRAM_BOT_ENABLED` / `TELEGRAM_BUTTONS` | true / true | Two-way bot with the pipeline; buttons on alerts |
 | `ALERT_ACK_FILE` | `logs/acks.jsonl` | Who acknowledged which incident |
 | `TELEGRAM_SUBSCRIPTIONS_ENABLED` / `TELEGRAM_SUBSCRIBE_APPROVAL` | true / true | Others can link with /subscribe; an operator approves |
