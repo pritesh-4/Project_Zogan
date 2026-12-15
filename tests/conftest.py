@@ -1,4 +1,4 @@
-"""Every test writes logs, the retry queue and reviews under its own tmp_path, never the repo's logs/."""
+"""Every test uses its own tmp_path for logs, queue and reviews, and never real credentials or channels."""
 
 import sys
 from pathlib import Path
@@ -18,6 +18,15 @@ def _isolated_alert_files(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "ALERT_LOG_FILE", str(tmp_path / "alerts.jsonl"))
     monkeypatch.setattr(config, "ALERT_QUEUE_FILE", str(tmp_path / "delivery_queue.jsonl"))
     monkeypatch.setattr(config, "ALERT_REVIEW_FILE", str(tmp_path / "reviews.jsonl"))
+    monkeypatch.setattr(config, "ALERT_ACK_FILE", str(tmp_path / "acks.jsonl"))
     monkeypatch.setattr(dispatcher, "_GLOBAL_QUEUE", None)
+    # Real credentials in .env must never be used by tests (or by scripts they start): placeholders read as
+    # "not configured", and being non-empty they are not replaced when a subprocess loads .env.
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "YOUR_CHAT_ID_HERE")
+    for name in ("TELEGRAM_EXTRA_CHAT_IDS", "NTFY_TOKEN", "EXOTEL_SID", "EXOTEL_API_KEY", "EXOTEL_API_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(config, "NTFY_TOPIC", "")
+    monkeypatch.setattr(config, "HEARTBEAT_URL", "")
     yield
     dispatcher._GLOBAL_QUEUE = None
