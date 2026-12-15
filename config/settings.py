@@ -209,6 +209,8 @@ ALERT_DELIVERY_TIMEOUT_SECONDS: float = 3.0  # Fast timeout so video processing 
 # Event Clips (Phase 3): raw video around each confirmed elephant, for review and training data
 EVENT_CLIPS_ENABLED: bool = True
 EVENT_CLIP_DIR: str = os.path.join(LOG_DIR, "clips")
+# Human verdicts on alerts (alerts/review.py), append-only next to the alert log, which is never rewritten.
+ALERT_REVIEW_FILE: str = os.path.join(LOG_DIR, "reviews.jsonl")
 EVENT_CLIP_PRE_SECONDS: float = 5.0  # Rolling buffer kept in memory (JPEG-encoded) before the trigger
 EVENT_CLIP_POST_SECONDS: float = 10.0  # Keep recording this long after the elephant was last confirmed
 EVENT_CLIP_MAX_SECONDS: float = 120.0  # Hard cap on one clip's length
