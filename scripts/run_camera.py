@@ -164,8 +164,11 @@ def main(
     print(f"Confidence Threshold: {round(conf_thresh * 100)}%")
     print(f"Tracker:              ByteTrack ({tracker_config})")
     print(f"Movement Threshold:   {movement_threshold} pixels")
-    print(f"Geofencing Mode:      {'SOFTWARE SIMULATION' if sim_mode else 'DISABLED'}")
-    if sim_mode:
+    if config.IMAGE_ZONES:
+        print(f"Geofencing Mode:      IMAGE ZONES ({len(config.IMAGE_ZONES)} drawn on this camera's view)")
+    else:
+        print(f"Geofencing Mode:      {'SOFTWARE SIMULATION' if sim_mode else 'DISABLED'}")
+    if sim_mode and not config.IMAGE_ZONES:
         print(f"Sim Camera GPS:       ({config.CAMERA_LATITUDE:.6f}, {config.CAMERA_LONGITUDE:.6f})")
     print(f"Required Detections:  {config.REQUIRED_DETECTIONS} frames")
     print(f"Alert Cooldown:       {config.ALERT_COOLDOWN_SECONDS}s")

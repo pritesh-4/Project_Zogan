@@ -450,6 +450,9 @@ class RiskEngine:
         elif dist <= 1000.0:
             dist_pts = min(5, self.max_proximity_points)
             dist_reason = f"Proximity: Intermediate distance ({dist:.0f}m) to protected boundary (<1000m)."
+        elif math.isinf(dist):
+            dist_pts = 0
+            dist_reason = "Proximity: Distance in metres not measured (no ground calibration); zone membership only."
         else:
             dist_pts = 0
             dist_reason = f"Proximity: Substantial distance ({dist:.0f}m) from protected area."
@@ -636,7 +639,11 @@ class RiskEngine:
                 missing_critical.append(f"confidence {conf:.1%} < required {self.critical_min_confidence:.1%}")
 
             if zone_clean not in (ZONE_TYPE_PROTECTED, "PROTECTED", "HUMAN_ZONE") and dist > self.critical_max_distance:
-                missing_critical.append(f"distance {dist:.0f}m > critical perimeter {self.critical_max_distance:.0f}m")
+                missing_critical.append(
+                    "not inside the protected zone (distance not measured)"
+                    if math.isinf(dist)
+                    else f"distance {dist:.0f}m > critical perimeter {self.critical_max_distance:.0f}m"
+                )
 
             if missing_critical:
                 final_level = RISK_HIGH

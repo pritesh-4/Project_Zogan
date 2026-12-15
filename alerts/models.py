@@ -24,6 +24,7 @@ Each event includes:
 =============================================================================
 """
 
+import math
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
@@ -85,7 +86,10 @@ class AlertEvent:
         self.track_id: Optional[int] = int(track_id) if track_id is not None else None
         self.group_size: Optional[int] = int(group_size) if group_size is not None else None
         self.zone: Optional[str] = str(zone).upper() if zone is not None else None
-        self.distance_m: Optional[Union[float, int]] = round(float(distance_m), 1) if distance_m is not None else None
+        # Unmeasured distances (inf, e.g. image zones without ground calibration) are omitted, never logged as Infinity.
+        self.distance_m: Optional[Union[float, int]] = (
+            round(float(distance_m), 1) if distance_m is not None and math.isfinite(float(distance_m)) else None
+        )
         self.movement: Optional[str] = str(movement).upper() if movement is not None else None
 
         # Support both simulation_mode and simulation parameters

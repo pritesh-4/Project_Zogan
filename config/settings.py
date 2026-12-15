@@ -81,7 +81,19 @@ CAMERA_HEADING_DEGREES: float = 0.0  # North (for future orientation modeling)
 DEFAULT_SIMULATION_MODE: bool = True
 
 # =============================================================================
-# 🗺️ GEOFENCING ZONE DEFINITIONS
+# 🖼️ IMAGE-SPACE ZONES (real geometry; replaces simulated GPS when set)
+# =============================================================================
+# Per-camera polygons in normalized image coordinates (x, y in 0–1, y down).
+# Draw them with: python scripts/draw_zones.py --source <camera or video>
+# Example entry: {"name": "village edge", "type": "VILLAGE", "polygon": [[0, 0.7], [1, 0.7], [1, 1], [0, 1]]}
+# Types: VILLAGE (protected), BUFFER (warning), FOREST (monitoring). Empty = no image zones.
+IMAGE_ZONES: list = []
+# Approach trend: change in image distance to the VILLAGE zone, as a fraction of the frame diagonal,
+# below which the elephant counts as STABLE (filters box jitter).
+IMAGE_TREND_STABILITY_FRACTION: float = 0.02
+
+# =============================================================================
+# 🗺️ GEOFENCING ZONE DEFINITIONS (simulation / demo)
 # =============================================================================
 # Protected Village Center (approx. 600m South-West of camera)
 VILLAGE_CENTER_LAT: float = 20.119000

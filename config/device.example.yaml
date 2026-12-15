@@ -20,7 +20,18 @@ REQUIRED_DETECTIONS: 5
 # Alerting
 ALERT_COOLDOWN_SECONDS: 30
 
-# Site location (demo values; replace with surveyed coordinates)
+# Image-space zones for this camera (replace the simulated GPS when set).
+# Draw them with: python scripts/draw_zones.py --source 0
+# Coordinates are fractions of the frame width/height; y = 0 is the top.
+# IMAGE_ZONES:
+#   - name: village edge
+#     type: VILLAGE        # VILLAGE (protected) | BUFFER (warning) | FOREST (monitoring)
+#     polygon: [[0.0, 0.75], [1.0, 0.75], [1.0, 1.0], [0.0, 1.0]]
+#   - name: field corridor
+#     type: BUFFER
+#     polygon: [[0.0, 0.45], [1.0, 0.45], [1.0, 0.75], [0.0, 0.75]]
+
+# Site location for the simulation demo only (used when IMAGE_ZONES is empty)
 # CAMERA_LATITUDE: 20.123456
 # CAMERA_LONGITUDE: 85.123456
 # VILLAGE_CENTER_LAT: 20.119000

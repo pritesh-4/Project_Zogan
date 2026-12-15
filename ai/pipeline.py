@@ -22,11 +22,19 @@ import cv2
 
 import config
 from ai.event_clips import EventClipRecorder
-from ai.geofence import classify_zone, create_default_zones, get_distance_to_protected_zone
-from ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud
+from ai.geofence import (
+    ZONE_PRIORITY_ORDER,
+    ZONE_TYPE_OUTSIDE,
+    classify_zone,
+    create_default_zones,
+    get_distance_to_protected_zone,
+)
+from ai.image_zones import classify, distance_to_protected, foot_point, load_image_zones
+from ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud, draw_zones
 from ai.risk_engine import (
     RISK_CRITICAL,
     RISK_HIGH,
+    TREND_UNKNOWN,
     AlertPolicy,
     EventLifecycleManager,
     MovementTrendTracker,
@@ -267,6 +275,12 @@ class Pipeline:
         base_lat = sim_lat if sim_lat is not None else (config.CAMERA_LATITUDE - 0.0020)
         base_lon = sim_lon if sim_lon is not None else (config.CAMERA_LONGITUDE - 0.0020)
         self.sim_coords = SimulatedElephantCoordinates(base_lat, base_lon)
+        # Real geometry: zones drawn on this camera's image. When set, they replace the simulated GPS.
+        self.image_zones = load_image_zones(config.IMAGE_ZONES)
+        self.image_trend = MovementTrendTracker(
+            window_size=config.TREND_WINDOW_SIZE,
+            stability_threshold_meters=config.IMAGE_TREND_STABILITY_FRACTION,  # unit-agnostic: diagonal fraction
+        )
         self.clips = (
             EventClipRecorder(
                 config.EVENT_CLIP_DIR,
@@ -297,6 +311,8 @@ class Pipeline:
 
     @property
     def geo_mode(self) -> str:
+        if self.image_zones:
+            return "IMAGE_ZONES"
         return "SIMULATION" if self.sim_mode else "OFF"
 
     # ------------------------------------------------------------------
@@ -447,7 +463,7 @@ class Pipeline:
 
         candidates, low_conf, others = self._parse_results(results)
         active_tracks = self.tracker.update(self._assign_track_ids(candidates), frame_idx=self.frame_number)
-        self._assess_risk(active_tracks, now)
+        self._assess_risk(active_tracks, now, frame.shape)
         self._render(frame, active_tracks, low_conf, others, now)
 
         self.health.record_frame_processed(detection_count=len(candidates), active_tracks=len(active_tracks), now=now)
@@ -542,7 +558,7 @@ class Pipeline:
             detections.append({"id": tid, "bbox": cand["bbox"], "conf": cand["conf"]})
         return detections
 
-    def _assess_risk(self, active_tracks, now: float) -> None:
+    def _assess_risk(self, active_tracks, now: float, frame_shape=None) -> None:
         found = len(active_tracks) > 0
         self.consecutive_elephant_frames = self.consecutive_elephant_frames + 1 if found else 0
         # Clips start at detection confirmation, independent of the (simulated) risk path, and extend while it lasts.
@@ -551,23 +567,26 @@ class Pipeline:
 
         if not found:
             self.current_risk_assessment = None
+            self.image_trend.clear()
             self._update_event_cleared(now)
             return
 
-        # shortcut: risk is only evaluated with simulated GPS; --no-sim disables risk and alerts
-        # entirely. Replace with image-space zones in roadmap Phase 5.
-        if not self.sim_mode:
-            return
+        if self.image_zones and frame_shape is not None:
+            zone, dist, trend = self._locate_in_image(active_tracks, frame_shape)
+        elif self.sim_mode:
+            lat, lon = self.sim_coords.update()
+            zone = classify_zone(lat, lon, self.zones)
+            dist = get_distance_to_protected_zone(lat, lon, self.zones)
+            trend = self.trend_tracker.add_observation(dist)
+        else:
+            return  # no zones and no simulation: detection and clips only, no risk or alerts
 
         max_conf = max(t.confidence for t in active_tracks)
-        lat, lon = self.sim_coords.update()
-        zone = classify_zone(lat, lon, self.zones)
-        dist = get_distance_to_protected_zone(lat, lon, self.zones)
 
         assessment = self.risk_engine.evaluate(
             zone=zone,
             distance_to_protected=dist,
-            trend=self.trend_tracker.add_observation(dist),
+            trend=trend,
             group_size=len(active_tracks),
             confidence=max_conf,
             persistence_frames=self.consecutive_elephant_frames,
@@ -595,7 +614,7 @@ class Pipeline:
             trigger_alert(
                 max_conf,
                 tracked_info=[{"id": t.track_id, "conf": t.confidence, "movement": t.movement} for t in active_tracks],
-                risk_info=assessment.to_dict(),
+                risk_info={**assessment.to_dict(), "geo_mode": self.geo_mode},
                 health_monitor=self.health,
                 async_delivery=True,
                 clip=self.clips.current if self.clips is not None else None,
@@ -604,6 +623,18 @@ class Pipeline:
             self.last_alert_time = now
             self.alert_banner_until = now + config.ALERT_BANNER_DURATION_SECONDS
             self.alerts_dispatched += 1
+
+    def _locate_in_image(self, tracks, frame_shape):
+        """Zone, metre distance (inf: not measured without ground calibration) and trend from image zones."""
+        h, w = frame_shape[:2]
+        feet = [foot_point(t.bbox, w, h) for t in tracks]
+        found = {classify(p, self.image_zones) for p in feet}
+        zone = next((z for z in ZONE_PRIORITY_ORDER if z in found), ZONE_TYPE_OUTSIDE)
+        # shortcut: one trend for the elephant nearest the VILLAGE zone, not one per track; per-track trends come
+        # with roadmap Track I (trajectory-aware risk).
+        image_dist = min(distance_to_protected(p, self.image_zones, w, h) for p in feet)
+        trend = TREND_UNKNOWN if math.isinf(image_dist) else self.image_trend.add_observation(image_dist)
+        return zone, float("inf"), trend
 
     def _update_event_cleared(self, now: float) -> None:
         transition = self.event_manager.update(elephant_detected=False, current_time=now)
@@ -633,6 +664,8 @@ class Pipeline:
     # ------------------------------------------------------------------
 
     def _render(self, frame, active_tracks, low_conf, others, now: float) -> None:
+        if self.image_zones:
+            draw_zones(frame, self.image_zones)
         for track in active_tracks:
             x1, y1, x2, y2 = map(int, track.bbox)
             mov = track.movement

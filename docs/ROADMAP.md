@@ -60,8 +60,9 @@ division or NGO) for footage and the pilot.
 | A. License-free model path | Backend interface in `ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | To do |
 | A | Model registry: model card per `models/elephant_vN/`, version pin in `config/settings.py` | To do |
 | A | Promotion rule: a new model wins on the fixed test set in every slice, or it doesn't ship | To do |
-| B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | To do |
-| B | Image-space zones in `ai/geofence.py` replace simulated GPS in the decision path; optional homography to metres | To do |
+| B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | Done (`scripts/draw_zones.py`) |
+| B | Image-space zones replace simulated GPS in the decision path when configured (`ai/image_zones.py`, `IMAGE_ZONES`) | Done |
+| B | Homography to metres (ground calibration), so proximity points and the CRITICAL distance rule use real distances | To do |
 | C. Asian elephant data | Field footage with a partner → `extract_frames.py` → teacher auto-labels (Grounding DINO / OWL in `autolabel.py`) → human review | To do |
 | C | First elephant-only candidate `models/elephant_v3` stored and compared with v2: fewer cattle false alarms, lower recall; v2 stays active | Done |
 | C | Retrain v3 on a `build_dataset.py` dataset (video frames + cattle/people negatives, licenses recorded); promote only if it beats v2 on every test | To do |

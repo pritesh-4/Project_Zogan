@@ -1,0 +1,119 @@
+"""
+Draw image-space risk zones on one frame from a camera, video or image, and
+save them as IMAGE_ZONES in the per-device config.
+
+    python scripts/draw_zones.py --source 0                      # live camera
+    python scripts/draw_zones.py --source site.mp4 --frame 300   # a video frame
+    python scripts/draw_zones.py --source snapshot.jpg --out config/device.yaml
+
+Controls (in the window):
+    left click   add a point to the current zone
+    v / b / f    current zone type: VILLAGE (protected) / BUFFER (warning) / FOREST (monitoring)
+    Enter        close the current zone (needs 3+ points)
+    u            undo the last point          d   delete the last closed zone
+    s            save and quit                q   quit without saving
+
+Draw the zones where elephants would stand: the pipeline uses the bottom-centre
+of each elephant's box. Saving rewrites the YAML file, so comments in it are lost.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+import cv2
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import config
+from ai.image_zones import load_image_zones
+from ai.renderer import ZONE_COLORS, draw_zones
+
+TYPE_KEYS = {ord("v"): "VILLAGE", ord("b"): "BUFFER", ord("f"): "FOREST"}
+
+
+def to_entry(points_px, zone_type: str, index: int, width: int, height: int) -> dict:
+    """Pixel clicks → one IMAGE_ZONES entry in normalized coordinates."""
+    polygon = [
+        [round(min(max(x / width, 0.0), 1.0), 4), round(min(max(y / height, 0.0), 1.0), 4)] for x, y in points_px
+    ]
+    return {"name": f"{zone_type.lower()}_{index}", "type": zone_type, "polygon": polygon}
+
+
+def save_zones(path: Path, entries: list) -> None:
+    """Validates the zones, then writes them into `path` as IMAGE_ZONES, keeping the file's other settings."""
+    load_image_zones(entries)  # raises on anything the pipeline would reject
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} is not a mapping of SETTING_NAME: value")
+    data = {k: v for k, v in data.items() if str(k).upper() != "IMAGE_ZONES"}
+    data["IMAGE_ZONES"] = entries
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+
+
+def grab_frame(source, frame_index: int):
+    if isinstance(source, str) and Path(source).suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}:
+        return cv2.imread(source)
+    cap = cv2.VideoCapture(int(source) if str(source).isdigit() else source)
+    if frame_index:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+    ok, frame = cap.read()
+    cap.release()
+    return frame if ok else None
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Draw image-space risk zones for one camera.")
+    parser.add_argument("--source", default=str(config.CAMERA_INDEX), help="Camera index, video file/URL or image")
+    parser.add_argument("--frame", type=int, default=0, help="Frame number to use from a video")
+    parser.add_argument("--out", type=Path, default=Path("config/device.yaml"), help="Device config to write")
+    args = parser.parse_args(argv)
+
+    frame = grab_frame(args.source, args.frame)
+    if frame is None:
+        print(f"ERROR: could not read a frame from {args.source!r}")
+        return 1
+    h, w = frame.shape[:2]
+    entries = list(config.IMAGE_ZONES)  # start from the zones already configured
+    current, zone_type = [], "VILLAGE"
+    window = "Zogan zones: click points, v/b/f type, Enter close, s save, q quit"
+    cv2.namedWindow(window)
+    cv2.setMouseCallback(window, lambda ev, x, y, *_: current.append((x, y)) if ev == cv2.EVENT_LBUTTONDOWN else None)
+
+    while True:
+        view = frame.copy()
+        draw_zones(view, load_image_zones(entries))
+        color = ZONE_COLORS[zone_type]
+        for p, q in zip(current, current[1:]):
+            cv2.line(view, p, q, color, 2)
+        for p in current:
+            cv2.circle(view, p, 4, color, -1)
+        cv2.putText(
+            view, f"type: {zone_type}  points: {len(current)}  zones: {len(entries)}", (10, 25), 0, 0.7, color, 2
+        )
+        cv2.imshow(window, view)
+        key = cv2.waitKey(30) & 0xFF
+        if key in TYPE_KEYS:
+            zone_type = TYPE_KEYS[key]
+        elif key == 13 and len(current) >= 3:  # Enter
+            entries.append(to_entry(current, zone_type, len(entries), w, h))
+            current.clear()
+        elif key == ord("u") and current:
+            current.pop()
+        elif key == ord("d") and entries:
+            entries.pop()
+        elif key == ord("s"):
+            save_zones(args.out, entries)
+            print(f"Saved {len(entries)} zone(s) to {args.out}")
+            break
+        elif key == ord("q"):
+            print("Quit without saving.")
+            break
+    cv2.destroyAllWindows()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -277,8 +277,9 @@ def draw_hud(
             if r.level in (RISK_CRITICAL, RISK_HIGH)
             else (config.COLOR_WARN_YELLOW if r.level == RISK_MEDIUM else config.COLOR_SAFE_GREEN)
         )
+        dist_text = "n/a" if np.isinf(r.distance_to_protected) else f"{r.distance_to_protected:.0f}m"
         geo_text = (
-            f"GEO [{geo_mode}]: Zone: {r.zone} | Protected Dist: {r.distance_to_protected:.0f}m | "
+            f"GEO [{geo_mode}]: Zone: {r.zone} | Protected Dist: {dist_text} | "
             f"Trend: {r.trend} | Risk: {r.level} ({r.score}/100)"
         )
         cv2.putText(
@@ -309,6 +310,20 @@ def draw_hud(
                 1,
                 cv2.LINE_AA,
             )
+
+
+ZONE_COLORS = {"VILLAGE": (0, 0, 255), "BUFFER": (0, 200, 255), "FOREST": (0, 180, 0)}  # BGR
+
+
+def draw_zones(frame, zones) -> None:
+    """Outlines image-space zones (ai.image_zones.ImageZone) with their type and name."""
+    h, w = frame.shape[:2]
+    for zone in zones:
+        pts = np.array(zone.pixels(w, h), dtype=np.int32).reshape((-1, 1, 2))
+        color = ZONE_COLORS.get(zone.zone_type, (200, 200, 200))
+        cv2.polylines(frame, [pts], isClosed=True, color=color, thickness=2, lineType=cv2.LINE_AA)
+        x, y = pts[:, 0, 0].min(), pts[:, 0, 1].max()
+        cv2.putText(frame, f"{zone.zone_type}: {zone.name}", (int(x) + 6, int(y) - 8), 0, 0.5, color, 1, cv2.LINE_AA)
 
 
 def draw_alert_banner(frame, risk_level: Optional[str] = None) -> None:

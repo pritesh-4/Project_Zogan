@@ -113,6 +113,7 @@ Project Zogan addresses these issues at a software architecture level:
 | **Rule-Based Risk Engine** | **Implemented** | Multi-factor risk scoring (0–100) factoring zone, distance, approach trend, and herd size. | `ai/risk_engine.py` |
 | **Spatial Drift Simulation** | **Simulated** | Dynamic coordinate drift and course adjustment to test geofence transitions without GPS hardware. | `scripts/run_camera.py`, `ai/simulate_risk.py` |
 | **Local JSONL Event Logger** | **Implemented** | Thread-safe, atomic, append-only incident logging to structured JSON Lines. | `alerts/event_logger.py` (`logs/alerts.jsonl`) |
+| **Image-Space Zones** | **Implemented** | Draw VILLAGE / BUFFER / FOREST polygons on each camera's own view; risk then uses where the elephant stands in the frame (bottom of its box) instead of simulated GPS. Distances in metres are reported as not measured until a ground calibration exists. | `ai/image_zones.py`, `scripts/draw_zones.py`, `IMAGE_ZONES` in `config/device.yaml` |
 | **Event Clips** | **Implemented** | Raw video from 5 s before to 10 s after each confirmed elephant, plus a thumbnail; paths go into the alert log; oldest clips deleted past a disk limit. Clips are meant to be labeled as training data. | `ai/event_clips.py` (`logs/clips/`, `EVENT_CLIP_*` in `config/settings.py`) |
 | **Telegram Remote Alerting** | **Implemented** | Asynchronous HTTP Bot API delivery with non-blocking error recovery and zero pipeline crashes. | `alerts/telegram.py`, `alerts/dispatcher.py` |
 | **System Health & Observability** | **Implemented** | Continuous pipeline telemetry, rolling FPS, frame freshness, and state transition monitoring. | `monitoring/`, `docs/SYSTEM_HEALTH.md` |
@@ -131,6 +132,7 @@ To maintain strict technical transparency, the table below delineates what runs 
 | **Computer Vision** | **Real** | Uses PyTorch and Ultralytics YOLO26n. Processes real pixel buffers from cameras or video files. |
 | **Object Tracking** | **Real** | Executes real ByteTrack bipartite matching via the LAP solver on image bounding boxes. |
 | **Camera GPS Coordinates** | **Configured / Demo** | Static demo coordinates configured in `config/settings.py` (e.g., `20.123456, 85.123456`). |
+| **Zone Membership** | **Real (image zones)** | With `IMAGE_ZONES` set, the zone comes from the elephant's position in the camera image against zones drawn for that camera. Without them, the simulated drift below is used. |
 | **Elephant GPS Coordinates** | **Simulated** | **A monocular 2D camera cannot compute real-world GPS coordinates.** Elephant coordinates are simulated via dynamic software drift. Camera GPS $\neq$ Elephant GPS. |
 | **Geofence Distance** | **Simulated Input, Real Math** | The geodesic distance formula (Haversine WGS84) is mathematically real, but its input coordinates are currently simulated. |
 | **Risk Assessment Engine** | **Experimental Heuristic** | Deterministic, rule-based decision support logic. **Not** a biologically validated animal behavior model. An elephant is not inherently dangerous simply because it exists. |
