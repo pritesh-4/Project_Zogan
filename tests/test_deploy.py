@@ -8,9 +8,9 @@ import tempfile
 import pytest
 import yaml
 
-import config
-from monitoring.test_doubles import FakeCamera
-from monitoring.watchdog import SystemdNotifier
+from zogan import config
+from zogan.monitoring.test_doubles import FakeCamera
+from zogan.monitoring.watchdog import SystemdNotifier
 from tests.test_pipeline import FakeModel, alerts, make_pipeline  # noqa: F401  (alerts is a fixture)
 
 
@@ -73,7 +73,7 @@ def device_file(tmp_path, monkeypatch):
 
 
 def test_setup_ntfy_saves_a_secret_topic_keeps_other_settings_and_tests(device_file, monkeypatch):
-    import scripts.setup_ntfy as setup
+    import zogan.commands.setup_ntfy as setup
 
     sent = []
     monkeypatch.setattr(setup, "send_ntfy", lambda e: sent.append(e) or {"success": True})
@@ -92,7 +92,7 @@ def test_setup_ntfy_saves_a_secret_topic_keeps_other_settings_and_tests(device_f
 
 
 def test_setup_ntfy_rejects_a_guessable_topic(device_file, monkeypatch):
-    import scripts.setup_ntfy as setup
+    import zogan.commands.setup_ntfy as setup
 
     assert setup.main(["--topic", "elephants", "--no-test"]) == 2
     assert "NTFY_TOPIC" not in device_file.read_text(encoding="utf-8")

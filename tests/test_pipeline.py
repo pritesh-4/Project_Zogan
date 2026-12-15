@@ -11,10 +11,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import config
-import ai.pipeline as pipeline_mod
-from ai.pipeline import Pipeline
-from monitoring.test_doubles import FakeCamera
+from zogan import config
+import zogan.ai.pipeline as pipeline_mod
+from zogan.ai.pipeline import Pipeline
+from zogan.monitoring.test_doubles import FakeCamera
 
 VILLAGE = (config.VILLAGE_CENTER_LAT, config.VILLAGE_CENTER_LON)
 
@@ -108,7 +108,7 @@ def test_no_clip_without_a_confirmed_elephant(alerts):
 
 
 def test_clip_path_reaches_the_logged_alert_event():
-    from alerts.models import AlertEvent, create_alert_event
+    from zogan.alerts.models import AlertEvent, create_alert_event
 
     event = create_alert_event(confidence=0.9, clip_path="logs/clips/a.mp4", thumbnail_path="logs/clips/a.jpg")
     restored = AlertEvent.from_dict(event.to_dict())  # the offline queue round-trips events this way
@@ -189,7 +189,7 @@ def test_failed_reconnect_attempts_release_their_camera(alerts):
 
 
 def test_stream_url_is_treated_as_live_camera(alerts):
-    from ai.pipeline import is_stream_url
+    from zogan.ai.pipeline import is_stream_url
 
     assert is_stream_url("rtsp://cam/stream") and not is_stream_url("clip.mp4") and not is_stream_url(0)
     cameras = [FakeCamera(fail_after_frames=2), FakeCamera()]
@@ -203,7 +203,7 @@ def test_stream_url_is_treated_as_live_camera(alerts):
 
 @pytest.mark.parametrize("bad_source", ["", "ai"])
 def test_cli_rejects_empty_or_directory_source(bad_source, capsys):
-    import scripts.run_camera as rc
+    import zogan.commands.run_camera as rc
 
     assert rc.main(source=bad_source, no_show=True) is False
     assert "not found" in capsys.readouterr().out
@@ -221,7 +221,7 @@ def test_fallback_ids_never_collide_with_tracker_ids(alerts):
 
 
 def test_confidence_banner_rounds_percentage(capsys, monkeypatch):
-    import scripts.run_camera as rc
+    import zogan.commands.run_camera as rc
 
     monkeypatch.setattr(rc, "Pipeline", lambda *a, **k: type("P", (), {"run": lambda self: True})())
     assert rc.main(source="tests/fixtures/elephant.jpg", conf_thresh=0.29, no_show=True) is True

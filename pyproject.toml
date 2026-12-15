@@ -5,22 +5,40 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "zogan"
 version = "0.9.0"
-description = "Elephant detection, tracking, risk assessment and alerting for forest-edge monitoring"
+description = "Open-source early warning for human-elephant conflict: YOLO detection, zone-based risk and Telegram/SMS alerts from any camera"
+authors = [{ name = "Pritesh Jena" }]
+keywords = ["elephant", "human-wildlife-conflict", "wildlife-conservation", "computer-vision", "yolo", "early-warning", "edge-ai"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 dynamic = ["dependencies", "optional-dependencies"]
 
+[project.urls]
+Homepage = "https://github.com/pritesh-4/Project_Zogan"
+Documentation = "https://github.com/pritesh-4/Project_Zogan/tree/main/docs"
+Issues = "https://github.com/pritesh-4/Project_Zogan/issues"
+Changelog = "https://github.com/pritesh-4/Project_Zogan/blob/main/CHANGELOG.md"
+
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 optional-dependencies.dev = { file = ["requirements-dev.txt"] }
 
-[tool.setuptools.packages.find]
-include = ["ai*", "alerts*", "config*", "monitoring*", "scripts*"]
+[project.scripts]
+zogan = "zogan.cli:main"
 
-[tool.setuptools.package-data]
-config = ["*.yaml"]
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["zogan*"]
 
 [tool.ruff]
 target-version = "py310"
@@ -60,6 +78,7 @@ line-ending = "auto"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", "."]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 filterwarnings = [

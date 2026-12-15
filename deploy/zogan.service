@@ -20,7 +20,7 @@ User=zogan
 # EDIT: where the project is
 WorkingDirectory=/opt/zogan
 # EDIT: the camera (index, RTSP URL or video file). Credentials in the URL stay on this device.
-ExecStart=/opt/zogan/venv/bin/python scripts/run_camera.py --headless --source rtsp://user:pass@192.168.1.20/stream
+ExecStart=/opt/zogan/venv/bin/zogan run --headless --source rtsp://user:pass@192.168.1.20/stream
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=10

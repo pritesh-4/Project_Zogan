@@ -1,0 +1,113 @@
+"""
+People and groups who receive alerts from the Zogan Telegram bot, beyond the operator's own chats.
+
+Anyone can ask (/subscribe); an admin approves or rejects (unless TELEGRAM_SUBSCRIBE_APPROVAL is False). Alerts reveal
+where elephants are, so approval is the default. Stored as JSON in TELEGRAM_SUBSCRIBERS_FILE (git-ignored with
+logs/), rewritten atomically and re-read on every call, so a standalone bot and the pipeline see the same list.
+Chat IDs and names are personal data: they stay on the device.
+"""
+
+import json
+import os
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, List, Optional
+
+from zogan import config
+
+PENDING, APPROVED, REJECTED = "pending", "approved", "rejected"
+LEVEL_PRIORITY = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+_LOCK = threading.Lock()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class SubscriberStore:
+    def __init__(self, path: Optional[str] = None):
+        self.path = Path(path or config.TELEGRAM_SUBSCRIBERS_FILE)
+
+    def _load(self) -> Dict[str, dict]:
+        try:
+            return json.loads(self.path.read_text(encoding="utf-8")).get("chats", {})
+        except (OSError, ValueError):
+            return {}
+
+    def _save(self, chats: Dict[str, dict]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"chats": chats}, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, self.path)
+
+    def get(self, chat_id) -> Optional[dict]:
+        return self._load().get(str(chat_id))
+
+    def request(self, chat_id, name: str, username: Optional[str] = None) -> str:
+        """Records a linking request. Returns the chat's status afterwards: pending, approved or rejected."""
+        with _LOCK:
+            chats = self._load()
+            rec = chats.get(str(chat_id))
+            if rec and rec["status"] in (APPROVED, PENDING, REJECTED):
+                return rec["status"]
+            status = PENDING if config.TELEGRAM_SUBSCRIBE_APPROVAL else APPROVED
+            chats[str(chat_id)] = {"name": name, "username": username, "status": status, "requested_at": _now()}
+            self._save(chats)
+            return status
+
+    def decide(self, chat_id, approve: bool, by: str) -> Optional[dict]:
+        """Approves or rejects a request; None if the chat never asked."""
+        with _LOCK:
+            chats = self._load()
+            rec = chats.get(str(chat_id))
+            if rec is None:
+                return None
+            rec.update(status=APPROVED if approve else REJECTED, decided_by=by, decided_at=_now())
+            self._save(chats)
+            return rec
+
+    def remove(self, chat_id, reason: str = "") -> bool:
+        with _LOCK:
+            chats = self._load()
+            rec = chats.pop(str(chat_id), None)
+            if rec is not None:
+                self._save(chats)
+                print(f"[SUBSCRIBERS] Removed {rec.get('name')} ({chat_id}){': ' + reason if reason else ''}")
+            return rec is not None
+
+    def by_status(self, status: str) -> Dict[str, dict]:
+        return {cid: rec for cid, rec in self._load().items() if rec["status"] == status}
+
+    def approved_ids(self) -> List[str]:
+        return list(self.by_status(APPROVED))
+
+    def set_prefs(self, chat_id, **prefs) -> Optional[dict]:
+        """Per-chat preferences: min_level ('HIGH' or 'CRITICAL'), snooze_until (unix time, 0 = off)."""
+        with _LOCK:
+            chats = self._load()
+            rec = chats.get(str(chat_id))
+            if rec is None:
+                return None
+            rec.update(prefs)
+            self._save(chats)
+            return rec
+
+    def recipients_for(self, level: Optional[str], now: Optional[float] = None) -> List[str]:
+        """
+        Approved chats that want this message. CRITICAL always gets through, even when snoozed or filtered: a
+        preference must never hide the most dangerous situation. An ALL_CLEAR carries the incident's peak level,
+        so it reaches exactly those who were told about the incident.
+        """
+        now = time.time() if now is None else now
+        prio = LEVEL_PRIORITY.get((level or "HIGH").upper(), 3)
+        out = []
+        for cid, rec in self.by_status(APPROVED).items():
+            if prio < LEVEL_PRIORITY["CRITICAL"]:
+                if prio < LEVEL_PRIORITY.get(rec.get("min_level", "HIGH"), 3):
+                    continue
+                if rec.get("snooze_until", 0) > now:
+                    continue
+            out.append(cid)
+        return out

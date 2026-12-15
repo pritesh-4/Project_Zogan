@@ -33,7 +33,7 @@ if (-not (Test-Path $Python)) { throw "No virtual environment at $Python. Create
 
 # The loop restarts the camera program after any exit: a crash, a lost camera or a clean stop.
 $Loop = "Set-Location '$Root'; New-Item -ItemType Directory -Force logs | Out-Null; " +
-        "while (`$true) { & '$Python' scripts\run_camera.py --headless --source '$Source' *>> '$Log'; Start-Sleep 10 }"
+        "while (`$true) { & '$Python' -m zogan run --headless --source '$Source' *>> '$Log'; Start-Sleep 10 }"
 $Action = New-ScheduledTaskAction -Execute "powershell.exe" -WorkingDirectory $Root `
     -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `"$Loop`""
 $Trigger = New-ScheduledTaskTrigger -AtStartup

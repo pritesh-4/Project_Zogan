@@ -2,15 +2,15 @@
 
 import pytest
 
-import alerts.dispatcher as dispatcher
-import alerts.incidents as incidents
-import alerts.telegram as telegram
-import config
-from alerts.dispatcher import dispatch_alert, route_for
-from alerts.incidents import IncidentNotifier
-from alerts.models import AlertEvent
-from alerts.subscribers import SubscriberStore
-from alerts.telegram_bot import TelegramBot
+import zogan.alerts.dispatcher as dispatcher
+import zogan.alerts.incidents as incidents
+import zogan.alerts.telegram as telegram
+from zogan import config
+from zogan.alerts.dispatcher import dispatch_alert, route_for
+from zogan.alerts.incidents import IncidentNotifier
+from zogan.alerts.models import AlertEvent
+from zogan.alerts.subscribers import SubscriberStore
+from zogan.alerts.telegram_bot import TelegramBot
 from tests.test_telegram_bot import FakeApi
 
 

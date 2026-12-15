@@ -1,8 +1,8 @@
 """Active-model pin: the approved elephant_v2 weights are verified by SHA-256 at startup."""
 
-import config
-from ai.model_manager import check_model_pin, file_sha256
-from alerts.models import AlertEvent, create_alert_event
+from zogan import config
+from zogan.ai.model_manager import check_model_pin, file_sha256
+from zogan.alerts.models import AlertEvent, create_alert_event
 from tests.test_pipeline import FakeModel, _box, alerts, make_pipeline  # noqa: F401  (alerts is a fixture)
 
 

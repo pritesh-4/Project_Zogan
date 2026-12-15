@@ -8,10 +8,10 @@ import pytest
 from pathlib import Path
 import yaml
 
-import config
-from ai import image_zones as iz
-from alerts.models import create_alert_event
-from scripts.draw_zones import save_zones, to_entry
+from zogan import config
+from zogan.ai import image_zones as iz
+from zogan.alerts.models import create_alert_event
+from zogan.commands.draw_zones import save_zones, to_entry
 from tests.test_pipeline import FakeModel, _box, alerts, make_pipeline  # noqa: F401  (alerts is a fixture)
 
 # FakeCamera frames are 640x480. Bottom 25% is the village, the band above it the buffer.

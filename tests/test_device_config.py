@@ -1,4 +1,4 @@
-"""Tests for per-device setting overrides (config/device.py)."""
+"""Tests for per-device setting overrides (src/zogan/config/device.py)."""
 
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from config import device
+from zogan.config import device
 
 DEFAULTS = {
     "CONFIDENCE_THRESHOLD": 0.7,

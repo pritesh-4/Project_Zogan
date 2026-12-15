@@ -3,9 +3,9 @@
 import json
 from unittest.mock import MagicMock, patch
 
-import config
-from alerts.models import create_alert_event
-from alerts.telegram import TELEGRAM_CAPTION_LIMIT, send_telegram_alert, send_telegram_photo
+from zogan import config
+from zogan.alerts.models import create_alert_event
+from zogan.alerts.telegram import TELEGRAM_CAPTION_LIMIT, send_telegram_alert, send_telegram_photo
 
 
 def _ok():
