@@ -580,11 +580,11 @@ def test_secrets_in_error_text_are_redacted_but_the_message_stays_readable():
     from zogan.monitoring.health import redact_secrets
 
     monitor = SystemHealthMonitor(start_time=0.0)
-    monitor.record_error(
-        "network", "POST https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/sendMessage failed"
-    )
+    # fake token, split so secret scanners don't flag it
+    secret = "AAHdq" + "x" * 30
+    monitor.record_error("network", f"POST https://api.telegram.org/bot123456789:{secret}/sendMessage failed")
     snap = json.dumps(monitor.evaluate(now=1.0).to_dict())
-    assert "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" not in monitor._last_error_message + snap
+    assert secret not in monitor._last_error_message + snap
     assert "sendMessage failed" in monitor._last_error_message
     assert monitor._error_history, "the error must be stored for this check to mean anything"
     assert all("AAHdq" not in entry[2] for entry in monitor._error_history)
