@@ -59,7 +59,7 @@ division or NGO) for footage and the pilot.
 |---|---|---|
 | A. License-free model path | Backend interface in `src/zogan/ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | To do |
 | A | Model registry: model card per `models/elephant_vN/`, version pin in `src/zogan/config/settings.py` | Done for elephant_v2 (`CUSTOM_MODEL_SHA256`, model recorded on every alert) |
-| A | Promotion rule: a new model wins on the fixed test set in every slice, or it doesn't ship | To do |
+| A | Promotion rule: a new model wins on the fixed test set in every slice, or it doesn't ship (`zogan promote`, `src/zogan/ai/promote.py`) | Done |
 | B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | Done (`src/zogan/commands/draw_zones.py`) |
 | B | Image-space zones replace simulated GPS in the decision path when configured (`src/zogan/ai/image_zones.py`, `IMAGE_ZONES`) | Done |
 | B | Homography to metres (ground calibration), so proximity points and the CRITICAL distance rule use real distances | To do |

@@ -42,7 +42,9 @@ Test split: precision 0.95, recall 0.86, mAP50 0.96, mAP50-95 0.75 (about 104 bo
 | 3 cattle/village videos (Wikimedia Commons): frames with a false elephant | 38–93% | 6–56% |
 
 v3 gives far fewer cattle false alarms but misses more elephants, worst on low-resolution
-close-ups. It fails the promotion rule (must win every test), so it is not the default.
+close-ups. It fails the promotion rule (must win every test), so it is not the default. `zogan promote --candidate
+models/elephant_v3/best.pt --test <african-wildlife data.yaml>` (2026-12-16) agrees: 83 vs 91 elephants found,
+1 vs 0 false boxes.
 Small test (one photo set, six short videos, frame-level only): treat as a trend.
 
 ## Next

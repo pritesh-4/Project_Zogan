@@ -18,13 +18,24 @@ models/
 ```
 
 The active model is set by `CUSTOM_MODEL_PATH` in `src/zogan/config/settings.py` (currently `models/elephant_v2/best.pt`).
-A candidate becomes active only if it beats the active model on every comparison test.
+A candidate becomes active only if it beats the active model on every comparison test. `zogan promote` checks this:
+on every test slice the candidate must find at least as many elephants and give no more false boxes (confidence
+0.70, IoU 0.5, as in the model cards), and be better on at least one. A trade-off, such as fewer false alarms but
+more missed elephants, fails; that is a decision for a person.
+
+```bash
+zogan promote --candidate models/elephant_vN/best.pt --test path/to/data.yaml --test path/to/negatives.yaml
+zogan promote --candidate runs/detect/zogan_v3/weights/best.pt --dataset datasets/built/zogan_v3 --apply
+```
+
+`--dataset` adds every slice of a `zogan build-dataset` dataset (all, plus one per domain). `--apply` writes a passing
+candidate's path and pin to `config/device.yaml`; for the repo default, copy the two printed lines into `settings.py`.
 
 The active weights are pinned by `CUSTOM_MODEL_SHA256` (SHA-256 of `elephant_v2/best.pt`). If the file at
 `CUSTOM_MODEL_PATH` changes, startup prints a warning and the detector stays DEGRADED in health reports; it still
 runs, because a field device with an unverified detector is better than one with none. Every alert records the
-model that produced it (name and first 12 hex characters of the hash). To promote a model, change both settings
-together:
+model that produced it (name and first 12 hex characters of the hash). `zogan promote` prints both settings; to
+compute the hash by hand:
 
 ```bash
 python -c "from zogan.ai.model_manager import file_sha256; print(file_sha256('models/elephant_vN/best.pt'))"

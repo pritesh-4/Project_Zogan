@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 
 ## [Unreleased]
 
+### Added
+- `zogan promote`: compares a candidate model with the active one on every test slice and promotes it (model
+  path and SHA-256 pin together) only if it finds at least as many elephants and gives no more false boxes on all
+  of them.
+
 ## [0.9.0] - 2026-12-16
 
 First tagged release.

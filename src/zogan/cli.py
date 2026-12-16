@@ -23,6 +23,7 @@ COMMANDS: Dict[str, Tuple[str, str]] = {
     "simulate": ("zogan.ai.simulate_risk", "Run risk-engine scenarios without a camera"),
     "train": ("zogan.ai.train", "Train a detector on a built dataset"),
     "evaluate": ("zogan.ai.evaluate_slices", "Evaluate a model per domain (day, night IR, thermal)"),
+    "promote": ("zogan.ai.promote", "Promote a candidate model only if it wins on every test slice"),
     "weather-benchmark": ("zogan.ai.weather_benchmark", "Measure detection under synthetic weather"),
     "compare": ("zogan.ai.compare_models", "Compare the baseline and custom model on an image"),
     "validate-dataset": ("zogan.ai.validate_dataset", "Check a YOLO dataset's structure and labels"),
