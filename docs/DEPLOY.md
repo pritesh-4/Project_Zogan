@@ -32,6 +32,10 @@ Start-ScheduledTask ProjectZogan          # start now instead of at the next boo
 It starts at boot (no login needed), restarts 10 s after any exit, and logs to `logs\service.log` (over 10 MB it moves to `service.log.1` at the next restart). Add `-DryRun` to see what would be registered. Set the laptop to **never sleep when plugged in**, or detection stops.
 
 ## Either way
+- **Keep the clock right.** A Raspberry Pi has no battery-backed clock: after a power cut without internet it can
+  start at the wrong time, and every alert carries that time. Turn on time sync (`sudo timedatectl set-ntp true`),
+  and at sites that are often offline add a DS3231 real-time clock module (a few hundred rupees). `zogan health`
+  shows the clock, and Zogan messages the operators at startup when it is clearly wrong.
 - Only one program may run the bot token: don't also run `zogan bot` by hand.
 - Logs don't fill the disk: `logs/alerts.jsonl` rotates at 10 MB keeping 5 backups (`ALERT_LOG_MAX_BYTES`, `ALERT_LOG_BACKUPS`), clips have a disk quota, and systemd's journal rotates itself.
 - A UPS or battery covers short power cuts. Alerts that can't go out are queued for up to 6 hours.

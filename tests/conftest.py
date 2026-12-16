@@ -36,6 +36,7 @@ def _isolated_alert_files(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(config, "NTFY_TOPIC", "")
     monkeypatch.setattr(config, "WEBHOOK_URL", "")
+    monkeypatch.setattr(config, "LOCAL_ALARM_COMMAND", "")  # a real siren command in device.yaml must never run
     monkeypatch.setattr(config, "HEARTBEAT_URL", "")
     yield
     dispatcher._GLOBAL_QUEUE = None

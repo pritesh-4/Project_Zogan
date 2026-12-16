@@ -14,6 +14,8 @@ Sends never raise. Credentials come from the environment (.env); everything else
 import base64
 import json
 import os
+import subprocess
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -192,6 +194,52 @@ def send_webhook(event: AlertEvent, recipient: Optional[str] = None, timeout: fl
     return http_request(config.WEBHOOK_URL, body, headers, timeout=timeout)
 
 
+# ---------------------------------------------------------------------------- local alarm (siren, light, relay)
+
+
+def local_alarm_configured() -> bool:
+    return bool(config.LOCAL_ALARM_COMMAND)
+
+
+def send_local_alarm(event: AlertEvent, recipient: Optional[str] = None, timeout: float = 10.0) -> Dict[str, Any]:
+    """Runs LOCAL_ALARM_COMMAND (LOCAL_ALARM_CLEAR_COMMAND for ALL CLEAR) on this device; needs no network.
+
+    The event travels in environment variables, never in the command text, so alert data cannot inject shell
+    commands. Failures are permanent: a queued retry could sound a siren hours after the elephant left.
+    """
+    if not local_alarm_configured():
+        return {"success": False, "status": "not_configured", "error": "LOCAL_ALARM_COMMAND not set."}
+    command = config.LOCAL_ALARM_CLEAR_COMMAND if event.kind == KIND_ALL_CLEAR else config.LOCAL_ALARM_COMMAND
+    if not command:
+        return {"success": True, "status": "skipped"}  # nothing to switch off
+    env = dict(os.environ)
+    env.update(
+        {
+            "ZOGAN_KIND": event.kind or "ALERT",
+            "ZOGAN_LEVEL": event.alert_level or "",
+            "ZOGAN_CAMERA": event.camera_id or "",
+            "ZOGAN_INCIDENT": event.incident_id or "",
+            "ZOGAN_EVENT_ID": event.event_id,
+        }
+    )
+    # stderr goes to a file, not a pipe: a script the command started could hold a pipe open past the timeout.
+    # shortcut: a timed-out command's own children keep running; kill the process tree if scripts start hanging.
+    with tempfile.TemporaryFile(mode="w+") as err:
+        try:
+            done = subprocess.run(command, shell=True, env=env, stdout=subprocess.DEVNULL, stderr=err, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            error = f"Alarm command timed out after {timeout} s"
+            return {"success": False, "status": "timeout", "error": error, "permanent": True}
+        except OSError as e:
+            return {"success": False, "status": "unexpected_error", "error": str(e), "permanent": True}
+        err.seek(0)
+        detail = err.read().strip()[-200:]
+    if done.returncode != 0:
+        error = f"Alarm command failed (exit {done.returncode})" + (f": {detail}" if detail else "")
+        return {"success": False, "status": "command_error", "error": error, "permanent": True}
+    return {"success": True, "status": "sent"}
+
+
 # ---------------------------------------------------------------------------- channel interface and registry
 
 
@@ -273,6 +321,7 @@ def known_channels() -> List[str]:
 
 register_channel(FunctionChannel("ntfy", ntfy_configured, send_ntfy))
 register_channel(FunctionChannel("webhook", webhook_configured, send_webhook))
+register_channel(FunctionChannel("local", local_alarm_configured, send_local_alarm))
 register_channel(FunctionChannel("sms", sms_configured, send_sms, lambda: list(config.ALERT_SMS_RECIPIENTS)))
 register_channel(FunctionChannel("voice", voice_configured, send_voice, lambda: list(config.ALERT_VOICE_RECIPIENTS)))
 load_plugin_channels()

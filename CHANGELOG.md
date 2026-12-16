@@ -16,6 +16,16 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   with an optional bearer token; CAP messages pass the official schema.
 - Weather robustness results for `elephant_v2` in its model card (synthetic weather on the African Wildlife test set).
 
+- Local alarm channel (`local`): runs `LOCAL_ALARM_COMMAND` on the device for alerts and `LOCAL_ALARM_CLEAR_COMMAND`
+  for ALL CLEAR, to drive a siren, light, relay or smart plug with no internet. Failures are not retried.
+- Clock check: `zogan health` shows the clock, and operators get a SYSTEM message at startup when it reads earlier
+  than this release or than the last logged alert (a Raspberry Pi after a power cut).
+
+### Fixed
+- Live cameras fell behind the scene when the detector was slower than the camera: a 5 FPS detector on a 25 FPS
+  stream was analysing frames 22 s old after 30 s. Live sources now always give the pipeline the newest frame
+  (`CAMERA_LATEST_FRAME_ONLY`); video files still process every frame.
+
 ### Changed
 - Camera visibility thresholds from that run: DARK POOR/BLIND 45/20 → 53/40, BLUR (sharpness ratio) 0.3/0.1 →
   0.23/0.11. The monitor does not recognise heavy rain, snow or compression; the docs now say so.

@@ -15,10 +15,13 @@ for the Project Zogan wildlife monitoring pipeline:
 =============================================================================
 """
 
+import json
 import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from zogan import config
@@ -59,6 +62,41 @@ def _redact_match(m: "re.Match[str]") -> str:
     key, sep, value = groups
     quote = value[0] if value[:1] in ('"', "'") else ""
     return f"{key}{sep}{quote}[REDACTED]{quote}"
+
+
+# No correct clock reads earlier than this (this release). A Raspberry Pi has no battery-backed clock: after a
+# power cut without network it can start in 1970 or at the last saved time.
+CLOCK_EARLIEST = datetime(2026, 12, 1, tzinfo=timezone.utc).timestamp()
+CLOCK_BACKWARDS_TOLERANCE_SECONDS = 300.0
+
+
+def _last_alert_time(path: Path) -> Optional[float]:
+    """Timestamp of the newest record in the alert log, reading only its tail."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 8192))
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        try:
+            return datetime.fromisoformat(json.loads(line)["timestamp"]).timestamp()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return None
+
+
+def clock_problem(now: Optional[float] = None) -> Optional[str]:
+    """Why the system clock is plainly wrong (before this release, or behind the last logged alert), else None."""
+    now = time.time() if now is None else now
+    shown = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    if now < CLOCK_EARLIEST:
+        return f"clock reads {shown}, before this software was released"
+    last = _last_alert_time(Path(config.ALERT_LOG_FILE))
+    if last is not None and now < last - CLOCK_BACKWARDS_TOLERANCE_SECONDS:
+        return f"clock reads {shown}, {(last - now) / 3600:.1f} h behind the last alert in the log"
+    return None
 
 
 def redact_secrets(text: str) -> str:

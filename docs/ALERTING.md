@@ -31,9 +31,9 @@ A message that goes out more than `ALERT_STALE_SECONDS` (2 min) after the sighti
 
 ```yaml
 ALERT_ROUTES:
-  CRITICAL:  [telegram, ntfy, sms, voice, webhook]
-  HIGH:      [telegram, ntfy, sms, webhook]
-  ALL_CLEAR: [telegram, ntfy, sms, webhook]
+  CRITICAL:  [local, telegram, ntfy, sms, voice, webhook]
+  HIGH:      [local, telegram, ntfy, sms, webhook]
+  ALL_CLEAR: [local, telegram, ntfy, sms, webhook]
   SYSTEM:    [telegram, ntfy]        # maintenance: keep villagers out of device chatter
   ESCALATION: [telegram, ntfy, voice] # nobody acknowledged: wake someone up
 ```
@@ -141,6 +141,27 @@ Calls go to CRITICAL by default. A call is the hardest alert to sleep through.
 
 The SMS and voice code was tested only against fake servers. Verify with a real Exotel account and your approved template before relying on it.
 
+### Local alarm: a siren or light at the site
+Phones are not enough: at night, with no signal, or for families without smartphones, the warning has to be at
+the village itself, as with the LED boards and sirens of existing early-warning systems. Zogan does not drive
+hardware itself; it runs a command on the device, so anything a command can switch works: a USB relay, a
+Raspberry Pi GPIO pin, a smart plug, a loudspeaker. It needs no internet.
+
+```yaml
+# config/device.yaml
+LOCAL_ALARM_COMMAND: "python3 /home/pi/siren.py on"          # every routed alert (default: HIGH, CRITICAL)
+LOCAL_ALARM_CLEAR_COMMAND: "python3 /home/pi/siren.py off"   # ALL CLEAR (optional)
+# or a smart plug or relay board on the network:  "curl -s http://192.168.1.50/relay/0?turn=on"
+```
+
+- The command gets `ZOGAN_KIND`, `ZOGAN_LEVEL`, `ZOGAN_CAMERA`, `ZOGAN_INCIDENT` and `ZOGAN_EVENT_ID` as environment
+  variables (never pasted into the command, so alert text cannot inject shell commands).
+- It must return within the delivery timeout (10 s): start the siren and exit, and let your script switch it off
+  after a set time if you set no clear command. A script that hangs is reported and left running.
+- A failed command is reported and **not retried**: a queued retry could sound the siren hours after the elephant left.
+- Reminders run the command again while the incident lasts. Run the command by hand once to test the wiring (the
+  bot's `/test` only messages Telegram). Keep it out of the `SYSTEM` route, or camera trouble will sound the siren.
+
 ### Webhook: JSON or CAP 1.2 for other systems
 Every routed message can be POSTed to one URL, for a dashboard, an EarthRanger-style system or a CAP aggregator. Set `WEBHOOK_URL` in `config/device.yaml`, and if the receiver needs a token, put it in `.env` as `WEBHOOK_TOKEN` (sent as `Authorization: Bearer ...`). Failures are queued and retried like every other channel; a 4xx answer counts as permanent.
 
@@ -181,6 +202,7 @@ All settings are in `src/zogan/config/settings.py` and can be overridden per dev
 | `ALERT_STALE_SECONDS` | 120 | Older than this at send time → DELAYED |
 | `ALERT_ROUTES` | see above | Channels per message |
 | `NTFY_SERVER` / `NTFY_TOPIC` | ntfy.sh / empty | ntfy push |
+| `LOCAL_ALARM_COMMAND` / `LOCAL_ALARM_CLEAR_COMMAND` | empty / empty | Local siren or light: command for alerts, for ALL CLEAR |
 | `WEBHOOK_URL` / `WEBHOOK_FORMAT` | empty / `json` | Webhook (`json` or `cap`); token in `.env` as `WEBHOOK_TOKEN` |
 | `CAP_SENDER` / `CAP_AREA_CIRCLE` | `<DEVICE_ID>@zogan` / empty | CAP sender, and the site as `"lat,lon radius_km"` |
 | `EXOTEL_*`, `ALERT_SMS_*`, `ALERT_VOICE_RECIPIENTS` | empty | SMS and voice |

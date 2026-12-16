@@ -79,9 +79,9 @@ SYSTEM_ALERT_MIN_INTERVAL_SECONDS: float = 900.0  # Per subsystem: camera/detect
 
 # Which channels receive which messages (alerts/channels). Unconfigured channels are skipped and logged.
 ALERT_ROUTES: dict = {
-    "CRITICAL": ["telegram", "ntfy", "sms", "voice", "webhook"],
-    "HIGH": ["telegram", "ntfy", "sms", "webhook"],
-    "ALL_CLEAR": ["telegram", "ntfy", "sms", "webhook"],
+    "CRITICAL": ["local", "telegram", "ntfy", "sms", "voice", "webhook"],
+    "HIGH": ["local", "telegram", "ntfy", "sms", "webhook"],
+    "ALL_CLEAR": ["local", "telegram", "ntfy", "sms", "webhook"],
     "SYSTEM": ["telegram", "ntfy"],
     "ESCALATION": ["telegram", "ntfy", "voice"],
 }
@@ -90,6 +90,13 @@ ALERT_ROUTES: dict = {
 # The token, if the server needs one, goes in .env as NTFY_TOKEN.
 NTFY_SERVER: str = "https://ntfy.sh"
 NTFY_TOPIC: str = ""
+
+# Local alarm at the site (siren, light board, relay, smart plug, loudspeaker): a command run on this device for
+# every routed alert, and LOCAL_ALARM_CLEAR_COMMAND for ALL CLEAR. Works with no internet. The command gets
+# ZOGAN_KIND, ZOGAN_LEVEL, ZOGAN_CAMERA, ZOGAN_INCIDENT and ZOGAN_EVENT_ID as environment variables; it should
+# return quickly (start the siren in the background). A failed command is not retried.
+LOCAL_ALARM_COMMAND: str = ""
+LOCAL_ALARM_CLEAR_COMMAND: str = ""
 
 # Webhook: every routed message POSTed to WEBHOOK_URL, as the alert's JSON or as OASIS CAP 1.2 XML (WEBHOOK_FORMAT
 # "json" or "cap"), for dashboards, EarthRanger-style systems and CAP aggregators. A bearer token, if the receiver
@@ -338,6 +345,9 @@ EVENT_CLIP_MAX_DISK_MB: float = 2048.0  # Oldest clips deleted before a new one 
 
 # Camera Recovery Configuration
 CAMERA_RECONNECT_ENABLED: bool = True
+# Live cameras and streams: always process the newest frame (src/zogan/ai/latest_frame.py). Without it a detector
+# slower than the camera works through queued frames and falls behind the live scene. Video files are unaffected.
+CAMERA_LATEST_FRAME_ONLY: bool = True
 CAMERA_MAX_RECONNECT_ATTEMPTS: int = 3
 CAMERA_RECONNECT_DELAY_SECONDS: float = 1.0
 

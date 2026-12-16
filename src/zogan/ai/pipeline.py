@@ -31,6 +31,7 @@ from zogan.ai.geofence import (
     get_distance_to_protected_zone,
 )
 from zogan.ai.image_zones import classify, distance_to_protected, foot_point, load_image_zones
+from zogan.ai.latest_frame import open_capture
 from zogan.ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud, draw_zones
 from zogan.ai.risk_engine import (
     RISK_CRITICAL,
@@ -48,6 +49,7 @@ from zogan.alerts.dispatcher import flush_in_flight
 from zogan.alerts.telegram import is_telegram_configured
 from zogan.alerts.telegram_bot import TelegramBot
 from zogan.alerts.models import DELIVERY_FAILED, DELIVERY_PENDING
+from zogan.monitoring.health import clock_problem
 from zogan.monitoring.watchdog import SystemdNotifier
 from zogan.ai.visibility import BLIND as VIEW_BLIND, CLEAR as VIEW_CLEAR, REASON_TEXT, VisibilityMonitor
 from zogan.monitoring import HEALTH_OFFLINE, SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
@@ -210,7 +212,8 @@ class Pipeline:
     Runs detection, tracking, risk assessment, alerting and rendering for one
     video source. `model` is anything with an Ultralytics-style
     `track(frame, persist=, tracker=, verbose=)` method. `camera_factory`
-    opens the source (defaults to cv2.VideoCapture; tests pass FakeCamera).
+    opens the source (defaults to open_capture: cv2.VideoCapture, newest-frame reading for live sources; tests
+    pass FakeCamera).
     """
 
     def __init__(
@@ -231,7 +234,7 @@ class Pipeline:
         max_frames: Optional[int] = None,
         health_monitor: Optional[SystemHealthMonitor] = None,
         model_warning: Optional[str] = None,
-        camera_factory: Callable[[Union[int, str]], Any] = cv2.VideoCapture,
+        camera_factory: Callable[[Union[int, str]], Any] = open_capture,
     ):
         self.model = model
         self.model_label = model_label
@@ -374,6 +377,10 @@ class Pipeline:
         if not self.open():
             return False
         print("[INFO] Stream initialized. Press 'Q' to exit.\n")
+        clock_issue = clock_problem()
+        if clock_issue:  # alert times would be wrong; tell the operators once (time sync: docs/DEPLOY.md)
+            print(f"[WARNING] Device {clock_issue}.")
+            self.notifier.system("clock", "WRONG", f"device {clock_issue}. Alert times are unreliable.")
         self.delivery_worker = DeliveryWorker(
             on_stats=self._on_delivery_stats,
             alive=lambda: self.health.get_snapshot().overall_status != HEALTH_OFFLINE,

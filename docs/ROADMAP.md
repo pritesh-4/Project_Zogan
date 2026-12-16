@@ -38,6 +38,9 @@ Bengal) sent alerts in about 42 s and had night detection as its weak point.
 Until Track A ships, the default YOLO backend and `elephant_v2` weights remain
 AGPL-3.0 through Ultralytics.
 
+**Decided 2026-12-16:** ground-level basics before integrations. Items marked **After pilot** wait until a field
+partner asks for them; until then the work goes to what a village needs on day one.
+
 **Open decisions:** the edge board (decided by the Track F benchmark); a field partner (forest
 division or NGO) for footage and the pilot.
 
@@ -82,7 +85,9 @@ division or NGO) for footage and the pilot.
 | F | Weather-augmented retrain (the same corruptions in `build_dataset.py`), and dehaze/low-light enhancement only where the benchmark shows a gain | To do |
 | F | Start on boot and restart: systemd service with watchdog (`deploy/zogan.service`, `src/zogan/monitoring/watchdog.py`), Windows Task Scheduler installer | Done |
 | F | Log rotation: `alerts.jsonl` at 10 MB with 5 backups, Windows `service.log` between runs | Done |
-| F | Signed OTA model updates with rollback, disk/thermal/power health | To do |
+| F | Newest-frame reading for live cameras (`src/zogan/ai/latest_frame.py`): a 5 FPS detector on a 25 FPS stream fell 22 s behind in 30 s; now under one frame | Done |
+| F | Clock check: a clock before the release or behind the last alert is reported in `zogan health` and to operators | Done |
+| F | Signed OTA model updates with rollback, disk/thermal/power health | After pilot |
 | F | 24-hour soak test with the network unplugged: no lost events | To do |
 
 ## Stage 3 (weeks 10–13): alerts that reach villages
@@ -97,15 +102,16 @@ division or NGO) for footage and the pilot.
 | G | Others link to the bot with /subscribe; operator approves; alerts go to every linked chat (`src/zogan/alerts/subscribers.py`) | Done |
 | G | One bot for many cameras: a central hub that the devices report to, with per-site subscriptions | To do |
 | G | Escalation: nobody acknowledged in 5 min → urgent push + voice call to operators (`src/zogan/alerts/incidents.py`) | Done |
-| G | Multi-step escalation chains (next person, then district office) | To do |
+| G | Local alarm at the site: `local` channel runs a command (siren, light, relay, smart plug), no internet needed | Done |
+| G | Multi-step escalation chains (next person, then district office) | After pilot |
 | G | Webhook channel with JSON or CAP 1.2 XML (`src/zogan/alerts/cap.py`); passes the CAP 1.2 schema, not yet sent to SACHET (needs a registered agency) | Done |
-| G | LoRa for short alert packets between nodes | To do |
+| G | LoRa for short alert packets between nodes | After pilot |
 | G | Thumbnail with Telegram alerts, behind `src/zogan/alerts/dispatcher.py` and the offline queue | Done |
-| G | WhatsApp channel | To do |
+| G | WhatsApp channel | After pilot |
 | H. Command centre | Self-hosted dashboard: events, clips, device health, map | To do |
-| H | EarthRanger connector through Gundi (events + image attachments) | To do |
+| H | EarthRanger connector through Gundi (events + image attachments) | After pilot |
 | H | Hard-negative loop: event clips and false alarms flow into the next dataset version | Done (`src/zogan/alerts/review.py`; first use: the retrain in Track C) |
-| I. Trajectory-aware risk | Per-track paths, approach speed and tortuosity features; risk calibrated on pilot data with uncertainty, still explainable | To do |
+| I. Trajectory-aware risk | Per-track paths, approach speed and tortuosity features; risk calibrated on pilot data with uncertainty, still explainable | After pilot |
 
 ## Stage 4 (weeks 14–16+): field validation and openness
 

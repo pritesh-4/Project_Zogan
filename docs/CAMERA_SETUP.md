@@ -26,6 +26,43 @@ Without drawn zones, Zogan runs in **simulation mode** (fake elephant GPS, for d
 zogan simulate
 ```
 
+## Mounting the camera
+
+A quick checklist for the site; the model only sees what the camera is pointed at.
+
+- **Aim at where elephants come out:** the forest edge, a known crossing, the path to the fields, not the open
+  sky or the village. Draw the zones on that view afterwards.
+- **High and out of reach:** elephants pull down poles, wires and boxes they can reach with their trunk. Mount
+  well above that (a tall pole, a building, a watchtower) and run the cable out of reach too.
+- **Big enough in the frame:** an elephant at the distance you care about should be clearly visible, not a few
+  pixels. Check by running `zogan detect` on a frame from the camera with a known object (a person, a cow) at that
+  distance.
+- **No sun in the lens:** avoid facing due east or west (sunrise and sunset glare); use a sunshade.
+- **Little moving clutter:** branches and tall grass close to the lens move in the wind and hide the view; trim them.
+- **Weather and power:** an outdoor-rated (IP66) camera, cables sealed against rain, and power that survives cuts
+  (UPS or solar with battery, see [DEPLOY.md](DEPLOY.md)). Clean the lens regularly: dust and spider webs build up.
+- **Night:** an ordinary camera sees nothing at night, and IR night vision is untested with the model. Plan for
+  daytime coverage only until IR or thermal is validated ([roadmap](ROADMAP.md)).
+- **Then test:** record a few minutes of the real view and run `zogan run --source clip.mp4` before relying on it.
+
+## Two cameras at one site
+
+Each camera is its own `zogan run`. Only one program may use the Telegram bot token, and each needs its own
+`logs/` folder (alerts, delivery queue and clips are written relative to the working folder). Run the second
+camera from its own folder with its own device file:
+
+```yaml
+# /opt/zogan-cam2/device.yaml   (run from /opt/zogan-cam2 with ZOGAN_DEVICE_CONFIG=/opt/zogan-cam2/device.yaml)
+DEVICE_ID: zogan-cam-02
+TELEGRAM_BOT_ENABLED: false          # camera 1 runs the bot; camera 2 still sends its alerts
+TELEGRAM_BUTTONS: false              # button presses would reach camera 1's bot, not this one
+ALERT_ESCALATE_AFTER_SECONDS: 0      # without buttons nobody can acknowledge, so no escalation
+```
+
+Draw camera 2's zones with the same file (`ZOGAN_DEVICE_CONFIG` set, `zogan zones --source ...`). Camera 2's
+alerts have no Acknowledge button, and `/status` and `/history` in the bot show camera 1 only. One bot for many
+cameras is on the [roadmap](ROADMAP.md) (Track G).
+
 ## Weather and visibility
 
 Code cannot see through fog, and neither can the camera. The danger is silence: in fog, dust or heavy rain the

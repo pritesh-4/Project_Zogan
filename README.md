@@ -42,7 +42,7 @@ and cannot know.
 |:--|:--|
 | 🎯 **Detections you can trust** | YOLO plus a 5-frame confirmation, so one bad frame never wakes a village |
 | 🧭 **Real risk, not GPS theatre** | Draw VILLAGE / BUFFER / FOREST zones on the camera's own image; risk comes from where the elephant actually stands |
-| 📣 **Alerts people act on** | Telegram bot with photo, video clip and an Acknowledge button · ntfy push · SMS and voice calls for basic phones · webhook (JSON or CAP 1.2) |
+| 📣 **Alerts people act on** | Telegram bot with photo, video clip and an Acknowledge button · ntfy push · SMS and voice calls for basic phones · webhook (JSON or CAP 1.2) · local siren or light through a relay |
 | 🔁 **Incidents, not spam** | ALERT → UPDATE → REMINDER → ALL CLEAR, and an escalation if nobody responds in 5 minutes |
 | 🌫️ **Knows when it's blind** | Detects fog, dust, darkness, a blocked or knocked camera, and won't say ALL CLEAR while it can't see |
 | 🔌 **Runs unattended** | One process on a laptop or Raspberry Pi; systemd watchdog or Windows Task Scheduler; alerts queued for 6 h when offline |
@@ -129,7 +129,8 @@ on night, thermal, Asian elephants or field camera footage**: that is the next m
 | Elephant GPS | ❌ **Simulated**, demo mode only. A camera cannot know an elephant's coordinates |
 | Risk score | ⚠️ **Rule-based heuristic** (zone, approach, group size, persistence), not a validated model of elephant behaviour |
 | Telegram bot and alert log | ✅ **Real**, tested end to end |
-| ntfy, SMS, voice, webhook | ⚠️ **Real code, tested against fake servers only** |
+| ntfy, SMS, voice, webhook, local alarm | ⚠️ **Real code, tested against fake servers only** |
+| Night | ❌ **Not covered.** An RGB camera reports BLIND in the dark; the model was never tested on IR night-vision footage. Most crop raids happen at night |
 | Camera visibility (fog, dust, dark, blocked, moved, frozen) | ✅ **Real measurements**; dark and blur thresholds measured on synthetic weather; misses heavy rain, snow and compression |
 
 > **Zogan is a research prototype, not a certified safety system.** Treat its alerts as an extra pair of eyes,

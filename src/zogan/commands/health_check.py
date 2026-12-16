@@ -12,6 +12,7 @@ Usage:
 """
 
 import sys
+import time
 from pathlib import Path
 
 # Ensure UTF-8 output on Windows
@@ -158,6 +159,19 @@ def check_health_monitor() -> str:
         return f"ERROR ({e})"
 
 
+def check_clock() -> str:
+    """A wrong clock (no RTC after a power cut) stamps alerts with the wrong time."""
+    from datetime import datetime, timezone
+
+    from zogan.monitoring.health import clock_problem
+
+    now = time.time()
+    problem = clock_problem(now)
+    if problem:
+        return f"WRONG ({problem}; enable time sync, see docs/DEPLOY.md)"
+    return f"OK ({datetime.fromtimestamp(now, timezone.utc):%Y-%m-%d %H:%M} UTC)"
+
+
 def check_offline_queue() -> str:
     try:
         from zogan import config
@@ -180,6 +194,7 @@ def run_health_check() -> bool:
 
     checks = [
         ("Python", check_python),
+        ("Clock", check_clock),
         ("OpenCV", check_opencv),
         ("Ultralytics", check_ultralytics),
         ("PyTorch", check_torch),
