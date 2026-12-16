@@ -6,37 +6,9 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 
 ## [Unreleased]
 
-### Changed
-- Code moved into an installable package, `src/zogan/`. Install with `pip install -e .`.
-- One `zogan` command replaces the individual scripts: `zogan run`, `detect`, `zones`, `bot`, `health`, `simulate`,
-  `train`, `evaluate` and more (`zogan` alone lists them). `python scripts/run_camera.py` becomes `zogan run`.
-- `deploy/zogan.service` and `deploy/install_windows_task.ps1` start `zogan run`.
-- README rewritten as an overview; the full Telegram, camera, deployment, configuration and model guides moved to `docs/`.
-- Tests renamed by what they cover (`test_phase7.py` → `test_risk_engine.py`, and so on).
+## [0.9.0] - 2026-12-16
 
-### Added
-- Alert channel plugin interface: `Channel`, `FunctionChannel`, `register_channel()`, and discovery of third-party
-  channels through the `zogan.channels` entry point group.
-- `$ZOGAN_HOME` to choose the project folder for `config/device.yaml` and model weights; default weights are now
-  found (and still SHA-256 checked) when Zogan is started from another folder.
-- Code of Conduct, security policy, issue and pull request templates.
-
-### Fixed
-- Error text kept by the health monitor no longer stores Telegram bot tokens, URL passwords (for example RTSP
-  camera logins), `Authorization` headers or `token=` / `"password": "…"`-style secrets. An unquoted secret value is
-  removed up to the next `,` `;` `&` or the end of the line, because nothing marks where a multi-word value ends.
-- Alert delivery health returns to HEALTHY once the offline queue is delivered, instead of staying DEGRADED.
-- A failed dead-man's-switch ping is retried after `HEARTBEAT_RETRY_SECONDS` (60 s), not a full interval later.
-- The dataset validator reports, instead of crashing on, image folders outside the dataset root and list-valued
-  splits in `data.yaml`, and reads a `manifest.csv` saved with a byte-order mark (Excel).
-- `--min-risk` now means "this level or higher": CRITICAL no longer lets HIGH through, and LOW no longer drops MEDIUM.
-- A single-frame detection capped to a lower level also gets a score inside that level.
-- `telegram_sent` in a dispatch result describes the operator chat, not whichever subscriber was sent last.
-- An empty split path in `data.yaml` is a validation error instead of meaning the dataset folder itself.
-- A subscriber is unlinked only when Telegram answers HTTP 403 (blocked or removed), not when "403" appears
-  anywhere in an error message.
-
-## [0.9.0] - 2026-12-15
+First tagged release.
 
 ### Added
 - `elephant_v2` detector (YOLO26n on the African Wildlife dataset) as the default, pinned by SHA-256; `elephant_v3` as a candidate.
@@ -52,13 +24,42 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - Synthetic weather corruptions and a weather robustness benchmark.
 - Unattended running: systemd unit with watchdog, Windows Task Scheduler installer.
 - Dataset tooling: frame extraction, auto-labelling, a spec-driven dataset builder with per-source licenses, per-domain evaluation, Colab notebook.
+- Alert channel plugin interface: `Channel`, `FunctionChannel`, `register_channel()`, and discovery of third-party
+  channels through the `zogan.channels` entry point group.
+- `$ZOGAN_HOME` to choose the project folder for `config/device.yaml` and model weights; default weights are now
+  found (and still SHA-256 checked) when Zogan is started from another folder.
+- Code of Conduct, security policy, issue and pull request templates.
+- Citation file (`CITATION.cff`), mascot, README banner and brand guide (`docs/BRAND.md`).
+- Credits in `NOTICE` for the pretrained YOLO26n weights and the African Wildlife and NESTLER datasets.
 
 ### Changed
+- Code moved into an installable package, `src/zogan/`. Install with `pip install -e .`.
+- One `zogan` command replaces the individual scripts: `zogan run`, `detect`, `zones`, `bot`, `health`, `simulate`,
+  `train`, `evaluate` and more (`zogan` alone lists them). `python scripts/run_camera.py` becomes `zogan run`.
+- `deploy/zogan.service` and `deploy/install_windows_task.ps1` start `zogan run`.
+- README rewritten as an overview; the full Telegram, camera, deployment, configuration and model guides moved to `docs/`.
+- Tests renamed by what they cover (`test_phase7.py` → `test_risk_engine.py`, and so on).
 - Code licensed under Apache-2.0 (Ultralytics backend and trained weights remain AGPL-3.0; see NOTICE).
 - Taxonomy is elephant-only; look-alike animals are kept as background negatives.
+
+### Fixed
+- Error text kept by the health monitor no longer stores Telegram bot tokens, URL passwords (for example RTSP
+  camera logins), `Authorization` headers or `token=` / `"password": "…"`-style secrets. An unquoted secret value is
+  removed up to the next `,` `;` `&` or the end of the line, because nothing marks where a multi-word value ends.
+- Alert delivery health returns to HEALTHY once the offline queue is delivered, instead of staying DEGRADED.
+- A failed dead-man's-switch ping is retried after `HEARTBEAT_RETRY_SECONDS` (60 s), not a full interval later.
+- The dataset validator reports, instead of crashing on, image folders outside the dataset root and list-valued
+  splits in `data.yaml`, and reads a `manifest.csv` saved with a byte-order mark (Excel).
+- `--min-risk` now means "this level or higher": CRITICAL no longer lets HIGH through, and LOW no longer drops MEDIUM.
+- A single-frame detection capped to a lower level also gets a score inside that level.
+- `telegram_sent` in a dispatch result describes the operator chat, not whichever subscriber was sent last.
+- An empty split path in `data.yaml` is a validation error instead of meaning the dataset folder itself.
+- A subscriber is unlinked only when Telegram answers HTTP 403 (blocked or removed), not when "403" appears
+  anywhere in an error message.
+- A plugin channel that raises while listing recipients no longer stops the channels routed after it.
 
 ### Removed
 - `elephant_v1` model and its dataset.
 
 [Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v0.9.0...HEAD
-[0.9.0]: https://github.com/pritesh-4/Project_Zogan/commits/main
+[0.9.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v0.9.0
