@@ -79,6 +79,7 @@ class AlertEvent:
         incident_id: Optional[str] = None,
         sequence: Optional[int] = None,
         message: Optional[str] = None,
+        place: Optional[str] = None,
         extra: Optional[Dict[str, Any]] = None,
     ):
         self.event_id: str = event_id or f"zogan-{uuid.uuid4().hex[:12]}"
@@ -128,6 +129,7 @@ class AlertEvent:
         self.incident_id: Optional[str] = str(incident_id) if incident_id is not None else None
         self.sequence: Optional[int] = int(sequence) if sequence is not None else None
         self.message: Optional[str] = str(message) if message is not None else None  # ALL_CLEAR / SYSTEM text
+        self.place: Optional[str] = str(place) if place else None  # local name of the image zone ("school path")
         self.extra: Dict[str, Any] = extra or {}
 
     @property
@@ -201,6 +203,7 @@ class AlertEvent:
             "incident_id": self.incident_id,
             "sequence": self.sequence,
             "message": self.message,
+            "place": self.place,
         }
 
         if exclude_none:
@@ -251,6 +254,7 @@ class AlertEvent:
             incident_id=data.get("incident_id"),
             sequence=data.get("sequence"),
             message=data.get("message"),
+            place=data.get("place"),
         )
 
     def __repr__(self) -> str:
@@ -286,6 +290,7 @@ def create_alert_event(
     kind: Optional[str] = None,
     incident_id: Optional[str] = None,
     sequence: Optional[int] = None,
+    place: Optional[str] = None,
 ) -> AlertEvent:
     """
     Factory function to construct an AlertEvent from detection, tracking,
@@ -318,6 +323,7 @@ def create_alert_event(
         alert_level = risk_info.get("risk_level") or risk_info.get("alert_level")
         risk_score = risk_info.get("risk_score")
         zone = risk_info.get("zone")
+        place = place or risk_info.get("place")
         distance_m = risk_info.get("distance_to_protected_m")
         # Prefer geographic approach trend if available
         trend = risk_info.get("trend")
@@ -378,6 +384,7 @@ def create_alert_event(
         kind=kind,
         incident_id=incident_id,
         sequence=sequence,
+        place=place,
     )
 
 

@@ -114,7 +114,8 @@ EXOTEL_API_HOST: str = "api.in.exotel.com"
 EXOTEL_SMS_FROM: str = ""
 EXOTEL_DLT_ENTITY_ID: str = ""
 EXOTEL_DLT_TEMPLATE_ID: str = ""
-ALERT_SMS_TEMPLATE: str = "ZOGAN {kind}: elephant {level} at {site} cam {camera}, {time}. {action}"
+# {place} is the image zone's local name ("school path"), or "cam <camera>" when the zone has no name.
+ALERT_SMS_TEMPLATE: str = "ZOGAN {kind}: elephant {level} near {place}, {site}, {time}. {action}"
 ALERT_SMS_RECIPIENTS: list = []
 EXOTEL_CALLER_ID: str = ""
 EXOTEL_VOICE_FLOW_URL: str = ""  # Exotel call flow playing a recorded warning in the local language

@@ -20,6 +20,7 @@ A sighting before the quiet period ends continues the same incident, so an eleph
 
 Every message names the place and the time:
 - the camera (`DEVICE_ID`) and site (`SITE_NAME`);
+- the zone's local name when you gave one in `zogan zones` (`Place: school path`);
 - local time (`ALERT_UTC_OFFSET_MINUTES`, IST by default);
 - optionally a map link to the camera's surveyed position (`SITE_MAP_URL`).
 
@@ -123,9 +124,9 @@ Indian commercial SMS needs **TRAI DLT registration**. Plan for weeks, and an In
 1. Register the entity on a DLT portal (operator portals such as Jio, Airtel, Vi). You receive a **Principal Entity ID**.
 2. Register a 6-letter **sender ID / header** (e.g. `ZOGANA`) for transactional or service messages.
 3. Register the **message template**. The text sent must match it exactly, with variables where the template has them. The default is:
-   `ZOGAN {kind}: elephant {level} at {site} cam {camera}, {time}. {action}`.
+   `ZOGAN {kind}: elephant {level} near {place}, {site}, {time}. {action}`.
    Register your own wording, including in the local language, and put the identical text in `ALERT_SMS_TEMPLATE`. Placeholders available:
-   - `{kind}`, `{level}`, `{site}`, `{camera}`;
+   - `{kind}`, `{level}`, `{site}`, `{camera}`, `{place}` (the zone's local name from `zogan zones`, or `cam <camera>`);
    - `{time}`, `{action}`, `{delayed}`, `{incident}`.
 4. In Exotel, link the DLT entity and template, then fill in the settings:
    - `.env`: `EXOTEL_SID`, `EXOTEL_API_KEY`, `EXOTEL_API_TOKEN`;

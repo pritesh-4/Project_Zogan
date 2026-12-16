@@ -9,7 +9,8 @@ save them as IMAGE_ZONES in the per-device config.
 Controls (in the window):
     left click   add a point to the current zone
     v / b / f    current zone type: VILLAGE (protected) / BUFFER (warning) / FOREST (monitoring)
-    Enter        close the current zone (needs 3+ points)
+    Enter        close the current zone (needs 3+ points); the terminal then asks for a local name
+                 ("school path") that alerts will show; Enter there keeps the automatic name
     u            undo the last point          d   delete the last closed zone
     s            save and quit                q   quit without saving
 
@@ -101,7 +102,11 @@ def main(argv=None) -> int:
         if key in TYPE_KEYS:
             zone_type = TYPE_KEYS[key]
         elif key == 13 and len(current) >= 3:  # Enter
-            entries.append(to_entry(current, zone_type, len(entries), w, h))
+            entry = to_entry(current, zone_type, len(entries), w, h)
+            # The window freezes while the terminal waits; that is fine for a one-off setup tool.
+            name = input(f"Name for this {zone_type} zone as people say it (e.g. school path), Enter to skip: ").strip()
+            entry["name"] = name or entry["name"]
+            entries.append(entry)
             current.clear()
         elif key == ord("u") and current:
             current.pop()

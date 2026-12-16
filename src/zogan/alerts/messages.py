@@ -125,6 +125,8 @@ def render_long(event: Union[AlertEvent, Dict[str, Any]], now: Optional[float] =
             blocks.append("\n".join(track_lines))
 
         geo_lines = []
+        if "place" in data:
+            geo_lines.append(f"Place: {data['place']}")
         if "zone" in data:
             geo_lines.append(f"Zone: {data['zone']}")
         if "distance_m" in data:
@@ -168,6 +170,7 @@ def render_sms(event: Union[AlertEvent, Dict[str, Any]], now: Optional[float] = 
         level=data.get("risk_level", ""),
         site=config.SITE_NAME or "-",
         camera=data.get("camera_id", ""),
+        place=data.get("place") or f"cam {data.get('camera_id', '')}".strip(),
         time=(local_time(dt, with_date=False) if dt else display_time(data.get("timestamp")) or ""),
         action=data.get("message") or SMS_ACTIONS.get(kind, SMS_DEFAULT_ACTION),
         delayed="DELAYED " if note else "",

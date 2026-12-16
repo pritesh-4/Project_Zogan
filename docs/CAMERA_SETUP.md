@@ -16,6 +16,8 @@ zogan zones --source rtsp://...    # or a video file or photo from that camera
 
 Click points around each area, press `v` / `b` / `f` for VILLAGE / BUFFER / FOREST, Enter to close a zone, `s` to save into `config/device.yaml`. The elephant's zone is where the bottom of its box stands.
 
+After Enter, the terminal asks for the zone's name as people there say it ("school path", "temple tank"). Alerts and SMS then say "near school path" instead of only the zone type. Press Enter to skip; unnamed zones show the camera instead.
+
 Saving also stores the frame as the camera's **reference view** (`config/reference_<DEVICE_ID>.jpg`). The visibility
 monitor compares the live view against it: fog and blur are judged against this scene's own clear picture, and if
 the camera gets knocked off its aim you are told that the drawn zones no longer match.

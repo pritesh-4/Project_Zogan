@@ -283,7 +283,9 @@ def test_message_has_identity_local_time_and_delay_note(monkeypatch):
 def test_sms_fills_template_and_fits_one_sms(monkeypatch):
     monkeypatch.setattr(config, "SITE_NAME", "Valparai east")
     sms = render_sms(_event("CRITICAL"), now=T0)
-    assert sms == "ZOGAN ALERT: elephant CRITICAL at Valparai east cam cam-test, 14:30 IST. Stay indoors and keep away."
+    assert (
+        sms == "ZOGAN ALERT: elephant CRITICAL near cam cam-test, Valparai east, 14:30 IST. Stay indoors and keep away."
+    )
     assert len(sms) <= 160
     monkeypatch.setattr(config, "ALERT_SMS_TEMPLATE", "{unknown}Elephant at {site}")
     assert render_sms(_event()) == "Elephant at Valparai east"  # unknown placeholders never break an alert

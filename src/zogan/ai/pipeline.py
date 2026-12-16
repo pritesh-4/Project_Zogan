@@ -30,7 +30,7 @@ from zogan.ai.geofence import (
     create_default_zones,
     get_distance_to_protected_zone,
 )
-from zogan.ai.image_zones import classify, distance_to_protected, foot_point, load_image_zones
+from zogan.ai.image_zones import classify, distance_to_protected, foot_point, load_image_zones, place_name
 from zogan.ai.latest_frame import open_capture
 from zogan.ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud, draw_zones
 from zogan.ai.risk_engine import (
@@ -674,12 +674,13 @@ class Pipeline:
             return
 
         if self.image_zones and frame_shape is not None:
-            zone, dist, trend = self._locate_in_image(active_tracks, frame_shape)
+            zone, dist, trend, place = self._locate_in_image(active_tracks, frame_shape)
         elif self.sim_mode:
             lat, lon = self.sim_coords.update()
             zone = classify_zone(lat, lon, self.zones)
             dist = get_distance_to_protected_zone(lat, lon, self.zones)
             trend = self.trend_tracker.add_observation(dist)
+            place = None
         else:
             return  # no zones and no simulation: detection and clips only, no risk or alerts
 
@@ -716,7 +717,7 @@ class Pipeline:
             trigger_alert(
                 max_conf,
                 tracked_info=[{"id": t.track_id, "conf": t.confidence, "movement": t.movement} for t in active_tracks],
-                risk_info={**assessment.to_dict(), "geo_mode": self.geo_mode},
+                risk_info={**assessment.to_dict(), "geo_mode": self.geo_mode, "place": place},
                 health_monitor=self.health,
                 async_delivery=True,
                 clip=self.clips.current if self.clips is not None else None,
@@ -729,7 +730,7 @@ class Pipeline:
             self.alerts_dispatched += 1
 
     def _locate_in_image(self, tracks, frame_shape):
-        """Zone, metre distance (inf: not measured without ground calibration) and trend from image zones."""
+        """Zone, metre distance (inf: not measured without ground calibration), trend and place name from image zones."""
         h, w = frame_shape[:2]
         feet = [foot_point(t.bbox, w, h) for t in tracks]
         found = {classify(p, self.image_zones) for p in feet}
@@ -738,7 +739,7 @@ class Pipeline:
         # with roadmap Track I (trajectory-aware risk).
         image_dist = min(distance_to_protected(p, self.image_zones, w, h) for p in feet)
         trend = TREND_UNKNOWN if math.isinf(image_dist) else self.image_trend.add_observation(image_dist)
-        return zone, float("inf"), trend
+        return zone, float("inf"), trend, place_name(feet, self.image_zones)
 
     def _update_event_cleared(self, now: float) -> None:
         transition = self.event_manager.update(elephant_detected=False, current_time=now)

@@ -14,6 +14,7 @@ never the metre-based proximity rules.
 """
 
 import math
+import re
 from dataclasses import dataclass
 from typing import Iterable, List, Optional, Sequence, Tuple
 
@@ -80,6 +81,17 @@ def load_image_zones(entries: Optional[Iterable[dict]]) -> List[ImageZone]:
             raise ValueError(f"IMAGE_ZONES[{i}] coordinates must be normalized to 0–1 (fractions of width/height)")
         zones.append(ImageZone(str(entry.get("name") or f"{zone_type.lower()}_{i}"), zone_type, polygon))
     return zones
+
+
+_AUTO_NAME = re.compile(r"(forest|buffer|village|outside)_\d+")
+
+
+def place_name(points: Sequence[Point], zones: Sequence[ImageZone]) -> Optional[str]:
+    """Name of the most severe zone containing any point, for alerts ("school path"); None for auto names."""
+    inside = sorted(
+        (z for z in zones if any(z.contains(p) for p in points)), key=lambda z: ZONE_PRIORITY_ORDER.index(z.zone_type)
+    )
+    return next((z.name for z in inside if not _AUTO_NAME.fullmatch(z.name.lower())), None)
 
 
 def foot_point(bbox: Sequence[float], width: int, height: int) -> Point:
