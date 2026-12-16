@@ -220,7 +220,7 @@ The Phase 9 test suite (`tests/test_offline_recovery.py`) validates all 20 requi
 19. `test_19_no_false_low_risk_after_detector_failure`: Safe failure semantics.
 20. `test_20_detection_pipeline_continues_while_remote_delivery_fails`: Non-blocking async dispatch.
 
-Total automated test suite: **144 tests passing**.
+Run the whole suite with `pytest`.
 
 ---
 

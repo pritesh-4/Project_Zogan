@@ -10,5 +10,14 @@ Third-party components keep their own licenses. In particular:
   is that models trained with it are covered by AGPL-3.0 too, so deployments that use the
   YOLO backend or YOLO-trained weights (such as models/elephant_v2) must meet
   AGPL-3.0 or hold an Ultralytics Enterprise license.
+- models/yolo26n.pt is Ultralytics' pretrained YOLO26n (COCO) model, redistributed
+  unchanged under AGPL-3.0. models/elephant_v2 and models/elephant_v3 were trained
+  from it with Ultralytics and are AGPL-3.0 too.
+- African Wildlife dataset, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/):
+  original dataset by Bianca Ferreira
+  (https://www.kaggle.com/datasets/biancaferreira/african-wildlife), adapted by
+  Ultralytics. Used to train elephant_v2; tests/fixtures/elephant.jpg comes from it.
+- NESTLER Wild Animal Recognition Video Dataset, CC BY 4.0: credit "NESTLER project,
+  Zenodo doi:10.5281/zenodo.17036940". Used to train elephant_v3.
 - Training data keeps the license recorded in each dataset spec
   (datasets/specs/) and in each model card (models/*/README.md).

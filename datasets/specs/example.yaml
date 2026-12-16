@@ -1,7 +1,7 @@
 # =============================================================================
 # 🐘 PROJECT ZOGAN — DATASET SPEC (EXAMPLE)
 # =============================================================================
-# Build:  python ai/data/build_dataset.py datasets/specs/example.yaml --out /content/datasets/zogan_v2
+# Build:  zogan build-dataset datasets/specs/example.yaml --out /content/datasets/zogan_v2
 #
 # Each source is a folder of images + YOLO labels (labels/ mirrors images/) with
 # class names in data.yaml or classes.txt. The Zogan taxonomy has one class,

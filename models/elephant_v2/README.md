@@ -1,6 +1,6 @@
 # elephant_v2 (default model)
 
-YOLO26n trained in Colab on the full Ultralytics African Wildlife dataset (CC-BY-4.0), 2026-12-14.
+YOLO26n trained in Colab on the full Ultralytics African Wildlife dataset (CC BY 4.0; original dataset by Bianca Ferreira), 2026-12-14.
 
 License: trained with Ultralytics (AGPL-3.0), which Ultralytics treats as covering trained weights, so these weights are not covered by the repo's Apache-2.0 license. See [NOTICE](../../NOTICE).
 

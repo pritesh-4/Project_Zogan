@@ -8,7 +8,6 @@ available and correctly configured. Reports REAL states — no fake "OK".
 
 Usage:
     zogan health
-    python -m scripts.health_check
 =============================================================================
 """
 

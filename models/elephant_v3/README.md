@@ -27,7 +27,7 @@ doi:10.5281/zenodo.17036940" when redistributing data or describing the model.
 Part used: `Elephants-Gorillas-Kobs_Detection_Dataset.zip` (extracted video frames with
 bounding boxes), elephant boxes only. Still unconfirmed: whether gorilla and kob frames were
 kept as background or dropped, and whether other data was mixed in. The test split has 104
-elephant boxes, the same as the African Wildlife test set (CC BY 4.0), which suggests it was. The dataset was built outside `ai/data/build_dataset.py`, so
+elephant boxes, the same as the African Wildlife test set (CC BY 4.0), which suggests it was. The dataset was built outside `zogan build-dataset`, so
 there is no manifest or split-by-video check. All elephants are African: no Asian elephants.
 
 Test split: precision 0.95, recall 0.86, mAP50 0.96, mAP50-95 0.75 (about 104 boxes).
@@ -47,6 +47,6 @@ Small test (one photo set, six short videos, frame-level only): treat as a trend
 
 ## Next
 
-Retrain on a dataset built with `ai/data/build_dataset.py` from `datasets/specs/zogan_v2.yaml`
+Retrain on a dataset built with `zogan build-dataset` from `datasets/specs/zogan_v2.yaml`
 plus the video frames, so cattle and people are background negatives and every source has
 a license. Then rerun this comparison.

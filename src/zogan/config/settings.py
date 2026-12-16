@@ -290,7 +290,7 @@ HEARTBEAT_RETRY_SECONDS: float = 60.0  # After a failed ping, try again this soo
 # like "no elephant". The monitor marks the view CLEAR / POOR / BLIND; BLIND tells operators (SYSTEM message),
 # makes health DEGRADED and holds the ALL CLEAR. Contrast/sharpness thresholds are ratios to the reference view
 # (VISIBILITY_REFERENCE_IMAGE, saved by src/zogan/commands/draw_zones.py); the ABS_ ones apply without a reference.
-# Values from src/zogan/ai/weather_benchmark.py on elephant_v2 (models/elephant_v2/README.md, "Weather robustness").
+# Untested starting values: run `zogan weather-benchmark` to measure them, and tune per site from field footage.
 VISIBILITY_ENABLED: bool = True
 VISIBILITY_CHECK_SECONDS: float = 2.0  # Sample interval
 VISIBILITY_SUSTAIN_SECONDS: float = 120.0  # A condition must hold this long before the state changes

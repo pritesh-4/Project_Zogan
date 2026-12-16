@@ -7,8 +7,8 @@ writes a manifest so every frame stays tied to its source video. Datasets are
 later split by that video (`group`), never by frame.
 
 Usage:
-    python ai/data/extract_frames.py VIDEO_OR_DIR [...] --out frames/ --fps 1
-    python ai/data/extract_frames.py clips/ --out frames/ --domain thermal --source drone
+    zogan extract-frames VIDEO_OR_DIR [...] --out frames/ --fps 1
+    zogan extract-frames clips/ --out frames/ --domain thermal --source drone
 """
 
 import argparse

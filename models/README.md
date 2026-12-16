@@ -17,7 +17,7 @@ models/
     └── train_data.yaml    # Colab training config, record only
 ```
 
-The active model is set by `CUSTOM_MODEL_PATH` in `config/settings.py` (currently `models/elephant_v2/best.pt`).
+The active model is set by `CUSTOM_MODEL_PATH` in `src/zogan/config/settings.py` (currently `models/elephant_v2/best.pt`).
 A candidate becomes active only if it beats the active model on every comparison test.
 
 The active weights are pinned by `CUSTOM_MODEL_SHA256` (SHA-256 of `elephant_v2/best.pt`). If the file at
@@ -27,7 +27,7 @@ model that produced it (name and first 12 hex characters of the hash). To promot
 together:
 
 ```bash
-python -c "from ai.model_manager import file_sha256; print(file_sha256('models/elephant_vN/best.pt'))"
+python -c "from zogan.ai.model_manager import file_sha256; print(file_sha256('models/elephant_vN/best.pt'))"
 ```
 
 All weights here were trained with Ultralytics and are AGPL-3.0, unlike the repo's Apache-2.0 code (see [NOTICE](../NOTICE)).
@@ -53,10 +53,10 @@ Details and comparison: [elephant_v3/README.md](elephant_v3/README.md).
 
 ---
 
-## 🔄 How to Switch Models in `scripts/run_camera.py`
+## 🔄 How to Switch Models
 
 ### Option A: Configuration (Code or Device File)
-In [`config/settings.py`](../config/settings.py), or per device in `config/device.yaml`:
+In [`settings.py`](../src/zogan/config/settings.py), or per device in `config/device.yaml`:
 ```python
 # Active custom model
 CUSTOM_MODEL_PATH = "models/elephant_v2/best.pt"
@@ -68,13 +68,13 @@ USE_CUSTOM_MODEL = False
 ### Option B: Command-Line Flag (CLI)
 ```powershell
 # Run with the active custom model (default)
-python scripts/run_camera.py
+zogan run
 
 # Try the candidate without changing config
-python scripts/run_camera.py --model models/elephant_v3/best.pt
+zogan run --model models/elephant_v3/best.pt
 
 # Force fallback to pretrained model
-python scripts/run_camera.py --pretrained
+zogan run --pretrained
 ```
 
 ---

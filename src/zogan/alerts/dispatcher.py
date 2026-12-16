@@ -181,7 +181,15 @@ def _execute_remote_attempt(
                 result["telegram_status"] = "disabled"
             continue
 
-        for recipient in _recipients(channel, alert_obj):
+        try:
+            recipients = _recipients(channel, alert_obj)
+        except Exception as e:  # a broken plugin channel must not stop the ones routed after it
+            channels[channel] = "failed"
+            last_error = f"{channel}: {e}"
+            outcomes.append(DELIVERY_FAILED)
+            continue
+
+        for recipient in recipients:
             label = channel if recipient is None else f"{channel}:{recipient}"
             crashed = False
             if channel == "telegram":

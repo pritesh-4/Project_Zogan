@@ -78,7 +78,7 @@ division or NGO) for footage and the pilot.
 | F. Edge runtime | TensorRT / Hailo export + FPS/latency/power benchmark that decides Jetson Orin Nano vs Pi 5 + Hailo-8 | To do |
 | F | Night via thermal; PIR/seismic wake for power saving | To do |
 | F | Know when the camera can't see: visibility monitor (fog/dust, dark, blur, blocked, moved, frozen), operators told, no ALL CLEAR while blind (`src/zogan/ai/visibility.py`) | Done |
-| F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`src/zogan/ai/weather_benchmark.py`), results in the model card | Done |
+| F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`src/zogan/ai/weather_benchmark.py`); tool built, full run and measured visibility thresholds still to do | In progress |
 | F | Weather-augmented retrain (the same corruptions in `build_dataset.py`), and dehaze/low-light enhancement only where the benchmark shows a gain | To do |
 | F | Start on boot and restart: systemd service with watchdog (`deploy/zogan.service`, `src/zogan/monitoring/watchdog.py`), Windows Task Scheduler installer | Done |
 | F | Signed OTA model updates with rollback, disk/thermal/power health, log rotation | To do |

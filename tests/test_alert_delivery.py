@@ -414,6 +414,21 @@ def test_a_registered_channel_receives_routed_alerts(env, monkeypatch):
     assert res["channels"]["pager:ranger-1"] == "sent"
 
 
+def test_a_channel_whose_recipients_crash_does_not_stop_the_next_one(env, monkeypatch):
+    def boom():
+        raise RuntimeError("no address book")
+
+    pager = _Pager()
+    monkeypatch.setattr(channels, "CHANNELS", dict(channels.CHANNELS))
+    monkeypatch.setattr(dispatcher, "CHANNELS", channels.CHANNELS)
+    channels.register_channel(channels.FunctionChannel("broken", lambda: True, lambda *a, **k: {}, boom))
+    channels.register_channel(pager)
+    monkeypatch.setattr(config, "ALERT_ROUTES", {"CRITICAL": ["broken", "pager"]})
+    res = dispatch_alert(_event("CRITICAL"), queue=env, verbose=False)
+    assert res["channels"]["broken"] == "failed"
+    assert pager.sent == [("CRITICAL", "ranger-1")]
+
+
 def test_register_channel_rejects_duplicates_and_non_channels(monkeypatch):
     monkeypatch.setattr(channels, "CHANNELS", dict(channels.CHANNELS))
     with pytest.raises(ValueError):

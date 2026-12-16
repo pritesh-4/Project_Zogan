@@ -118,15 +118,16 @@ the raw frame every `VISIBILITY_CHECK_SECONDS` (2 s) on a 320-px grayscale copy 
   `VISIBILITY_REFERENCE_IMAGE`. Contrast and sharpness differ per scene, so they are judged as ratios to that
   scene; without a reference the absolute values apply. A big animal close to the camera lowers the match but
   shows no shift, so it does not count as MOVED (tested).
+- **The reason is a hint.** It depends on the scene: fog over a high-contrast scene (dark shapes against bright sky) can
+  be reported as `BLUR` rather than `HAZE`. Trust POOR / BLIND more than the label.
 - **Hysteresis.** A state or reason must hold for `VISIBILITY_SUSTAIN_SECONDS` (120 s) before it takes effect.
 - **Effects.** POOR or BLIND makes overall health `DEGRADED` (never `OFFLINE`: the camera works) and adds a reason;
   `HealthSnapshot.visibility_status` carries the state. BLIND messages the operators and holds the ALL CLEAR
   (see [ALERTING.md](ALERTING.md#when-the-camera-cant-see)).
-- **Where the thresholds come from.** `src/zogan/ai/weather_benchmark.py` applies synthetic weather (`src/zogan/ai/weather.py`) to the
-  test set, records these metrics for each condition and suggests the levels at which the detector has lost 20 %
-  (POOR) and 50 % (BLIND) of the elephants it finds in clean images. Results:
-  [elephant_v2 model card](../models/elephant_v2/README.md#weather-robustness). Synthetic weather is an
-  approximation; tune per site from field footage.
+- **Where the thresholds come from.** They are untested starting values. `zogan weather-benchmark` applies synthetic
+  weather to a test set, records these metrics for each condition and suggests the levels at which the detector has
+  lost 20 % (POOR) and 50 % (BLIND) of the elephants it finds in clean images. No full run on `elephant_v2` has been
+  recorded yet. Synthetic weather is only an approximation; tune per site from field footage.
 
 ---
 

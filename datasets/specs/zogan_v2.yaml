@@ -2,7 +2,7 @@
 # 🐘 PROJECT ZOGAN — DATASET SPEC v2 (first real training set)
 # =============================================================================
 # Build (Colab):
-#   python ai/data/build_dataset.py datasets/specs/zogan_v2.yaml --out /content/datasets/zogan_v2
+#   zogan build-dataset datasets/specs/zogan_v2.yaml --out /content/datasets/zogan_v2
 # How to download each source: docs/DATASETS.md
 #
 # Every active source below is commercially usable (CC BY / CDLA-permissive).
@@ -19,7 +19,7 @@ splits:
 sources:
   # The taxonomy is elephant only: buffalo, rhino, zebra, people and cattle
   # boxes are dropped automatically and their images kept as background
-  # negatives (ai/data/taxonomy.py BACKGROUND_CLASSES).
+  # negatives (src/zogan/ai/data/taxonomy.py BACKGROUND_CLASSES).
 
   # 1,463 images, buffalo/elephant/rhino/zebra, daytime photos (~100 MB).
   # The current Ultralytics release is CC BY 4.0 (de-duplicated, crops grouped).
