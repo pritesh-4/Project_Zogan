@@ -104,6 +104,15 @@ def check_config() -> str:
             errors.append(f"ALERT_COOLDOWN_SECONDS={config.ALERT_COOLDOWN_SECONDS}")
         if config.VILLAGE_RADIUS_METERS <= 0:
             errors.append(f"VILLAGE_RADIUS_METERS={config.VILLAGE_RADIUS_METERS}")
+        # The same checks `zogan run` makes at startup, so a bad device.yaml shows here and not as a crash loop.
+        from zogan.ai.image_zones import load_image_zones
+        from zogan.alerts.channels import validate_routes
+
+        for check in (lambda: validate_routes(config.ALERT_ROUTES), lambda: load_image_zones(config.IMAGE_ZONES)):
+            try:
+                check()
+            except ValueError as e:
+                errors.append(str(e))
 
         if errors:
             return f"INVALID ({', '.join(errors)})"
@@ -123,12 +132,30 @@ def check_telegram() -> str:
         return f"ERROR ({e})"
 
 
-def check_gps() -> str:
+def check_zones() -> str:
     from zogan import config
 
+    if config.IMAGE_ZONES:
+        return f"OK ({len(config.IMAGE_ZONES)} drawn on the camera image)"
     if config.DEFAULT_SIMULATION_MODE:
-        return f"SIMULATION ({config.CAMERA_LATITUDE:.6f}, {config.CAMERA_LONGITUDE:.6f})"
-    return "UNAVAILABLE (no hardware GPS)"
+        return "SIMULATION (no zones drawn: demo GPS only; draw them with `zogan zones`)"
+    return "DISABLED (no zones and no simulation: no risk or alerts)"
+
+
+def check_channels() -> str:
+    """Which alert channels are set up, e.g. 'telegram, sms (phone), local'."""
+    from zogan import config
+    from zogan.alerts.channels import CHANNELS
+    from zogan.alerts.telegram import is_telegram_configured
+
+    ready = ["telegram"] if is_telegram_configured() else []
+    for name, channel in CHANNELS.items():
+        try:
+            if channel.is_configured():
+                ready.append(f"{name} (phone)" if name == "sms" and config.SMS_GATEWAY_URL else name)
+        except Exception as e:
+            ready.append(f"{name} (error: {e})")
+    return f"OK ({', '.join(ready)})" if ready else "DISABLED (alerts are only logged to logs/alerts.jsonl)"
 
 
 def check_risk_engine() -> str:
@@ -205,7 +232,8 @@ def run_health_check() -> bool:
         ("Health Monitor", check_health_monitor),
         ("Offline Queue", check_offline_queue),
         ("Telegram", check_telegram),
-        ("GPS", check_gps),
+        ("Zones", check_zones),
+        ("Channels", check_channels),
     ]
 
     all_ok = True

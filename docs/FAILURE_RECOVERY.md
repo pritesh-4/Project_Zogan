@@ -107,7 +107,7 @@ Remote alert delivery must **never** stall the video detection loop. Waiting 10 
 
 Zogan guarantees non-blocking operation via two mechanisms:
 1. **Fast Delivery Timeouts**: Synchronous network calls are capped at `ALERT_DELIVERY_TIMEOUT_SECONDS = 3.0`.
-2. **Asynchronous Dispatch Worker**: In `src/zogan/commands/run_camera.py`, alert dispatches use `async_delivery=True`, submitting remote network requests to a background `ThreadPoolExecutor`. The video frame capture and risk processing continue immediately without interruption.
+2. **Asynchronous Dispatch Worker**: In `src/zogan/ai/pipeline.py`, alert dispatches use `async_delivery=True`, submitting remote network requests to a background `ThreadPoolExecutor`. The video frame capture and risk processing continue immediately without interruption.
 3. **Background Delivery Worker**: `alerts.dispatcher.DeliveryWorker`, a thread started by `Pipeline.run()`, retries queued deliveries every `ALERT_RETRY_POLL_SECONDS` (5 s), independent of the video loop. Alerts therefore still go out when the link returns even if the camera has stalled. Its first pass at startup sends what a previous run left in the queue.
 4. **Bounded shutdown flush**: `Pipeline.close()` gives in-flight sends and ready retries up to `ALERT_SHUTDOWN_FLUSH_SECONDS` (10 s); whatever is still undelivered stays in the queue for the next start.
 5. **Heartbeat**: the worker pings `HEARTBEAT_URL` while the pipeline is not OFFLINE, so an external monitor notices a dead device (see [ALERTING.md](ALERTING.md)).
@@ -120,9 +120,9 @@ Live video capture is prone to temporary USB disconnections, network RTSP drops,
 
 1. **Failure Detection**: When `camera.read()` returns `False`, the stream is flagged.
 2. **Degraded State**: Health monitoring logs the drop and marks input status as `DEGRADED`.
-3. **Controlled Recovery Loop**: If `CAMERA_RECONNECT_ENABLED = True`, Zogan releases the handle and attempts reconnection up to `CAMERA_MAX_RECONNECT_ATTEMPTS = 3` times, waiting `CAMERA_RECONNECT_DELAY_SECONDS = 1.0` between attempts.
-4. **Recovery**: If the stream successfully yields a valid frame, camera health recovers to `ONLINE` and execution resumes seamlessly.
-5. **Safe Halting**: If all retries fail, input is marked `OFFLINE`, a critical notice is logged, and the application halts cleanly rather than hanging in an infinite busy-loop.
+3. **Recovery Loop**: If `CAMERA_RECONNECT_ENABLED = True`, Zogan releases the handle and reconnects, waiting `CAMERA_RECONNECT_DELAY_SECONDS` (1 s) and doubling the wait each attempt up to `CAMERA_RECONNECT_MAX_DELAY_SECONDS` (60 s). It keeps trying for as long as it takes (`CAMERA_MAX_RECONNECT_ATTEMPTS = 0`) and feeds the systemd watchdog while it waits. A camera that is down when Zogan starts is waited for the same way, with the bot and alert delivery already running.
+4. **Operators are told once**: when health turns OFFLINE, operators get one SYSTEM message, and a RECOVERED message once frames flow again. Restarting the program instead would reset the rate limit (one OFFLINE per restart) and never send RECOVERED, which is why the loop stays in the process.
+5. **Optional stop**: set `CAMERA_MAX_RECONNECT_ATTEMPTS` to a number to stop after that many failures and leave the restart to systemd or the Windows task.
 
 *Note: For recorded video replay files (`.mp4`), end-of-file is detected naturally without initiating reconnection attempts.*
 
@@ -184,8 +184,9 @@ ALERT_STALE_SECONDS: float = 120.0
 # CAMERA RECOVERY POLICY (PHASE 9)
 # -----------------------------------------------------------------------------
 CAMERA_RECONNECT_ENABLED: bool = True
-CAMERA_MAX_RECONNECT_ATTEMPTS: int = 3
-CAMERA_RECONNECT_DELAY_SECONDS: float = 1.0
+CAMERA_MAX_RECONNECT_ATTEMPTS: int = 0  # 0 = keep trying
+CAMERA_RECONNECT_DELAY_SECONDS: float = 1.0  # first wait, doubles each attempt
+CAMERA_RECONNECT_MAX_DELAY_SECONDS: float = 60.0
 
 # -----------------------------------------------------------------------------
 # DETECTOR RECOVERY POLICY (PHASE 9)

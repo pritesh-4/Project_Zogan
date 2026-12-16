@@ -51,3 +51,18 @@ def test_pipeline_tells_operators_once_when_the_clock_is_wrong(monkeypatch):
     p.run()
     clock = [e for e in sent if "CLOCK WRONG" in (e.message or "")]
     assert len(clock) == 1 and "1970-01-01" in clock[0].message
+
+
+def test_health_flags_config_that_would_stop_zogan_run(monkeypatch):
+    from zogan.commands.health_check import check_channels, check_config, check_zones
+
+    assert check_config() == "OK"
+    monkeypatch.setattr(config, "ALERT_ROUTES", {**config.ALERT_ROUTES, "HIGH": ["telegram", "pager"]})
+    monkeypatch.setattr(config, "IMAGE_ZONES", [{"type": "LAKE", "polygon": [[0, 0], [1, 0], [1, 1]]}])
+    result = check_config()
+    assert result.startswith("INVALID") and "pager" in result and "LAKE" in result
+    monkeypatch.setattr(config, "IMAGE_ZONES", [{"type": "VILLAGE", "polygon": [[0, 0], [1, 0], [1, 1]]}])
+    assert check_zones().startswith("OK (1 drawn")
+    monkeypatch.setattr(config, "SMS_GATEWAY_URL", "http://phone:8080")
+    monkeypatch.setattr(config, "ALERT_SMS_RECIPIENTS", ["+919800000001"])
+    assert "sms (phone)" in check_channels()

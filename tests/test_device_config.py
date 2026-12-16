@@ -71,3 +71,12 @@ def test_no_file_leaves_defaults_untouched(tmp_path, monkeypatch):
     ns = dict(DEFAULTS)
     assert device.apply_device_overrides(ns) is None
     assert ns == DEFAULTS
+
+
+def test_partial_alert_routes_keep_the_other_defaults(tmp_path):
+    defaults = {"ALERT_ROUTES": {"CRITICAL": ["telegram", "sms"], "HIGH": ["telegram", "local"]}}
+    path = _write(tmp_path, "ALERT_ROUTES:\n  CRITICAL: [telegram, siren]\n")
+    assert device.load_overrides(path, defaults)["ALERT_ROUTES"] == {
+        "CRITICAL": ["telegram", "siren"],
+        "HIGH": ["telegram", "local"],  # not silently dropped to Telegram only
+    }

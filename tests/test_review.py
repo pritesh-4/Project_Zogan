@@ -81,3 +81,18 @@ def test_torn_review_line_is_skipped(tmp_path):
     rev = tmp_path / "reviews.jsonl"
     rev.write_text('{"event_id": "a", "verdict": "elephant"}\n{"event_id": "b", "verd', encoding="utf-8")
     assert list(review.load_reviews(str(rev))) == ["a"]
+
+
+def test_reports_and_escalations_are_not_sightings(tmp_path):
+    from zogan.alerts.review import unique_alerts
+    from zogan.alerts.telegram_bot import latest_sighting
+
+    log = tmp_path / "a.jsonl"
+    recs = [
+        {"event_id": "cam-1", "kind": "ALERT", "risk_level": "HIGH", "timestamp": "2026-12-16T10:00:00+00:00"},
+        {"event_id": "cam-1-esc", "kind": "ESCALATION", "risk_level": "HIGH"},
+        {"event_id": "rep-1", "kind": "REPORT", "risk_level": "HIGH"},
+    ]
+    log.write_text("\n".join(__import__("json").dumps(r) for r in recs) + "\n", encoding="utf-8")
+    assert latest_sighting(str(log))["event_id"] == "cam-1"
+    assert [a["event_id"] for a in unique_alerts(recs)] == ["cam-1"]

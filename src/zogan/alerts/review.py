@@ -29,6 +29,7 @@ if hasattr(sys.stdout, "reconfigure"):
 from zogan import config
 from zogan.ai.data.extract_frames import append_manifest, extract_video, group_id
 from zogan.alerts.history import load_alerts
+from zogan.alerts.messages import is_camera_sighting
 
 VERDICTS = ("elephant", "false_alarm", "unsure")
 
@@ -51,9 +52,9 @@ def unique_alerts(alerts: List[dict]) -> List[dict]:
     """One record per event (an event can be logged again, e.g. on escalation); later non-empty fields win."""
     merged: Dict[str, dict] = {}
     for a in alerts:
-        # Sightings only: the RESOLVED record (level LOW) would overwrite the alert's level, and all-clear /
-        # system messages are not detections to review.
-        if a.get("event_state") == "RESOLVED" or a.get("kind") in ("ALL_CLEAR", "SYSTEM"):
+        # Camera sightings only: the RESOLVED record (level LOW) would overwrite the alert's level, and all-clear,
+        # system, escalation and people's reports are not detections to review.
+        if not is_camera_sighting(a):
             continue
         if a.get("event_id"):
             merged.setdefault(a["event_id"], {}).update({k: v for k, v in a.items() if v is not None})

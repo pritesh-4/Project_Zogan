@@ -4,7 +4,9 @@ All notable changes to Zogan. The format follows [Keep a Changelog](https://keep
 versions follow [Semantic Versioning](https://semver.org/). Older engineering notes are in
 [docs/history](docs/history/).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-16
+
+First tagged release.
 
 ### Added
 - `zogan promote`: compares a candidate model with the active one on every test slice and promotes it (model
@@ -15,7 +17,6 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - Webhook channel: every routed message POSTed to `WEBHOOK_URL` as JSON or OASIS CAP 1.2 XML (`WEBHOOK_FORMAT`),
   with an optional bearer token; CAP messages pass the official schema.
 - Weather robustness results for `elephant_v2` in its model card (synthetic weather on the African Wildlife test set).
-
 - Local alarm channel (`local`): runs `LOCAL_ALARM_COMMAND` on the device for alerts and `LOCAL_ALARM_CLEAR_COMMAND`
   for ALL CLEAR, to drive a siren, light, relay or smart plug with no internet. Failures are not retried.
 - Clock check: `zogan health` shows the clock, and operators get a SYSTEM message at startup when it reads earlier
@@ -27,21 +28,6 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - SMS with no internet: set `SMS_GATEWAY_URL` to an Android phone running the open-source SMS Gateway app and the
   `sms` channel sends through its SIM (no Exotel, no DLT). Operators add basic phones from the bot with `/addphone`,
   `/removephone`, `/phones`.
-
-### Fixed
-- Live cameras fell behind the scene when the detector was slower than the camera: a 5 FPS detector on a 25 FPS
-  stream was analysing frames 22 s old after 30 s. Live sources now always give the pipeline the newest frame
-  (`CAMERA_LATEST_FRAME_ONLY`); video files still process every frame.
-
-### Changed
-- Camera visibility thresholds from that run: DARK POOR/BLIND 45/20 → 53/40, BLUR (sharpness ratio) 0.3/0.1 →
-  0.23/0.11. The monitor does not recognise heavy rain, snow or compression; the docs now say so.
-
-## [0.9.0] - 2026-12-16
-
-First tagged release.
-
-### Added
 - `elephant_v2` detector (YOLO26n on the African Wildlife dataset) as the default, pinned by SHA-256; `elephant_v3` as a candidate.
 - Risk zones drawn on each camera's own image (`zogan zones`), replacing simulated GPS when set.
 - Event clips (5 s before to 10 s after) and photos for every confirmed elephant.
@@ -64,6 +50,9 @@ First tagged release.
 - Credits in `NOTICE` for the pretrained YOLO26n weights and the African Wildlife and NESTLER datasets.
 
 ### Changed
+- Camera visibility thresholds measured by the weather benchmark: DARK POOR/BLIND 45/20 → 53/40, BLUR (sharpness ratio) 0.3/0.1 →
+  0.23/0.11. The monitor does not recognise heavy rain, snow or compression; the docs now say so.
+- CI tests Python 3.10 and 3.11.
 - Code moved into an installable package, `src/zogan/`. Install with `pip install -e .`.
 - One `zogan` command replaces the individual scripts: `zogan run`, `detect`, `zones`, `bot`, `health`, `simulate`,
   `train`, `evaluate` and more (`zogan` alone lists them). `python scripts/run_camera.py` becomes `zogan run`.
@@ -74,6 +63,21 @@ First tagged release.
 - Taxonomy is elephant-only; look-alike animals are kept as background negatives.
 
 ### Fixed
+- Live cameras fell behind the scene when the detector was slower than the camera: a 5 FPS detector on a 25 FPS
+  stream was analysing frames 22 s old after 30 s. Live sources now always give the pipeline the newest frame
+  (`CAMERA_LATEST_FRAME_ONLY`); video files still process every frame.
+- A live camera that stopped sending frames made Zogan exit after 3 tries, and one that was down at start made it
+  exit with no message. Under systemd this restarted every ~45 s, sent operators one OFFLINE message per restart
+  and never RECOVERED. Live sources now reconnect in the same process for as long as it takes (1 s doubling to
+  60 s, `CAMERA_RECONNECT_MAX_DELAY_SECONDS`), keep the watchdog fed, and send OFFLINE once and RECOVERED when frames
+  return. `CAMERA_MAX_RECONNECT_ATTEMPTS` now defaults to 0 (forever).
+- A partial `ALERT_ROUTES` in `device.yaml` (for example only `CRITICAL`) replaced the whole table, so every other
+  kind fell back to Telegram only. It now changes only the kinds it lists.
+- `/last`, `/clip` and `zogan review` no longer treat escalations or people's `/report` messages as camera sightings.
+- Queued retries are dropped once the chat unsubscribes or the phone number is removed, instead of reaching them
+  for up to 6 hours. Delivered items are removed from the queue file at each retry pass.
+- `zogan health` checks `ALERT_ROUTES` and `IMAGE_ZONES` the way `zogan run` does, shows whether zones are drawn
+  (instead of always "GPS: SIMULATION") and lists the alert channels that are set up.
 - Error text kept by the health monitor no longer stores Telegram bot tokens, URL passwords (for example RTSP
   camera logins), `Authorization` headers or `token=` / `"password": "…"`-style secrets. An unquoted secret value is
   removed up to the next `,` `;` `&` or the end of the line, because nothing marks where a multi-word value ends.
@@ -92,5 +96,4 @@ First tagged release.
 ### Removed
 - `elephant_v1` model and its dataset.
 
-[Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v0.9.0...HEAD
 [0.9.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v0.9.0

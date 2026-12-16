@@ -160,7 +160,8 @@ def test_live_camera_reconnects_after_drop(alerts):
     assert cameras == []
 
 
-def test_live_camera_gives_up_after_max_reconnects(alerts):
+def test_live_camera_gives_up_after_max_reconnects(alerts, monkeypatch):
+    monkeypatch.setattr(config, "CAMERA_MAX_RECONNECT_ATTEMPTS", 3)
     model = FakeModel()
     p = make_pipeline(model, source=0)
     p.camera_factory = lambda src: FakeCamera(opened=False) if p.camera else FakeCamera(fail_after_frames=1)
@@ -173,7 +174,8 @@ def test_unopened_source_returns_false(alerts):
     assert p.run() is False
 
 
-def test_failed_reconnect_attempts_release_their_camera(alerts):
+def test_failed_reconnect_attempts_release_their_camera(alerts, monkeypatch):
+    monkeypatch.setattr(config, "CAMERA_MAX_RECONNECT_ATTEMPTS", 3)
     opened = []
 
     def factory(src):
@@ -186,6 +188,56 @@ def test_failed_reconnect_attempts_release_their_camera(alerts):
     p.run()
     assert len(opened) == 1 + config.CAMERA_MAX_RECONNECT_ATTEMPTS
     assert all(not cam.isOpened() for cam in opened), "a camera handle was left open"
+
+
+class _CountingWatchdog:
+    def __init__(self):
+        self.pings = 0
+
+    def ready(self, *a):
+        pass
+
+    def ping(self, *a):
+        self.pings += 1
+
+    def stopping(self, *a):
+        pass
+
+
+def _flaky_factory(failures):
+    """First camera drops after 2 frames; the next `failures` opens fail; then a working camera."""
+    state = {"n": 0}
+
+    def factory(src):
+        state["n"] += 1
+        if state["n"] == 1:
+            return FakeCamera(fail_after_frames=2)
+        return FakeCamera(opened=False) if state["n"] <= 1 + failures else FakeCamera()
+
+    return factory, state
+
+
+def test_live_camera_keeps_reconnecting_and_reports_offline_then_recovered(alerts):
+    factory, state = _flaky_factory(failures=8)  # past the old limit of 3
+    model = FakeModel()
+    p = make_pipeline(model, source=0, max_frames=30)  # errors fade one per good frame, then RECOVERED
+    p.camera_factory = factory
+    p.watchdog = _CountingWatchdog()
+    sent = []
+    p.notifier.system = lambda subsystem, status, detail, now=None: sent.append((subsystem, status))
+    assert p.run() is True
+    assert model.calls == 30 and state["n"] == 10
+    assert sent.count(("device", "OFFLINE")) == 1 and ("device", "RECOVERED") in sent
+    assert p.watchdog.pings >= 8  # fed during the waits, so systemd does not kill a waiting process
+
+
+def test_live_camera_down_at_start_is_waited_for(alerts):
+    cams = [FakeCamera(opened=False), FakeCamera(opened=False), FakeCamera()]
+    model = FakeModel()
+    p = make_pipeline(model, source=0, max_frames=3)
+    p.camera_factory = lambda src: cams.pop(0)
+    assert p.run() is True
+    assert model.calls == 3
 
 
 def test_stream_url_is_treated_as_live_camera(alerts):

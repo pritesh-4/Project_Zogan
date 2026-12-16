@@ -123,7 +123,7 @@ division or NGO) for footage and the pilot.
 | J | Measure recall against ranger logs, false alarms per night and latency; tune thresholds; go live | To do |
 | K. Trust & safety | Privacy aligned with India's DPDP Act 2023: blur people in stored clips, retention limits, consent | To do |
 | K | Secure boot, encrypted storage, signed models, threat model | To do |
-| K | Honesty statement: what Zogan can and cannot detect | To do |
+| K | Honesty statement: what Zogan can and cannot detect (README, "What's real and what's not") | Done |
 | L. Open release | Open ground-level Asian-elephant RGB + thermal + seismic dataset (licensed, consented) and model card | To do |
 | L | Optional paper (e.g. Conservation Science and Practice, Remote Sensing in Ecology and Conservation) | To do |
 | L | PyPI install for developers (`uv tool install zogan`), model downloaded on first run ([DISTRIBUTION.md](DISTRIBUTION.md)) | To do |

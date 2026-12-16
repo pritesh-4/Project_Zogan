@@ -362,7 +362,7 @@ class Pipeline:
         if self.is_video_file:
             print(f"[INFO] Opening video file '{self.source}'...")
         else:
-            print(f"[INFO] Initializing webcam (camera index {self.source})...")
+            print(f"[INFO] Opening {self.source_desc}...")
         self.camera = self.camera_factory(self.source)
         opened = self.camera.isOpened()
         self.health.record_camera_open(opened, self.source_desc)
@@ -374,7 +374,8 @@ class Pipeline:
 
     def run(self) -> bool:
         """Opens the source and processes frames until it ends or the user quits."""
-        if not self.open():
+        # A live camera that is down at start is waited for (with alerts and the bot running), not given up on.
+        if not self.open() and (self.is_video_file or not config.CAMERA_RECONNECT_ENABLED):
             return False
         print("[INFO] Stream initialized. Press 'Q' to exit.\n")
         clock_issue = clock_problem()
@@ -476,18 +477,27 @@ class Pipeline:
         return self._reconnect()
 
     def _reconnect(self):
+        """
+        Reopens a live source until it gives frames again. CAMERA_MAX_RECONNECT_ATTEMPTS = 0 (default) keeps trying,
+        waiting longer each time up to CAMERA_RECONNECT_MAX_DELAY_SECONDS: a restart loop would reset the OFFLINE
+        rate limit and never send RECOVERED. Operators get OFFLINE once and RECOVERED when frames return.
+        """
         max_attempts = config.CAMERA_MAX_RECONNECT_ATTEMPTS
-        print(f"\n[WARNING] Camera read failed. Attempting controlled recovery (max {max_attempts} attempts)...")
-        for attempt in range(1, max_attempts + 1):
+        limit = f"/{max_attempts}" if max_attempts > 0 else ""
+        print(f"\n[WARNING] Camera read failed. Reconnecting{f' (max {max_attempts} attempts)' if limit else ''}...")
+        attempt = 0
+        while max_attempts <= 0 or attempt < max_attempts:
+            attempt += 1
             self.health.record_error(
                 "camera",
-                f"Camera stream disconnected, reconnect attempt {attempt}/{max_attempts}",
+                f"Camera stream disconnected, reconnect attempt {attempt}{limit}",
                 fatal=False,
                 now=time.time(),
             )
             self.camera.release()
-            time.sleep(config.CAMERA_RECONNECT_DELAY_SECONDS)
-            print(f"[CAMERA RECOVERY] Reconnect attempt {attempt}/{max_attempts} on {self.source}...")
+            delay = config.CAMERA_RECONNECT_DELAY_SECONDS * 2 ** min(attempt - 1, 16)
+            self._wait(min(delay, config.CAMERA_RECONNECT_MAX_DELAY_SECONDS))
+            print(f"[CAMERA RECOVERY] Reconnect attempt {attempt}{limit} on {self.source_desc}...")
             new_cam = self.camera_factory(self.source)
             ok, frame = new_cam.read() if new_cam.isOpened() else (False, None)
             if ok:
@@ -497,11 +507,22 @@ class Pipeline:
                 print(f"[CAMERA RECOVERY SUCCESS] Camera reconnected on attempt {attempt}.")
                 return frame
             new_cam.release()  # don't leak a handle per failed attempt
+            self.camera = new_cam
+            self.health.record_camera_open(False, self.source_desc, now=time.time())
+            self._report_health_transition(time.time())  # sends OFFLINE once health says so
 
-        self.health.record_camera_open(False, self.source_desc, now=time.time())
-        self._report_health_transition(time.time())
         print(f"\n[ERROR] Camera disconnected and recovery failed after {max_attempts} attempts. Halting.")
         return None
+
+    def _wait(self, seconds: float) -> None:
+        """Sleeps in short steps that keep the systemd watchdog fed (WatchdogSec in deploy/zogan.service)."""
+        end = time.monotonic() + seconds
+        while True:
+            self.watchdog.ping("reconnecting camera")
+            left = end - time.monotonic()
+            if left <= 0:
+                return
+            time.sleep(min(left, 5.0))
 
     # ------------------------------------------------------------------
     # Per-frame processing

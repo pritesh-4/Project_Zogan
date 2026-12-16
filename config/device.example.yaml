@@ -10,8 +10,9 @@
 # ALERT_QUEUE_FILE directly rather than only LOG_DIR.
 # =============================================================================
 
-# Camera
+# Camera (zogan run --source overrides it; use an RTSP URL there for IP cameras)
 CAMERA_INDEX: 0
+# CAMERA_MAX_RECONNECT_ATTEMPTS: 0           # 0 = reconnect a dead live camera for as long as it takes
 
 # Detection
 CONFIDENCE_THRESHOLD: 0.70
@@ -25,18 +26,25 @@ DEVICE_ID: zogan-cam-01
 # SITE_NAME: Valparai east tea estate
 # SITE_MAP_URL: https://maps.google.com/?q=10.3270,76.9550   # the camera's surveyed position
 
-# Channels per message. Unconfigured channels are skipped.
+# Channels per message. Unconfigured channels are skipped. List only the kinds you change: the others keep
+# their defaults (CRITICAL, HIGH, ALL_CLEAR, SYSTEM, ESCALATION, REPORT; see docs/ALERTING.md).
 # ALERT_ROUTES:
-#   CRITICAL: [telegram, ntfy, sms, voice]
-#   HIGH: [telegram, ntfy, sms]
-#   ALL_CLEAR: [telegram, ntfy, sms]
-#   SYSTEM: [telegram, ntfy]
+#   CRITICAL: [local, telegram, ntfy, sms, voice, webhook]
+#   REPORT: [telegram, ntfy, sms]           # a person's /report in the bot
 # NTFY_TOPIC: zogan-7f3k2q9x                 # long and random: ntfy.sh topics are public by name
+# LOCAL_ALARM_COMMAND: "python3 /opt/zogan/siren.py on"      # siren / light / relay at the site, no internet
+# LOCAL_ALARM_CLEAR_COMMAND: "python3 /opt/zogan/siren.py off"
+# WEBHOOK_URL: https://example.org/zogan     # JSON or CAP 1.2; token in .env as WEBHOOK_TOKEN
+# WEBHOOK_FORMAT: json                       # or cap
+# CAP_AREA_CIRCLE: "10.3270,76.9550 0.5"     # lat,lon radius_km, only for CAP
+# SMS without internet: an Android phone running SMS Gateway (Local Server); login in .env
+# SMS_GATEWAY_URL: "http://192.168.43.1:8080"
+# Or Exotel SMS (needs TRAI DLT registration):
 # EXOTEL_SMS_FROM: ZOGANA                    # DLT-registered header
 # EXOTEL_DLT_ENTITY_ID: "1101xxxxxxxxxxxxx"
 # EXOTEL_DLT_TEMPLATE_ID: "1107xxxxxxxxxxxxx"
-# ALERT_SMS_TEMPLATE: "ZOGAN {kind}: elephant {level} at {site} cam {camera}, {time}. {action}"
-# ALERT_SMS_RECIPIENTS: ["+9198xxxxxxxx"]    # personal data: only with consent, never in git
+# ALERT_SMS_TEMPLATE: "ZOGAN {kind}: elephant {level} near {place}, {site}, {time}. {action}"
+# ALERT_SMS_RECIPIENTS: ["+9198xxxxxxxx"]    # personal data: only with consent, never in git (or /addphone)
 # EXOTEL_CALLER_ID: "0xxxxxxxxxx"
 # EXOTEL_VOICE_FLOW_URL: http://my.exotel.com/<sid>/exoml/start_voice/<flow id>
 # ALERT_VOICE_RECIPIENTS: ["+9198xxxxxxxx"]
@@ -46,7 +54,7 @@ DEVICE_ID: zogan-cam-01
 # Draw them with: zogan zones --source 0
 # Coordinates are fractions of the frame width/height; y = 0 is the top.
 # IMAGE_ZONES:
-#   - name: village edge
+#   - name: school path  # the name people use; alerts say "near school path"
 #     type: VILLAGE        # VILLAGE (protected) | BUFFER (warning) | FOREST (monitoring)
 #     polygon: [[0.0, 0.75], [1.0, 0.75], [1.0, 1.0], [0.0, 1.0]]
 #   - name: field corridor

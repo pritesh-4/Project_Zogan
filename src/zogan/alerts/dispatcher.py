@@ -406,6 +406,8 @@ def process_delivery_queue(
     active_queue = queue if queue is not None else get_alert_queue()
     current_time = time.time() if now is None else now
     effective_timeout = timeout if timeout is not None else getattr(config, "ALERT_DELIVERY_TIMEOUT_SECONDS", 3.0)
+    # Items delivered by an earlier pass only make the file (rewritten on every change) bigger: SD-card wear.
+    active_queue.purge_completed()
 
     ready_items = active_queue.get_ready_for_retry(now=current_time)
 
@@ -422,6 +424,9 @@ def process_delivery_queue(
             if not _configured(item.channel):
                 continue  # stays queued until the channel is configured again or the item ages out
         except Exception:
+            continue
+        if item.recipient is not None and not _still_wanted(item):
+            active_queue.mark_attempt_failed(item.key, "recipient left (unsubscribed or removed)", permanent=True)
             continue
         stats["attempted"] += 1
         try:
@@ -448,6 +453,14 @@ def process_delivery_queue(
 
     stats["pending_remaining"] = active_queue.pending_count
     return stats
+
+
+def _still_wanted(item) -> bool:
+    """False once the person unsubscribed, was removed or snoozed: a 6-hour retry must not reach them anyway."""
+    try:
+        return item.recipient in _recipients(item.channel, item.event)
+    except Exception:
+        return True  # an unreadable list must not lose an alert
 
 
 def drain_delivery_queue_async(

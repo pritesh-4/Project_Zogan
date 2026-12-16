@@ -7,7 +7,7 @@
 **A camera sees an elephant near a village. The people who need to move get a phone alert, with a photo, before it arrives.**
 
 [![CI](https://github.com/pritesh-4/Project_Zogan/actions/workflows/ci.yml/badge.svg)](https://github.com/pritesh-4/Project_Zogan/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Code license](https://img.shields.io/badge/code-Apache--2.0-green.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](#whats-real-and-whats-not)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
@@ -56,7 +56,8 @@ An alert, as villagers and rangers receive it:
 
 Site: Valparai north          Camera: zogan-cam-01
 Risk: HIGH (67)               Confidence: 94%
-Zone: BUFFER                  Group size: 1
+Place: school path            Zone: BUFFER
+Group size: 1
 Time: 2026-12-15 18:49 IST
 
 [ ✅ Acknowledge ]   [ 🐘 Real elephant ]   [ ❌ False alarm ]
@@ -64,7 +65,7 @@ Time: 2026-12-15 18:49 IST
 
 ## Quick start
 
-Python 3.10 or 3.11. On Linux also run `sudo apt-get install -y libgl1 libglib2.0-0` (for OpenCV).
+Python 3.10 or newer (CI tests 3.10 and 3.11). On Linux also run `sudo apt-get install -y libgl1 libglib2.0-0` (for OpenCV).
 
 ```bash
 git clone https://github.com/pritesh-4/Project_Zogan.git
@@ -111,7 +112,7 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Risk engine](docs/RISK_ENGI
 
 | Test set | Elephants | Found | False boxes |
 |:--|:--:|:--:|:--:|
-| African Wildlife test (210 images) | 96 | 83 | 0 |
+| African Wildlife test (216 images) | 104 | 91 | 0 |
 | `datasets/elephant` test (71 images) | 95 | 86 | 0 |
 | Open Images sample (21 images) | 13 | 10 | 5 |
 
@@ -137,7 +138,7 @@ on night, thermal, Asian elephants or field camera footage**: that is the next m
 > never as a replacement for forest staff.
 
 **Known limits:** daytime RGB only (nights need thermal or IR) · trained on African elephants (Asian elephants look
-different) · fixed cameras only · one Telegram bot per camera. Details and plans: [ROADMAP](docs/ROADMAP.md).
+different) · fixed cameras only · one bot serves a site, but each camera runs its own process. Details and plans: [ROADMAP](docs/ROADMAP.md).
 
 ## Add your own alert channel
 
@@ -180,7 +181,7 @@ and retried per recipient, like the built-in channels.
 | [Telegram bot](docs/TELEGRAM_BOT.md) | Set up the bot, roles, commands, privacy, and the ntfy / SMS / voice channels |
 | [Camera setup](docs/CAMERA_SETUP.md) | Per-device settings, drawing zones, weather and visibility |
 | [Run unattended](docs/DEPLOY.md) | systemd on Linux / Raspberry Pi, Task Scheduler on Windows |
-| [Configuration](docs/CONFIGURATION.md) | Every setting and its default |
+| [Configuration](docs/CONFIGURATION.md) | The settings most sites change, with links to the full lists |
 | [The model](docs/MODEL.md) · [Datasets](docs/DATASETS.md) | Training, evaluation and the data pipeline |
 | [Project structure](docs/PROJECT_STRUCTURE.md) | Where everything lives |
 | [Distribution plan](docs/DISTRIBUTION.md) | One-command install and landing page (planned, not built) |

@@ -20,6 +20,13 @@ KIND_ALL_CLEAR = "ALL_CLEAR"
 KIND_SYSTEM = "SYSTEM"
 KIND_ESCALATION = "ESCALATION"
 KIND_REPORT = "REPORT"  # a sighting reported by a person through the bot, not seen by the camera
+# Logged kinds that are not camera detections: no photo, clip or verdict to review.
+NOT_SIGHTINGS = (KIND_ALL_CLEAR, KIND_SYSTEM, KIND_ESCALATION, KIND_REPORT)
+
+
+def is_camera_sighting(rec: Dict[str, Any]) -> bool:
+    return rec.get("event_state") != "RESOLVED" and rec.get("kind") not in NOT_SIGHTINGS
+
 
 TITLES = {
     KIND_UPDATE: "⬆️ PROJECT ZOGAN UPDATE: RISK ROSE",

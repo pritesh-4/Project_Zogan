@@ -357,8 +357,11 @@ CAMERA_RECONNECT_ENABLED: bool = True
 # Live cameras and streams: always process the newest frame (src/zogan/ai/latest_frame.py). Without it a detector
 # slower than the camera works through queued frames and falls behind the live scene. Video files are unaffected.
 CAMERA_LATEST_FRAME_ONLY: bool = True
-CAMERA_MAX_RECONNECT_ATTEMPTS: int = 3
-CAMERA_RECONNECT_DELAY_SECONDS: float = 1.0
+# Live cameras: 0 = keep reconnecting forever (operators get OFFLINE once, then RECOVERED). A number stops the
+# program after that many failed attempts, leaving the restart to systemd or the Windows task.
+CAMERA_MAX_RECONNECT_ATTEMPTS: int = 0
+CAMERA_RECONNECT_DELAY_SECONDS: float = 1.0  # First wait; doubles each attempt up to the maximum below
+CAMERA_RECONNECT_MAX_DELAY_SECONDS: float = 60.0
 
 # Detector Recovery Configuration
 DETECTOR_MAX_CONSECUTIVE_FAILURES: int = 3  # Consecutive exceptions before marking FAILED

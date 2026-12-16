@@ -18,5 +18,17 @@ All defaults live in `src/zogan/config/settings.py`. Override them per device in
 | `TELEGRAM_SUBSCRIBE_APPROVAL` | true | Operators approve each request |
 | `EVENT_CLIP_*` | 5 s / 10 s | Clip length and disk quota |
 | `DEVICE_ID`, `SITE_NAME` | | Shown in every message |
+| `CAMERA_INDEX` | 0 | Webcam when `zogan run` has no `--source` |
+| `CAMERA_MAX_RECONNECT_ATTEMPTS` | 0 | 0 = reconnect a dead live camera forever (waits 1 s doubling to `CAMERA_RECONNECT_MAX_DELAY_SECONDS`, 60 s) |
+| `CAMERA_LATEST_FRAME_ONLY` | true | Live sources always process the newest frame |
+| `LOCAL_ALARM_COMMAND` | empty | Siren / light / relay command at the site |
+| `SMS_GATEWAY_URL` | empty | Android phone that sends SMS with no internet |
+| `WEBHOOK_URL` / `WEBHOOK_FORMAT` | empty / `json` | Send every routed message to another system (JSON or CAP 1.2) |
+| `REPORT_MIN_INTERVAL_SECONDS` | 300 | One `/report` per chat in this time |
 
-Full list of alert settings: [docs/ALERTING.md](ALERTING.md). Health thresholds: [docs/SYSTEM_HEALTH.md](SYSTEM_HEALTH.md).
+A partial `ALERT_ROUTES` (for example only `CRITICAL`) changes the kinds it lists and keeps the defaults for the
+rest. `zogan health` checks routes and zones the same way `zogan run` does and lists the channels that are set up.
+
+Every setting, with a comment, is in `src/zogan/config/settings.py`. Alert settings: [ALERTING.md](ALERTING.md).
+Health and visibility thresholds: [SYSTEM_HEALTH.md](SYSTEM_HEALTH.md). Retry and queue settings:
+[FAILURE_RECOVERY.md](FAILURE_RECOVERY.md). Camera, zones and clips: [CAMERA_SETUP.md](CAMERA_SETUP.md).

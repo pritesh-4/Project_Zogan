@@ -63,7 +63,7 @@ To run only the bot, without a camera (for example to approve people or check `/
 zogan bot
 ```
 
-> Only **one** program can run a given bot at a time. Stop the standalone bot before starting `run_camera.py`, or the camera's bot will wait and retry every 30 s.
+> Only **one** program can run a given bot at a time. Stop the standalone bot (`zogan bot`) before starting `zogan run`, or the camera's bot will wait and retry every 30 s.
 
 **6. Let people join.** Share the bot's link (`https://t.me/<your_bot_username>`). When someone sends `/subscribe`, every operator chat receives:
 

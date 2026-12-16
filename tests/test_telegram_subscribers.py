@@ -246,3 +246,28 @@ def test_failed_unlink_keeps_the_real_403_result(chat, monkeypatch):
     monkeypatch.setattr(SubscriberStore, "remove", broken_remove)
     res = dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-w"), verbose=False)
     assert res["channels"]["telegram:555"] == "http_error"  # not replaced by a generic crash
+
+
+def test_queued_retry_is_dropped_once_the_chat_unsubscribes(chat, monkeypatch):
+    from zogan.alerts.queue import PersistentAlertQueue
+
+    store = _approved("555", "Ravi")
+    sent = _capture_telegram(monkeypatch)
+    queue = PersistentAlertQueue()
+    event = AlertEvent(alert_level="HIGH", camera_id="cam-1")
+    item = queue.enqueue(event, error="offline", channel="telegram", recipient="555", now=0.0)
+    store.remove("555", reason="unsubscribed")
+    dispatcher.process_delivery_queue(queue=queue, now=10_000.0)
+    assert sent == [] and queue.get(item.key).status == "FAILED"
+
+
+def test_retry_pass_purges_delivered_items(chat, monkeypatch):
+    from zogan.alerts.queue import PersistentAlertQueue
+
+    _capture_telegram(monkeypatch, fail_for="nobody")
+    queue = PersistentAlertQueue()
+    queue.enqueue(AlertEvent(alert_level="HIGH", camera_id="cam-1"), error="offline", now=0.0)
+    dispatcher.process_delivery_queue(queue=queue, now=10_000.0)
+    assert queue.sent_count == 1
+    dispatcher.process_delivery_queue(queue=queue, now=10_005.0)  # the next pass drops it from the file
+    assert queue.total_count == 0

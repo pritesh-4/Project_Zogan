@@ -35,7 +35,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from zogan import config
 from zogan.alerts.history import load_alerts
-from zogan.alerts.messages import local_time, parse_time, render_long
+from zogan.alerts.messages import is_camera_sighting, local_time, parse_time, render_long
 from zogan.alerts.models import AlertEvent
 import zogan.alerts.telegram as telegram
 from zogan.alerts.subscribers import APPROVED, PENDING, REJECTED, PhoneBook, SubscriberStore, normalize_phone
@@ -107,9 +107,9 @@ def _fmt_ts(ts: Optional[float]) -> str:
 
 
 def latest_sighting(log_file: Optional[str] = None) -> Optional[dict]:
-    """Newest alert record that is a sighting (not RESOLVED, ALL_CLEAR or SYSTEM)."""
+    """Newest alert record the camera made (not RESOLVED, ALL_CLEAR, SYSTEM, ESCALATION or a person's REPORT)."""
     for rec in reversed(load_alerts(log_file=log_file)):
-        if rec.get("event_state") != "RESOLVED" and rec.get("kind") not in ("ALL_CLEAR", "SYSTEM"):
+        if is_camera_sighting(rec):
             return rec
     return None
 
@@ -576,7 +576,7 @@ class TelegramBot:
         for r in reversed(sightings):
             when = parse_time(r.get("timestamp"))
             kind = f" {r['kind']}" if r.get("kind") and r["kind"] != "ALERT" else ""
-            zone = f", {r['zone']}" if r.get("zone") else ""
+            zone = f", {r['place']}" if r.get("place") else f", {r['zone']}" if r.get("zone") else ""
             lines.append(f"{local_time(when) if when else r.get('timestamp')}  {r.get('risk_level', '?')}{kind}{zone}")
         self._reply(chat_id, "\n".join(lines))
 

@@ -65,6 +65,8 @@ def load_overrides(path: Path, defaults: Dict[str, Any]) -> Dict[str, Any]:
         if key in PROTECTED_KEYS or key.startswith("_") or key not in defaults:
             raise ValueError(f"Device config {path}: unknown or protected setting '{raw_key}'")
         overrides[key] = _check_type(key, defaults[key], value)
+        if isinstance(defaults[key], dict):  # ALERT_ROUTES: {CRITICAL: [...]} changes CRITICAL, keeps the rest
+            overrides[key] = {**defaults[key], **overrides[key]}
     return overrides
 
 

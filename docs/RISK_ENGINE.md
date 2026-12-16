@@ -28,6 +28,17 @@ Zogan 2.0 implements an **explainable, deterministic, rule-based threat assessme
 > * **Zogan does NOT know exactly where the elephant is in the real world.**
 > * Correct statement: *"Zogan can evaluate detections against configured geographic zones when location or context data is available."*
 
+Zogan has two spatial modes, and the risk engine takes the same inputs from both:
+
+| | **Image zones** (real; used when `IMAGE_ZONES` is set) | **Simulation** (demo; no zones drawn) |
+|:---|:---|:---|
+| Zone | The polygon (VILLAGE / BUFFER / FOREST, drawn with `zogan zones`) that contains the bottom-centre of the elephant's box, the most severe one if several | Haversine circles around a simulated elephant position |
+| Distance to protected zone | `inf`, shown as "not measured": a single camera cannot measure metres without ground calibration (roadmap Track B) | Simulated metres |
+| Approach trend | From the image distance to the VILLAGE polygon (a fraction of the frame diagonal), for the elephant nearest it | From the simulated distance |
+| Place name | The zone's local name ("school path"), shown in alerts | none |
+
+With neither, detection and clips still run but risk and alerts are skipped (`zogan health` shows "Zones: DISABLED").
+
 ---
 
 ## 3. High-Level Architecture & Separation of Concerns
