@@ -56,7 +56,6 @@ class DatasetValidator:
 
         # Statistics trackers
         self.split_image_counts: Dict[str, int] = {s: 0 for s in REQUIRED_SPLITS}
-        self.split_label_counts: Dict[str, int] = {s: 0 for s in REQUIRED_SPLITS}
         self.split_box_counts: Dict[str, int] = {s: 0 for s in REQUIRED_SPLITS}
         self.empty_label_files: int = 0
         self.missing_label_files: int = 0
@@ -130,6 +129,42 @@ class DatasetValidator:
 
         return len(self.errors) == 0
 
+    def _rel(self, path: Path) -> Path:
+        """Path relative to the dataset root when it is inside it; image folders may live elsewhere."""
+        try:
+            return path.relative_to(self.dataset_root)
+        except ValueError:
+            return path
+
+    def _split_image_dir(self, split: str, report: bool = True):
+        """The split's image folder, or None (with an error) when data.yaml gives something other than one path."""
+        img_rel = self.config.get(split, f"images/{split}")
+        if not isinstance(img_rel, (str, Path)) or not str(img_rel).strip():
+            if not report:
+                return None
+            self.log_error(
+                f"Split '{split}' in data.yaml must be one non-empty folder path, got {type(img_rel).__name__}: {img_rel!r}"
+            )
+            return None
+        return Path(img_rel) if Path(img_rel).is_absolute() else self.dataset_root / img_rel
+
+    def _split_label_dir(self, split: str, img_dir):
+        """Labels sit where Ultralytics looks for them: the image path with its last 'images' folder renamed 'labels'
+        (datasets/x/images/train -> datasets/x/labels/train). Falls back to <root>/labels/<split>."""
+        default = self.dataset_root / "labels" / split
+        if img_dir is None:
+            return default
+        parts = list(img_dir.parts)
+        if "images" in parts:
+            i = len(parts) - 1 - parts[::-1].index("images")
+            images_folder = Path(*parts[: i + 1])
+            # An "images" folder that holds the whole dataset (an ancestor of its root) says nothing about labels.
+            if not (images_folder == self.dataset_root or images_folder in self.dataset_root.parents):
+                sibling = Path(*parts[:i], "labels", *parts[i + 1 :])
+                if sibling.is_dir() or not default.is_dir():
+                    return sibling
+        return default
+
     def validate_directories(self) -> bool:
         """Verifies that images and labels subdirectories exist for each split."""
         if not self.dataset_root.exists():
@@ -137,24 +172,24 @@ class DatasetValidator:
             return False
 
         for split in REQUIRED_SPLITS:
-            img_rel = self.config.get(split, f"images/{split}")
-            img_dir = self.dataset_root / img_rel if not Path(img_rel).is_absolute() else Path(img_rel)
-            lbl_dir = self.dataset_root / "labels" / split
+            img_dir = self._split_image_dir(split)
+            lbl_dir = self._split_label_dir(split, img_dir)
 
-            if not img_dir.exists():
-                self.log_error(f"Missing images directory for split '{split}': {img_dir}")
-            if not lbl_dir.exists():
-                self.log_error(f"Missing labels directory for split '{split}': {lbl_dir}")
+            if img_dir is not None and not img_dir.is_dir():
+                what = "is a file, not a folder" if img_dir.exists() else "is missing"
+                self.log_error(f"Images directory for split '{split}' {what}: {img_dir}")
+            if not lbl_dir.is_dir():
+                what = "is a file, not a folder" if lbl_dir.exists() else "is missing"
+                self.log_error(f"Labels directory for split '{split}' {what}: {lbl_dir}")
 
         return len(self.errors) == 0
 
     def validate_split(self, split: str) -> None:
         """Validates all images and corresponding labels within a single split."""
-        img_rel = self.config.get(split, f"images/{split}")
-        img_dir = self.dataset_root / img_rel if not Path(img_rel).is_absolute() else Path(img_rel)
-        lbl_dir = self.dataset_root / "labels" / split
+        img_dir = self._split_image_dir(split, report=False)  # validate_directories already reported it
+        lbl_dir = self._split_label_dir(split, img_dir)
 
-        if not img_dir.exists() or not lbl_dir.exists():
+        if img_dir is None or not img_dir.is_dir() or not lbl_dir.is_dir():
             return
 
         # Collect image files (ignore dotfiles like .gitkeep)
@@ -172,7 +207,7 @@ class DatasetValidator:
                     else:
                         image_files[stem] = p
                 else:
-                    self.log_warning(f"Skipping unsupported image extension: {p.relative_to(self.dataset_root)}")
+                    self.log_warning(f"Skipping unsupported image extension: {self._rel(p)}")
 
         # Collect label files
         label_files: Dict[str, Path] = {}
@@ -181,26 +216,22 @@ class DatasetValidator:
                 if p.suffix.lower() == ".txt":
                     label_files[p.stem] = p
                 else:
-                    self.log_warning(f"Non-text file found in labels folder: {p.relative_to(self.dataset_root)}")
+                    self.log_warning(f"Non-text file found in labels folder: {self._rel(p)}")
 
         self.split_image_counts[split] = len(image_files)
-        self.split_label_counts[split] = len(label_files)
 
         # 1. Check for images missing corresponding labels
         for stem, img_path in image_files.items():
             if stem not in label_files:
                 self.missing_label_files += 1
                 expected_lbl = lbl_dir / f"{stem}.txt"
-                self.log_error(
-                    f"Missing label file: '{expected_lbl.relative_to(self.dataset_root)}' "
-                    f"for image '{img_path.relative_to(self.dataset_root)}'"
-                )
+                self.log_error(f"Missing label file: '{self._rel(expected_lbl)}' for image '{self._rel(img_path)}'")
 
         # 2. Check for orphaned label files (no matching image)
         for stem, lbl_path in label_files.items():
             if stem not in image_files:
                 self.orphaned_label_files += 1
-                self.log_error(f"Orphaned label file (no matching image): '{lbl_path.relative_to(self.dataset_root)}'")
+                self.log_error(f"Orphaned label file (no matching image): '{self._rel(lbl_path)}'")
 
         # 3. Validate contents of each label file that has a corresponding image
         max_class_id = self.config.get("nc", 1) - 1
@@ -209,7 +240,7 @@ class DatasetValidator:
             if stem not in image_files:
                 continue
 
-            rel_lbl = lbl_path.relative_to(self.dataset_root)
+            rel_lbl = self._rel(lbl_path)
 
             try:
                 with open(lbl_path, "r", encoding="utf-8") as f:
@@ -308,7 +339,7 @@ class DatasetValidator:
         manifest = self.dataset_root / "manifest.csv"
         if not manifest.is_file():
             return
-        with open(manifest, newline="", encoding="utf-8") as f:
+        with open(manifest, newline="", encoding="utf-8-sig") as f:  # -sig: tolerate a BOM from Excel
             reader = csv.DictReader(f)
             if not {"group", "split"} <= set(reader.fieldnames or []):
                 return

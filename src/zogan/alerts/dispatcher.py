@@ -140,8 +140,12 @@ def _send(channel: str, event: AlertEvent, recipient: Optional[str], timeout: fl
         if recipient is None:
             return send_telegram_alert(event, timeout=timeout)
         res = send_telegram_alert(event, chat_id=recipient, timeout=timeout, buttons=False)
-        if not res.get("success") and "403" in str(res.get("error")):
-            SubscriberStore().remove(recipient, reason="blocked the bot or left the group")
+        # Telegram answers 403 Forbidden when the person blocked the bot or the bot left the group.
+        if not res.get("success") and res.get("http_code") == 403:
+            try:
+                SubscriberStore().remove(recipient, reason="blocked the bot or left the group")
+            except Exception as e:  # the send result still says why it failed; unlinking can wait
+                print(f"[ALERT DISPATCHER] Could not unlink blocked chat {recipient}: {e}")
         return res
     return CHANNELS[channel].send(event, recipient, timeout)
 
@@ -158,6 +162,7 @@ def _execute_remote_attempt(
 ) -> Dict[str, Any]:
     """Sends to every routed channel (and recipient); failures go to the persistent queue for retry."""
     outcomes = []  # SENT / PENDING / FAILED per delivery
+    last_error: Optional[str] = None  # any channel's latest failure, for alert_obj.delivery_error
     channels: Dict[str, str] = {}
     route = route_for(alert_obj)
     if "telegram" not in route:
@@ -189,7 +194,8 @@ def _execute_remote_attempt(
                 crashed = True
                 res = {"success": False, "status": "failed", "error": str(e)}
 
-            if channel == "telegram":
+            if channel == "telegram" and recipient is None:
+                # telegram_sent / telegram_status describe the operator chat; subscriber sends show in `channels`.
                 result["telegram_sent"] = bool(res.get("success"))
                 result["telegram_status"] = res.get("status", "unknown")
             if res.get("success"):
@@ -199,8 +205,9 @@ def _execute_remote_attempt(
 
             error_msg = res.get("error") or "Unknown delivery error"
             channels[label] = res.get("status", "failed")
-            if channel == "telegram":
+            if channel == "telegram" and recipient is None:
                 result["telegram_error"] = error_msg
+            last_error = f"{label}: {error_msg}"
             outcomes.append(DELIVERY_FAILED if crashed else DELIVERY_PENDING)
             if getattr(config, "OFFLINE_QUEUE_ENABLED", True) and active_queue:
                 item = active_queue.enqueue(
@@ -226,8 +233,8 @@ def _execute_remote_attempt(
     alert_obj.delivery_status = result["delivery_status"]
     if result["delivery_status"] == DELIVERY_SENT:
         alert_obj.delivery_error = None
-    elif result.get("telegram_error"):
-        alert_obj.delivery_error = result["telegram_error"]
+    elif result.get("telegram_error") or last_error:
+        alert_obj.delivery_error = result.get("telegram_error") or last_error
 
     if verbose:
         shown = ", ".join(f"{k}: {v.upper()}" for k, v in channels.items()) or "no channels"
@@ -488,7 +495,8 @@ class DeliveryWorker:
         self.on_stats = on_stats
         self.alive = alive
         self.clock = clock
-        self.last_heartbeat: Optional[float] = None
+        self.last_heartbeat: Optional[float] = None  # last ping the monitor accepted
+        self._last_heartbeat_attempt: Optional[float] = None
         self.heartbeats_sent = 0
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -520,16 +528,22 @@ class DeliveryWorker:
 
     def _heartbeat(self, now: float) -> None:
         url = config.HEARTBEAT_URL
-        if not url or (
-            self.last_heartbeat is not None and now - self.last_heartbeat < config.HEARTBEAT_INTERVAL_SECONDS
-        ):
+        if not url:
+            return
+        # A clock that stepped backwards (NTP on a device without an RTC) counts as "due", so pings never stall.
+        if self.last_heartbeat is not None and 0 <= now - self.last_heartbeat < config.HEARTBEAT_INTERVAL_SECONDS:
+            return
+        # A failed ping is retried after HEARTBEAT_RETRY_SECONDS, not a whole interval later.
+        retry = min(config.HEARTBEAT_RETRY_SECONDS, config.HEARTBEAT_INTERVAL_SECONDS)
+        if self._last_heartbeat_attempt is not None and 0 <= now - self._last_heartbeat_attempt < retry:
             return
         try:
             if self.alive is not None and not self.alive():
                 return  # silence is the signal: the monitor alerts when pings stop
-            self.last_heartbeat = now
+            self._last_heartbeat_attempt = now
             res = http_request(url, method="GET", timeout=5.0)
             if res.get("success"):
+                self.last_heartbeat = now
                 self.heartbeats_sent += 1
         except Exception:
             pass

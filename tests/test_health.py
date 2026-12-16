@@ -574,3 +574,86 @@ def test_23_uptime_and_average_fps():
     snapshot = monitor.evaluate(now=clock.now())
     assert abs(snapshot.uptime_seconds - 10.0) < 0.01
     assert abs(snapshot.average_fps - 30.0) < 0.01
+
+
+def test_secrets_in_error_text_are_redacted_but_the_message_stays_readable():
+    from zogan.monitoring.health import redact_secrets
+
+    monitor = SystemHealthMonitor(start_time=0.0)
+    monitor.record_error(
+        "network", "POST https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/sendMessage failed"
+    )
+    snap = json.dumps(monitor.evaluate(now=1.0).to_dict())
+    assert "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" not in monitor._last_error_message + snap
+    assert "sendMessage failed" in monitor._last_error_message
+    assert monitor._error_history, "the error must be stored for this check to mean anything"
+    assert all("AAHdq" not in entry[2] for entry in monitor._error_history)
+
+    assert (
+        redact_secrets("rtsp://admin:hunter2@10.0.0.5/stream timed out")
+        == "rtsp://[REDACTED]@10.0.0.5/stream timed out"
+    )
+    assert redact_secrets("token=abc123 rejected, retrying") == "token=[REDACTED], retrying"
+    assert redact_secrets("Read timed out (read timeout=10)") == "Read timed out (read timeout=10)"
+
+
+def test_alert_delivery_recovers_when_the_offline_queue_drains():
+    from zogan.monitoring.health import ALERT_DELIVERY_DEGRADED, ALERT_DELIVERY_HEALTHY
+
+    monitor = SystemHealthMonitor(start_time=0.0)
+    monitor.record_delivery_result(success=True, pending_count=0)
+    monitor.update_pending_alerts(2)
+    assert monitor._alert_delivery_status == ALERT_DELIVERY_DEGRADED
+    monitor.update_pending_alerts(0)
+    assert monitor._alert_delivery_status == ALERT_DELIVERY_HEALTHY
+
+    monitor.record_delivery_result(success=False, error="offline", pending_count=1)
+    monitor.update_pending_alerts(0)  # network still down: no proof delivery works again
+    assert monitor._alert_delivery_status == ALERT_DELIVERY_DEGRADED
+
+
+def test_header_json_and_quoted_secrets_are_fully_redacted():
+    from zogan.monitoring.health import redact_secrets
+
+    out = redact_secrets("401 with Authorization: Bearer eyJhbGciOi.abc.def")
+    assert "eyJhbGciOi" not in out and out.startswith("401 with Authorization:")
+    out = redact_secrets('{"token": "abc123", "chat_id": 5}')
+    assert "abc123" not in out and '"chat_id": 5' in out
+    out = redact_secrets("password=\"open sesame please\" rejected; secret='two words'")
+    assert "sesame" not in out and "please" not in out and "words" not in out and out.endswith("secret='[REDACTED]'")
+
+
+def test_unclosed_quotes_and_other_key_names_are_redacted():
+    from zogan.monitoring.health import redact_secrets
+
+    assert "hunter2" not in redact_secrets('login failed: password="hunter2 extra')
+    assert "abc123" not in redact_secrets("private_key=abc123 could not be parsed")
+    assert "s3cr3t" not in redact_secrets("db_pwd: s3cr3t")
+
+
+def test_multiword_values_url_passwords_with_at_and_long_text():
+    import time
+
+    from zogan.monitoring.health import redact_secrets
+
+    out = redact_secrets("login failed: password=correct horse battery")
+    assert "horse" not in out and "battery" not in out
+    out = redact_secrets("rtsp://admin:p@ss/w0rd@cam.local:554/stream timed out")
+    assert out == "rtsp://[REDACTED]@cam.local:554/stream timed out"
+    assert redact_secrets("user=bob password=x") == "user=bob password=[REDACTED]"
+    start = time.perf_counter()
+    redact_secrets("key-" * 20000)  # one long hyphenated word run must not take quadratic time
+    assert time.perf_counter() - start < 5.0  # linear takes milliseconds; the old pattern took about 30 s
+
+
+def test_ordinary_words_that_contain_key_or_auth_are_left_alone():
+    import time
+
+    from zogan.monitoring.health import redact_secrets
+
+    for text in ("KeyError: 'camera_id'", "keyframes=120", "session_count: 4", "author: Ravi"):
+        assert redact_secrets(text) == text
+    assert "hunter2" not in redact_secrets("password=;hunter2")
+    start = time.perf_counter()
+    redact_secrets("key-" * 20000 + " " + "keyframes-" * 8000)
+    assert time.perf_counter() - start < 5.0

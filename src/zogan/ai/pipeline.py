@@ -40,6 +40,7 @@ from zogan.ai.risk_engine import (
     EventLifecycleManager,
     MovementTrendTracker,
     RiskEngine,
+    risk_at_least,
 )
 from zogan.ai.tracking import DIRECTION_DOWN, DIRECTION_LEFT, DIRECTION_RIGHT, DIRECTION_UP, ElephantTracker
 from zogan.alerts import DeliveryWorker, IncidentNotifier, create_alert_event, dispatch_alert, get_alert_queue
@@ -701,7 +702,7 @@ class Pipeline:
             last_alert_level=self.event_manager.last_alert_level,
             is_escalated=transition.is_escalated,
         )
-        if self.min_alert_risk and assessment.level not in (self.min_alert_risk, RISK_CRITICAL, RISK_HIGH):
+        if self.min_alert_risk and not risk_at_least(assessment.level, self.min_alert_risk):
             decision.should_dispatch = False
 
         if decision.should_dispatch:

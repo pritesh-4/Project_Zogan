@@ -435,3 +435,52 @@ def test_broken_plugin_is_reported_not_fatal(monkeypatch, capsys):
     monkeypatch.setattr(channels, "entry_points", lambda group: [EP()])
     assert channels.load_plugin_channels() == []
     assert "broken" in capsys.readouterr().out
+
+
+def test_failed_heartbeat_is_retried_soon_not_after_a_full_interval(env, monkeypatch):
+    FlakyTelegram(monkeypatch, down=False)
+    up = {"ok": False}
+    pings = []
+    monkeypatch.setattr(dispatcher, "http_request", lambda url, **kw: pings.append(url) or {"success": up["ok"]})
+    monkeypatch.setattr(config, "HEARTBEAT_URL", "https://hc.example/ping/abc")
+    monkeypatch.setattr(config, "HEARTBEAT_INTERVAL_SECONDS", 300.0)
+    monkeypatch.setattr(config, "HEARTBEAT_RETRY_SECONDS", 60.0)
+    w = DeliveryWorker(queue=env)
+
+    w.run_once(now=T0)  # monitor unreachable
+    w.run_once(now=T0 + 30)
+    assert len(pings) == 1 and w.heartbeats_sent == 0  # no hammering
+    up["ok"] = True
+    w.run_once(now=T0 + 61)  # retried after a minute, not five
+    assert len(pings) == 2 and w.heartbeats_sent == 1
+    w.run_once(now=T0 + 200)
+    assert len(pings) == 2  # back on the normal interval
+
+
+def test_heartbeat_does_not_stall_when_the_clock_steps_backwards(env, monkeypatch):
+    FlakyTelegram(monkeypatch, down=False)
+    pings = []
+    monkeypatch.setattr(dispatcher, "http_request", lambda url, **kw: pings.append(url) or {"success": True})
+    monkeypatch.setattr(config, "HEARTBEAT_URL", "https://hc.example/ping/abc")
+    monkeypatch.setattr(config, "HEARTBEAT_INTERVAL_SECONDS", 300.0)
+    w = DeliveryWorker(queue=env)
+    w.run_once(now=T0 + 10_000)  # clock far ahead before NTP sync
+    w.run_once(now=T0)  # clock corrected backwards
+    assert len(pings) == 2
+
+
+def test_telegram_sent_reports_the_operator_chat_not_the_last_subscriber(env, monkeypatch):
+    def send(event, timeout=None, chat_id=None, buttons=True):
+        if chat_id is None:
+            return {"success": True, "status": "sent"}
+        return {"success": False, "status": "http_error", "error": "chat not found"}
+
+    monkeypatch.setattr(dispatcher, "is_telegram_configured", lambda: True)
+    monkeypatch.setattr(dispatcher, "send_telegram_alert", send)
+    monkeypatch.setattr(dispatcher, "_recipients", lambda channel, event: [None, "555"])
+    event = _event("HIGH")
+    res = dispatch_alert(event, queue=env, verbose=False)
+    assert res["telegram_sent"] is True and res["telegram_status"] == "sent"
+    assert "555" in (event.delivery_error or "")  # the subscriber's failure is still recorded on the alert
+    assert not res.get("telegram_error")  # the subscriber's error isn't reported as the operator's
+    assert res["channels"]["telegram:555"] != "sent"  # the subscriber's failure is still reported

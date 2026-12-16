@@ -307,6 +307,7 @@ def _post(url: str, payload: bytes, content_type: str, timeout: float) -> Dict[s
         return {
             "success": False,
             "status": "http_error",
+            "http_code": e.code,
             "error": error_msg,
             # Bad token / unknown chat / bad request: retrying for hours cannot help.
             "permanent": e.code in PERMANENT_HTTP_CODES,

@@ -15,6 +15,7 @@ for the Project Zogan wildlife monitoring pipeline:
 =============================================================================
 """
 
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -22,6 +23,51 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from zogan import config
 from zogan.monitoring.metrics import RollingFPS, RuntimeMetrics
+
+
+# Secrets that can appear inside error text. Each match keeps its label and loses its value.
+# A key is one word run that contains a secret-sounding word ("key" and "auth" only as whole parts, so KeyError,
+# keyframes and author are left alone). The lookahead checks for the word once per run, and the
+# run itself is matched without nested repeats, so long text costs linear time.
+_SECRET_KEY = (
+    r"(?=[\w-]*(?:token|password|passwd|pwd|secret|credential|cookie|authorization|auth(?![a-z])"
+    r"|session[_-]?(?:id|token)|key(?![a-z])))[\w-]+"
+)
+_SECRET_PATTERNS = (
+    (re.compile(r"bot\d{5,}:[A-Za-z0-9_-]{20,}"), "bot[REDACTED]"),  # Telegram Bot API URL token
+    (re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{30,}\b"), "[REDACTED]"),  # bare Telegram token
+    # user:password@host in a URL (RTSP cameras); the password may itself contain @ or /, so it runs to the last
+    # @ that is followed by a host name
+    (re.compile(r"(?<=://)[^/\s:@]+:\S*@(?=[^\s@/]+(?:[:/?#]|\s|$))"), "[REDACTED]@"),
+    # Authorization: Bearer <token> / Basic <credentials>: the scheme stays, the credential goes
+    (re.compile(r"(?i)\b(authorization[\"']?\s*[=:]\s*[\"']?)(?:(bearer|basic|token)\s+)?[^\s\"',;&]+"), None),
+    # key=value, key: value, "key": "value", key='two words'
+    (
+        # An unquoted value may be several words, and nothing marks where it ends, so it is redacted up to the
+        # next separator (& , ;) or the end of the line. (?<![\w-]) starts the key only at the beginning of a word run.
+        re.compile(r"(?i)(?<![\w-])(" + _SECRET_KEY + r")([\"']?\s*[=:]\s*)(\"[^\"]*\"?|'[^']*'?|[^\"'\n][^&,;\n]*)"),
+        None,
+    ),
+)
+
+
+def _redact_match(m: "re.Match[str]") -> str:
+    groups = m.groups()
+    if len(groups) == 2:  # Authorization header
+        prefix, scheme = groups
+        return f"{prefix}{scheme + ' ' if scheme else ''}[REDACTED]"
+    key, sep, value = groups
+    quote = value[0] if value[:1] in ('"', "'") else ""
+    return f"{key}{sep}{quote}[REDACTED]{quote}"
+
+
+def redact_secrets(text: str) -> str:
+    """Removes credentials from free text. Labels and other text stay; an unquoted secret value is removed up to the
+    next separator, because a value can be several words and nothing marks where it ends."""
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement if replacement is not None else _redact_match, text)
+    return text
+
 
 # =============================================================================
 # 🏷️ STATUS CONSTANTS
@@ -343,12 +389,8 @@ class SystemHealthMonitor:
         current_time = time.time() if now is None else now
         raw_msg = str(error)
 
-        # Sanitize against accidental token/credential leaks
-        sanitized = raw_msg
-        for secret_cue in ("bot", "token", "password", "key", "secret"):
-            if secret_cue in sanitized.lower() and "=" in sanitized:
-                sanitized = "[REDACTED_CREDENTIAL]"
-                break
+        # Sanitize against accidental token/credential leaks (Telegram URLs, camera URLs, key=value pairs)
+        sanitized = redact_secrets(raw_msg)
 
         msg = f"[{component.upper()}] {sanitized}"
         time_str = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(current_time))
@@ -386,6 +428,13 @@ class SystemHealthMonitor:
         self._pending_alert_count = count
         if count > 0 and self._alert_delivery_status == ALERT_DELIVERY_HEALTHY:
             self._alert_delivery_status = ALERT_DELIVERY_DEGRADED
+        elif (
+            count == 0
+            and self._alert_delivery_status == ALERT_DELIVERY_DEGRADED
+            and self._network_status != NETWORK_UNAVAILABLE
+        ):
+            # The backlog was delivered: nothing is waiting, so delivery is healthy again.
+            self._alert_delivery_status = ALERT_DELIVERY_HEALTHY
 
     def record_heartbeat(self, now: Optional[float] = None) -> None:
         """Records a pulse proving the monitoring pipeline is alive."""

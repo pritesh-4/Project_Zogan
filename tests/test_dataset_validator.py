@@ -183,5 +183,92 @@ def main():
     print("============================================================")
 
 
-if __name__ == "__main__":
-    main()
+def _make_dataset(root, train="images/train"):
+    for split in ("train", "val", "test"):
+        (root / "images" / split).mkdir(parents=True, exist_ok=True)
+        (root / "labels" / split).mkdir(parents=True, exist_ok=True)
+    (root / "data.yaml").write_text(
+        yaml.safe_dump({"nc": 1, "names": {0: "elephant"}, "train": train, "val": "images/val", "test": "images/test"}),
+        encoding="utf-8",
+    )
+    return root / "data.yaml"
+
+
+def test_image_folder_outside_the_dataset_is_reported_not_a_crash(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    cv2.imwrite(str(outside / "unlabelled.jpg"), np.zeros((8, 8, 3), dtype=np.uint8))
+    (outside / "notes.pdf").write_bytes(b"%PDF")
+    v = DatasetValidator(_make_dataset(tmp_path / "ds", train=str(outside)))
+    assert v.run() is False
+    assert any("Missing label file" in e and "unlabelled.jpg" in e for e in v.errors)
+    assert any("notes.pdf" in w for w in v.warnings)
+
+
+def test_list_valued_split_is_a_validation_error(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    v = DatasetValidator(_make_dataset(tmp_path, train=["images/train", "images/more"]))
+    assert v.run() is False
+    assert sum("must be one non-empty folder path" in e for e in v.errors) == 1
+
+
+def test_manifest_with_a_byte_order_mark_still_checks_group_leakage(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    data = _make_dataset(tmp_path)
+    (tmp_path / "manifest.csv").write_text("group,split\nvid1,train\nvid1,test\n", encoding="utf-8-sig")
+    v = DatasetValidator(data)
+    v.run()
+    assert any("Group leakage" in e and "vid1" in e for e in v.errors)
+
+
+def test_split_path_that_is_a_file_is_reported_not_a_crash(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    data = _make_dataset(tmp_path, train="images/train.txt")
+    (tmp_path / "images" / "train.txt").write_text("a list of images\n", encoding="utf-8")
+    v = DatasetValidator(data)
+    assert v.run() is False
+    assert any("is a file, not a folder" in e for e in v.errors)
+
+
+def test_empty_split_path_is_a_validation_error(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    v = DatasetValidator(_make_dataset(tmp_path, train=""))
+    assert v.run() is False
+    assert any("non-empty folder path" in e for e in v.errors)
+
+
+def test_labels_beside_a_custom_image_folder_are_found(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    elsewhere = tmp_path / "camera_trap"
+    (elsewhere / "images" / "train").mkdir(parents=True)
+    (elsewhere / "labels" / "train").mkdir(parents=True)
+    cv2.imwrite(str(elsewhere / "images" / "train" / "a.jpg"), np.zeros((8, 8, 3), dtype=np.uint8))
+    (elsewhere / "labels" / "train" / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    v = DatasetValidator(_make_dataset(tmp_path / "ds", train=str(elsewhere / "images" / "train")))
+    v.run()
+    assert not [e for e in v.errors if "label" in e.lower()], v.errors
+
+
+def test_an_images_folder_above_the_dataset_is_not_used_for_labels(tmp_path):
+    from zogan.ai.validate_dataset import DatasetValidator
+
+    root = tmp_path / "images" / "my_dataset"  # the whole dataset lives under a folder named "images"
+    data = _make_dataset(root, train="frames/train")  # and this split's path has no "images" of its own
+    (root / "frames" / "train").mkdir(parents=True)
+    (root / "labels" / "train").rmdir()
+    v = DatasetValidator(data)
+    v.run()
+    assert any(str(root / "labels" / "train") in e for e in v.errors), v.errors
+
+
+if __name__ == "__main__":  # running the file directly runs every test in it, through pytest
+    import pytest
+
+    raise SystemExit(pytest.main([__file__, "-v"]))

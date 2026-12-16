@@ -21,6 +21,21 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   found (and still SHA-256 checked) when Zogan is started from another folder.
 - Code of Conduct, security policy, issue and pull request templates.
 
+### Fixed
+- Error text kept by the health monitor no longer stores Telegram bot tokens, URL passwords (for example RTSP
+  camera logins), `Authorization` headers or `token=` / `"password": "…"`-style secrets. An unquoted secret value is
+  removed up to the next `,` `;` `&` or the end of the line, because nothing marks where a multi-word value ends.
+- Alert delivery health returns to HEALTHY once the offline queue is delivered, instead of staying DEGRADED.
+- A failed dead-man's-switch ping is retried after `HEARTBEAT_RETRY_SECONDS` (60 s), not a full interval later.
+- The dataset validator reports, instead of crashing on, image folders outside the dataset root and list-valued
+  splits in `data.yaml`, and reads a `manifest.csv` saved with a byte-order mark (Excel).
+- `--min-risk` now means "this level or higher": CRITICAL no longer lets HIGH through, and LOW no longer drops MEDIUM.
+- A single-frame detection capped to a lower level also gets a score inside that level.
+- `telegram_sent` in a dispatch result describes the operator chat, not whichever subscriber was sent last.
+- An empty split path in `data.yaml` is a validation error instead of meaning the dataset folder itself.
+- A subscriber is unlinked only when Telegram answers HTTP 403 (blocked or removed), not when "403" appears
+  anywhere in an error message.
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

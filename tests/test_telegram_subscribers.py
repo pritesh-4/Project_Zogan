@@ -46,6 +46,7 @@ def _capture_telegram(monkeypatch, fail_for=None):
                 "success": False,
                 "status": "http_error",
                 "permanent": True,
+                "http_code": 403,
                 "error": "HTTP Error 403: Forbidden - bot was blocked by the user",
             }
         return {"success": True, "status": "sent"}
@@ -218,3 +219,30 @@ def test_too_many_pending_requests_are_refused(chat, monkeypatch):
     TelegramBot(api=api).poll_once()
     assert SubscriberStore().get("556") is None
     assert "Too many requests" in api.sent("sendMessage")[-1]["text"]
+
+
+def test_a_403_inside_other_error_text_does_not_unsubscribe(chat, monkeypatch):
+    _approved("555", "Ravi")
+
+    def send(event, chat_id=None, timeout=None, buttons=True):
+        if chat_id is None:
+            return {"success": True, "status": "sent"}
+        return {"success": False, "status": "timeout", "error": "Request 4031 timed out after 10 seconds"}
+
+    monkeypatch.setattr(dispatcher, "is_telegram_configured", lambda: True)
+    monkeypatch.setattr(dispatcher, "send_telegram_alert", send)
+    monkeypatch.setattr(config, "ALERT_ROUTES", {"HIGH": ["telegram"]})
+    dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-z"), verbose=False)
+    assert SubscriberStore().approved_ids() == ["555"]
+
+
+def test_failed_unlink_keeps_the_real_403_result(chat, monkeypatch):
+    _approved("555", "Ravi")
+    _capture_telegram(monkeypatch, fail_for="555")
+
+    def broken_remove(self, *a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(SubscriberStore, "remove", broken_remove)
+    res = dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-w"), verbose=False)
+    assert res["channels"]["telegram:555"] == "http_error"  # not replaced by a generic crash
