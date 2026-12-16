@@ -5,10 +5,14 @@ Anyone can ask (/subscribe); an admin approves or rejects (unless TELEGRAM_SUBSC
 where elephants are, so approval is the default. Stored as JSON in TELEGRAM_SUBSCRIBERS_FILE (git-ignored with
 logs/), rewritten atomically and re-read on every call, so a standalone bot and the pipeline see the same list.
 Chat IDs and names are personal data: they stay on the device.
+
+PhoneBook holds SMS numbers that operators add from the bot (/addphone), for villagers with basic phones. Same
+storage rules, in SMS_RECIPIENTS_FILE.
 """
 
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -26,21 +30,29 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _read(path: Path, key: str) -> Dict[str, dict]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get(key, {})
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(path: Path, key: str, records: Dict[str, dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({key: records}, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 class SubscriberStore:
     def __init__(self, path: Optional[str] = None):
         self.path = Path(path or config.TELEGRAM_SUBSCRIBERS_FILE)
 
     def _load(self) -> Dict[str, dict]:
-        try:
-            return json.loads(self.path.read_text(encoding="utf-8")).get("chats", {})
-        except (OSError, ValueError):
-            return {}
+        return _read(self.path, "chats")
 
     def _save(self, chats: Dict[str, dict]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"chats": chats}, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, self.path)
+        _write(self.path, "chats", chats)
 
     def get(self, chat_id) -> Optional[dict]:
         return self._load().get(str(chat_id))
@@ -111,3 +123,40 @@ class SubscriberStore:
                     continue
             out.append(cid)
         return out
+
+
+def normalize_phone(text: str) -> Optional[str]:
+    """'+91 98765-43210', '09876543210' or '9876543210' -> '+919876543210'; None if it is not a phone number."""
+    digits = re.sub(r"[\s\-().]", "", text or "")
+    if re.fullmatch(r"\+\d{8,15}", digits):
+        return digits
+    if re.fullmatch(r"0?[6-9]\d{9}", digits):  # Indian mobile without country code
+        return "+91" + digits[-10:]
+    if re.fullmatch(r"91[6-9]\d{9}", digits):
+        return "+" + digits
+    return None
+
+
+class PhoneBook:
+    def __init__(self, path: Optional[str] = None):
+        self.path = Path(path or config.SMS_RECIPIENTS_FILE)
+
+    def numbers(self) -> Dict[str, dict]:
+        return _read(self.path, "phones")
+
+    def add(self, number: str, name: str, by: str) -> bool:
+        """False if the number was already there (its name is updated)."""
+        with _LOCK:
+            phones = self.numbers()
+            new = number not in phones
+            phones[number] = {"name": name, "added_by": by, "added_at": _now()}
+            _write(self.path, "phones", phones)
+            return new
+
+    def remove(self, number: str) -> bool:
+        with _LOCK:
+            phones = self.numbers()
+            if phones.pop(number, None) is None:
+                return False
+            _write(self.path, "phones", phones)
+            return True

@@ -24,6 +24,9 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   path". The default SMS template changed to `ZOGAN {kind}: elephant {level} near {place}, {site}, {time}. {action}`.
 - Sighting reports: `/report <what, where>` in the bot warns every linked chat and the operators (route `REPORT`:
   Telegram, ntfy, SMS), marked as seen by a person, with the reporter's name; one per chat every 5 minutes.
+- SMS with no internet: set `SMS_GATEWAY_URL` to an Android phone running the open-source SMS Gateway app and the
+  `sms` channel sends through its SIM (no Exotel, no DLT). Operators add basic phones from the bot with `/addphone`,
+  `/removephone`, `/phones`.
 
 ### Fixed
 - Live cameras fell behind the scene when the detector was slower than the camera: a 5 FPS detector on a 25 FPS

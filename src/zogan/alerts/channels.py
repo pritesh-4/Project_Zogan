@@ -3,7 +3,8 @@ Remote alert channels beyond Telegram (which lives in src/zogan/alerts/telegram.
 
   ntfy   phone push through https://ntfy.sh or a self-hosted server; CRITICAL uses priority 5, which rings
          through Do Not Disturb on Android
-  sms    Exotel SMS (India): needs TRAI DLT registration; the text is ALERT_SMS_TEMPLATE filled in
+  sms    an Android phone at the site (SMS_GATEWAY_URL: no internet, no DLT), else Exotel SMS (India), which
+         needs TRAI DLT registration; the text is ALERT_SMS_TEMPLATE filled in
   voice  Exotel outbound call into a call flow that plays a recorded warning (local language, set up in Exotel)
 
 Every send returns the same result dictionary as Telegram: success, status, error, and for failures `permanent`
@@ -134,19 +135,40 @@ def _exotel_post(path: str, form: Dict[str, str], timeout: float) -> Dict[str, A
     return http_request(url, urllib.parse.urlencode(form).encode("utf-8"), headers, timeout=timeout)
 
 
+def sms_recipients() -> List[Optional[str]]:
+    """ALERT_SMS_RECIPIENTS plus the numbers operators added with /addphone, each once."""
+    from zogan.alerts.subscribers import PhoneBook  # lazy: subscribers is only needed when SMS is used
+
+    return list(dict.fromkeys([*config.ALERT_SMS_RECIPIENTS, *PhoneBook().numbers()]))
+
+
 def sms_configured() -> bool:
-    return bool(_exotel_auth() and config.EXOTEL_SMS_FROM and config.ALERT_SMS_RECIPIENTS)
+    backend = config.SMS_GATEWAY_URL or (_exotel_auth() and config.EXOTEL_SMS_FROM)
+    return bool(backend and sms_recipients())
 
 
 def send_sms(event: AlertEvent, recipient: Optional[str] = None, timeout: float = 10.0) -> Dict[str, Any]:
     if not (sms_configured() and recipient):
-        return {"success": False, "status": "not_configured", "error": "Exotel SMS not configured."}
+        return {"success": False, "status": "not_configured", "error": "SMS not configured."}
+    if config.SMS_GATEWAY_URL:
+        return _send_gateway_sms(render_sms(event), recipient, timeout)
     form = {"From": config.EXOTEL_SMS_FROM, "To": recipient, "Body": render_sms(event)}
     if config.EXOTEL_DLT_ENTITY_ID:
         form["DltEntityId"] = config.EXOTEL_DLT_ENTITY_ID
     if config.EXOTEL_DLT_TEMPLATE_ID:
         form["DltTemplateId"] = config.EXOTEL_DLT_TEMPLATE_ID
     return _exotel_post("Sms/send.json", form, timeout)
+
+
+def _send_gateway_sms(text: str, recipient: str, timeout: float) -> Dict[str, Any]:
+    """
+    Local Server API of the Android "SMS Gateway" app (capcom6/android-sms-gateway, Apache-2.0). A 2xx answer means
+    the phone accepted the message, not that it was delivered.
+    """
+    basic = base64.b64encode(f"{_env('SMS_GATEWAY_USER') or ''}:{_env('SMS_GATEWAY_PASSWORD') or ''}".encode()).decode()
+    headers = {"Authorization": f"Basic {basic}", "Content-Type": "application/json"}
+    body = json.dumps({"textMessage": {"text": text}, "phoneNumbers": [recipient]}).encode("utf-8")
+    return http_request(f"{config.SMS_GATEWAY_URL.rstrip('/')}/message", body, headers, timeout=timeout)
 
 
 def voice_configured() -> bool:
@@ -322,7 +344,7 @@ def known_channels() -> List[str]:
 register_channel(FunctionChannel("ntfy", ntfy_configured, send_ntfy))
 register_channel(FunctionChannel("webhook", webhook_configured, send_webhook))
 register_channel(FunctionChannel("local", local_alarm_configured, send_local_alarm))
-register_channel(FunctionChannel("sms", sms_configured, send_sms, lambda: list(config.ALERT_SMS_RECIPIENTS)))
+register_channel(FunctionChannel("sms", sms_configured, send_sms, sms_recipients))
 register_channel(FunctionChannel("voice", voice_configured, send_voice, lambda: list(config.ALERT_VOICE_RECIPIENTS)))
 load_plugin_channels()
 

@@ -32,10 +32,14 @@ def _isolated_alert_files(tmp_path, monkeypatch):
         "EXOTEL_API_KEY",
         "EXOTEL_API_TOKEN",
         "WEBHOOK_TOKEN",
+        "SMS_GATEWAY_USER",
+        "SMS_GATEWAY_PASSWORD",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(config, "NTFY_TOPIC", "")
     monkeypatch.setattr(config, "WEBHOOK_URL", "")
+    monkeypatch.setattr(config, "SMS_GATEWAY_URL", "")  # a real phone gateway must never send test SMS
+    monkeypatch.setattr(config, "SMS_RECIPIENTS_FILE", str(tmp_path / "sms_recipients.json"))
     monkeypatch.setattr(config, "LOCAL_ALARM_COMMAND", "")  # a real siren command in device.yaml must never run
     monkeypatch.setattr(config, "HEARTBEAT_URL", "")
     yield

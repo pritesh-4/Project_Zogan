@@ -120,6 +120,25 @@ Priorities:
 
 Thumbnails are attached.
 
+### SMS without internet: an Android phone at the site
+Many villages near forests have phone signal but no mobile data, which is exactly where an internet SMS service fails. Instead, an old Android phone at the site can send the SMS itself, over plain phone signal. It needs no internet, no Exotel account and no TRAI DLT registration, because the messages come from an ordinary SIM.
+
+1. Put a SIM with an SMS pack in a spare Android phone (Android 5 or later). Keep it on a charger next to the device.
+2. Install the free, open-source **SMS Gateway for Android** app (github.com/capcom6/android-sms-gateway, Apache-2.0). Turn on **Local Server** and tap **Start**. Note the username and password it shows.
+3. Turn on the phone's Wi-Fi hotspot (mobile data can stay off) and connect the Pi to it. The phone is then usually at `192.168.43.1`; the app shows its address.
+4. Settings:
+   - `.env`: `SMS_GATEWAY_USER`, `SMS_GATEWAY_PASSWORD`;
+   - `config/device.yaml`: `SMS_GATEWAY_URL: "http://192.168.43.1:8080"`.
+5. Add villagers' numbers from the operator chat: `/addphone 98765 43210 Ravi`. A 10-digit Indian number becomes `+91...`. `/phones` lists them; `/removephone <number>` stops them. Numbers in `ALERT_SMS_RECIPIENTS` are sent to as well, each number once.
+
+When `SMS_GATEWAY_URL` is set, the `sms` channel uses the phone instead of Exotel; routes do not change. Each number is a separate delivery, retried on its own if the phone does not answer.
+
+Know the limits:
+- **100 SMS a day per SIM** at pack rates in India (TRAI); beyond that operators charge about 50 paise each. Thirty families and three messages per incident is 90.
+- The app answering means the phone **accepted** the message, not that it was delivered.
+- Plain SIM messages can be slowed or filtered by operators when one number sends many identical texts.
+- Tested only against a fake gateway, not a real phone. Send yourself a test (`/test` covers Telegram only, so trigger one with a sample video) before relying on it.
+
 ### SMS and voice calls (Exotel, India)
 SMS and phone calls reach people without smartphones or data. This is the channel Valparai's early-warning system uses: bulk SMS to registered families within about 2 km of a sighting.
 
@@ -141,7 +160,7 @@ Indian commercial SMS needs **TRAI DLT registration**. Plan for weeks, and an In
 
 Calls go to CRITICAL by default. A call is the hardest alert to sleep through.
 
-**Phone numbers are personal data.** Keep them only in `config/device.yaml` (git-ignored), collect consent when registering families, and give an easy way to opt out.
+**Phone numbers are personal data.** Keep them only in `config/device.yaml` and `logs/sms_recipients.json` (both git-ignored), collect consent when registering families, and give an easy way to opt out.
 
 The SMS and voice code was tested only against fake servers. Verify with a real Exotel account and your approved template before relying on it.
 
@@ -209,6 +228,9 @@ All settings are in `src/zogan/config/settings.py` and can be overridden per dev
 | `LOCAL_ALARM_COMMAND` / `LOCAL_ALARM_CLEAR_COMMAND` | empty / empty | Local siren or light: command for alerts, for ALL CLEAR |
 | `WEBHOOK_URL` / `WEBHOOK_FORMAT` | empty / `json` | Webhook (`json` or `cap`); token in `.env` as `WEBHOOK_TOKEN` |
 | `CAP_SENDER` / `CAP_AREA_CIRCLE` | `<DEVICE_ID>@zogan` / empty | CAP sender, and the site as `"lat,lon radius_km"` |
+| `SMS_GATEWAY_URL` | empty | Android phone that sends SMS with no internet; login in `.env` |
+| `SMS_RECIPIENTS_FILE` | `logs/sms_recipients.json` | Numbers added with `/addphone` (personal data) |
+| `REPORT_MIN_INTERVAL_SECONDS` | 300 | One `/report` per chat in this time |
 | `EXOTEL_*`, `ALERT_SMS_*`, `ALERT_VOICE_RECIPIENTS` | empty | SMS and voice |
 | `HEARTBEAT_URL` / `HEARTBEAT_INTERVAL_SECONDS` / `HEARTBEAT_RETRY_SECONDS` | empty / 300 / 60 | Dead-man's switch |
 | `TELEGRAM_BOT_ENABLED` / `TELEGRAM_BUTTONS` | true / true | Two-way bot with the pipeline; buttons on alerts |
@@ -234,7 +256,7 @@ camera moved; video frozen), after the condition has held for `VISIBILITY_SUSTAI
 Thresholds and how they were chosen: [SYSTEM_HEALTH.md](SYSTEM_HEALTH.md#camera-visibility).
 
 ## Not built yet
-- SMS through a local GSM modem (works with no internet at all).
+- SMS through a GSM modem wired to the Pi (the Android phone gateway above already works with no internet).
 - Sending CAP to SACHET for real (it needs a registered alerting agency) and an EarthRanger connector through Gundi.
 - WhatsApp.
 - Multi-step escalation chains (first escalation → next person → district office); one escalation step is done.

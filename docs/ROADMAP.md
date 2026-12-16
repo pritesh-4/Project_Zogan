@@ -97,12 +97,14 @@ division or NGO) for footage and the pilot.
 | G. Alert channels | Incident threads (ALERT, UPDATE, REMINDER, ALL CLEAR, SYSTEM), camera/site/local time on every message, DELAYED marking ([ALERTING.md](ALERTING.md)) | Done |
 | G | Offline-safe delivery: per-channel/recipient queue items, retries for 6 h with capped backoff, background worker, heartbeat URL (dead-man's switch) | Done |
 | G | ntfy push and Exotel SMS / voice, routed per level in `ALERT_ROUTES` | Done in code, not yet tried with real accounts (SMS needs DLT registration) |
-| G | GSM modem: SMS with no internet at all; local-language SMS templates and IVR recordings (Tamil, Kannada, Malayalam, Odia, Bengali, Assamese) | To do |
+| G | SMS with no internet: Android phone gateway (`SMS_GATEWAY_URL`, numbers added with `/addphone`) done; GSM modem on the Pi, local-language SMS templates and IVR recordings (Tamil, Kannada, Malayalam, Odia, Bengali, Assamese) to do | Partly done |
 | G | Two-way Telegram bot: acknowledge (stops reminders), real / false-alarm review buttons, /status /incident /last /clip /stats | Done |
 | G | Others link to the bot with /subscribe; operator approves; alerts go to every linked chat (`src/zogan/alerts/subscribers.py`) | Done |
 | G | One bot for many cameras: a central hub that the devices report to, with per-site subscriptions | To do |
 | G | Escalation: nobody acknowledged in 5 min → urgent push + voice call to operators (`src/zogan/alerts/incidents.py`) | Done |
 | G | Local alarm at the site: `local` channel runs a command (siren, light, relay, smart plug), no internet needed | Done |
+| G | Place names in alerts: `zogan zones` asks each zone's local name; alerts and SMS say "near school path" | Done |
+| G | Sighting reports from people: `/report` in the bot warns every linked chat, marked as not seen by the camera | Done |
 | G | Multi-step escalation chains (next person, then district office) | After pilot |
 | G | Webhook channel with JSON or CAP 1.2 XML (`src/zogan/alerts/cap.py`); passes the CAP 1.2 schema, not yet sent to SACHET (needs a registered agency) | Done |
 | G | LoRa for short alert packets between nodes | After pilot |

@@ -120,6 +120,11 @@ EXOTEL_DLT_TEMPLATE_ID: str = ""
 # {place} is the image zone's local name ("school path"), or "cam <camera>" when the zone has no name.
 ALERT_SMS_TEMPLATE: str = "ZOGAN {kind}: elephant {level} near {place}, {site}, {time}. {action}"
 ALERT_SMS_RECIPIENTS: list = []
+# SMS without internet or DLT: an Android phone at the site with a SIM, running the open-source "SMS Gateway for
+# Android" app (Local Server mode), e.g. "http://192.168.43.1:8080". When set, it sends the sms channel instead of
+# Exotel. Its username and password go in .env (SMS_GATEWAY_USER, SMS_GATEWAY_PASSWORD). docs/ALERTING.md.
+SMS_GATEWAY_URL: str = ""
+SMS_RECIPIENTS_FILE: str = os.path.join("logs", "sms_recipients.json")  # numbers added with /addphone; stays local
 EXOTEL_CALLER_ID: str = ""
 EXOTEL_VOICE_FLOW_URL: str = ""  # Exotel call flow playing a recorded warning in the local language
 ALERT_VOICE_RECIPIENTS: list = []

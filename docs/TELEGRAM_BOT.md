@@ -16,6 +16,7 @@ The bot is how people receive alerts and talk to the device. It uses long pollin
 | Buttons on alerts: ✅ Acknowledge, 🐘 Real elephant / ❌ False alarm | | | ✅ |
 | Approve or reject link requests, `/subscribers`, `/remove` | | | ✅ |
 | `/broadcast` a message to all linked chats, `/stats`, `/test` | | | ✅ |
+| Add basic phones for SMS alerts: `/addphone`, `/removephone`, `/phones` | | | ✅ |
 
 - **Operators** are the chats in `.env`: `TELEGRAM_CHAT_ID` plus any in `TELEGRAM_EXTRA_CHAT_IDS`. Typically the person running the device, forest staff or a ranger group.
 - **Linked chats** are people or groups who sent `/subscribe` and were approved by an operator, for example villagers, farmers or a village WhatsApp-style Telegram group.
@@ -137,6 +138,8 @@ Time: 2026-12-15 18:49 IST
 | `/stats` | operator | Reviewed alerts per model: real vs. false alarms |
 | `/subscribers` | operator | Linked, pending and declined chats |
 | `/remove <chat id>` | operator | Unlink a chat |
+| `/addphone <number> <name>` | operator | Send SMS alerts to a basic phone (needs SMS set up, [ALERTING.md](ALERTING.md)) |
+| `/removephone <number>`, `/phones` | operator | Stop SMS to a number; list the numbers |
 | `/broadcast <text>` | operator | Send a message to every linked chat (e.g. "Road closed near the school") |
 | `/test` | operator | Send a test alert to this chat |
 

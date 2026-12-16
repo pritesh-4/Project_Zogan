@@ -42,7 +42,7 @@ and cannot know.
 |:--|:--|
 | 🎯 **Detections you can trust** | YOLO plus a 5-frame confirmation, so one bad frame never wakes a village |
 | 🧭 **Real risk, not GPS theatre** | Draw VILLAGE / BUFFER / FOREST zones on the camera's own image; risk comes from where the elephant actually stands |
-| 📣 **Alerts people act on** | Telegram bot with photo, video clip and an Acknowledge button · ntfy push · SMS and voice calls for basic phones · webhook (JSON or CAP 1.2) · local siren or light through a relay · villagers report sightings with `/report` |
+| 📣 **Alerts people act on** | Telegram bot with photo, video clip and an Acknowledge button · ntfy push · SMS and voice calls for basic phones (SMS also through an Android phone, no internet needed) · webhook (JSON or CAP 1.2) · local siren or light through a relay · villagers report sightings with `/report` |
 | 🔁 **Incidents, not spam** | ALERT → UPDATE → REMINDER → ALL CLEAR, and an escalation if nobody responds in 5 minutes |
 | 🌫️ **Knows when it's blind** | Detects fog, dust, darkness, a blocked or knocked camera, and won't say ALL CLEAR while it can't see |
 | 🔌 **Runs unattended** | One process on a laptop or Raspberry Pi; systemd watchdog or Windows Task Scheduler; alerts queued for 6 h when offline |

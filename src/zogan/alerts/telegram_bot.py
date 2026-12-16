@@ -22,6 +22,7 @@ Only one process may poll a bot token at a time; a second gets HTTP 409 and back
 
 import argparse
 import json
+import re
 import sys
 import threading
 import time
@@ -37,7 +38,7 @@ from zogan.alerts.history import load_alerts
 from zogan.alerts.messages import local_time, parse_time, render_long
 from zogan.alerts.models import AlertEvent
 import zogan.alerts.telegram as telegram
-from zogan.alerts.subscribers import APPROVED, PENDING, REJECTED, SubscriberStore
+from zogan.alerts.subscribers import APPROVED, PENDING, REJECTED, PhoneBook, SubscriberStore, normalize_phone
 from zogan.alerts.telegram import admin_chat_ids, alert_keyboard, call_api, get_telegram_credentials
 
 # Who may do what. Anyone: learn about the bot and ask to link. Subscribers (approved): read-only views.
@@ -64,6 +65,9 @@ ADMIN_COMMANDS = [c for c in SUBSCRIBER_COMMANDS if c[0] not in ("unsubscribe", 
     ("subscribers", "Linked chats and pending requests"),
     ("remove", "Unlink a chat: /remove <chat id>"),
     ("broadcast", "Message every linked chat: /broadcast <text>"),
+    ("addphone", "SMS alerts to a basic phone: /addphone <number> <name>"),
+    ("removephone", "Stop SMS to a number: /removephone <number>"),
+    ("phones", "Numbers that get SMS alerts"),
     ("test", "Send a test alert to this chat"),
 ]
 COMMANDS = ADMIN_COMMANDS
@@ -673,6 +677,35 @@ class TelegramBot:
         dispatch_alert(event, async_delivery=True)
         linked = len(SubscriberStore().approved_ids())
         self._reply(chat_id, f"Thank you. Your report is going to the operators and {linked} linked chats.")
+
+    def cmd_addphone(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        args = (ctx or {}).get("args") or []
+        n = next((i for i, a in enumerate(args) if not re.fullmatch(r"[+\d\-().]+", a)), len(args))
+        number = normalize_phone("".join(args[:n]))  # "98765 43210 Ravi": the digit groups, then the name
+        if number is None:
+            self._reply(chat_id, "Usage: /addphone <number> <name>, e.g. /addphone 98765 43210 Ravi")
+            return
+        name = " ".join(args[n:]) or "-"
+        new = PhoneBook().add(number, name, by=str(chat_id))
+        hint = "" if config.SMS_GATEWAY_URL or config.EXOTEL_SMS_FROM else " SMS is not set up yet (docs/ALERTING.md)."
+        self._reply(chat_id, f"{'Added' if new else 'Updated'} {number} ({name}) for SMS alerts.{hint}")
+
+    def cmd_removephone(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        args = (ctx or {}).get("args") or []
+        number = normalize_phone("".join(args)) if args else None
+        if number and PhoneBook().remove(number):
+            self._reply(chat_id, f"Removed {number}. It gets no more SMS alerts.")
+        else:
+            self._reply(chat_id, "Not in the list. See /phones.")
+
+    def cmd_phones(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        phones = PhoneBook().numbers()
+        lines = [f"📱 SMS alerts: {len(phones)} number(s) added here"] + [
+            f"{n}  {r.get('name')}" for n, r in phones.items()
+        ]
+        if config.ALERT_SMS_RECIPIENTS:
+            lines.append(f"Plus {len(config.ALERT_SMS_RECIPIENTS)} in the device config (ALERT_SMS_RECIPIENTS).")
+        self._reply(chat_id, "\n".join(lines))
 
     def cmd_test(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         from zogan.alerts.telegram import send_telegram_alert
