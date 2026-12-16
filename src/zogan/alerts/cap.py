@@ -8,7 +8,8 @@ Mapping:
   ALL_CLEAR                msgType Update, responseType AllClear, urgency Past
   SYSTEM                   status System (device health, not an elephant)
   simulated location       status Exercise, so a demo never reads as a real alert
-Certainty is always "Likely": a confirmed detection is still a model's judgement, not a ranger's sighting.
+Certainty is "Likely": a confirmed detection is still a model's judgement, not a ranger's sighting. A REPORT
+(a person's /report in the bot) is "Observed".
 The area has a <circle> only when CAP_AREA_CIRCLE is set, so demo coordinates never go out.
 """
 
@@ -17,7 +18,7 @@ from datetime import datetime, timezone
 from typing import Dict, Tuple
 
 from zogan import config
-from zogan.alerts.messages import KIND_ALERT, KIND_ALL_CLEAR, KIND_SYSTEM, render_long, title
+from zogan.alerts.messages import KIND_ALERT, KIND_ALL_CLEAR, KIND_REPORT, KIND_SYSTEM, render_long, title
 from zogan.alerts.models import AlertEvent
 
 NAMESPACE = "urn:oasis:names:tc:emergency:cap:1.2"
@@ -84,7 +85,7 @@ def render_cap(event: AlertEvent) -> bytes:
         urgency, severity = URGENCY.get(level, "Immediate"), SEVERITY.get(level, "Moderate")
     add(info, "urgency", urgency)
     add(info, "severity", severity)
-    add(info, "certainty", "Likely")
+    add(info, "certainty", "Observed" if kind == KIND_REPORT else "Likely")
     add(info, "senderName", config.SITE_NAME or "Project Zogan")
     add(info, "headline", title(event))
     add(info, "description", render_long(event))

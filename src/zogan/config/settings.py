@@ -84,7 +84,10 @@ ALERT_ROUTES: dict = {
     "ALL_CLEAR": ["local", "telegram", "ntfy", "sms", "webhook"],
     "SYSTEM": ["telegram", "ntfy"],
     "ESCALATION": ["telegram", "ntfy", "voice"],
+    # /report from a person in the bot: no siren or call by default, since nobody has checked it.
+    "REPORT": ["telegram", "ntfy", "sms"],
 }
+REPORT_MIN_INTERVAL_SECONDS: float = 300.0  # One /report per chat in this time, against floods and mistakes
 
 # ntfy phone push (https://ntfy.sh or self-hosted). Use a long random topic: public topics are guessable.
 # The token, if the server needs one, goes in .env as NTFY_TOKEN.

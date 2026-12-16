@@ -37,7 +37,10 @@ ALERT_ROUTES:
   ALL_CLEAR: [local, telegram, ntfy, sms, webhook]
   SYSTEM:    [telegram, ntfy]        # maintenance: keep villagers out of device chatter
   ESCALATION: [telegram, ntfy, voice] # nobody acknowledged: wake someone up
+  REPORT:    [telegram, ntfy, sms]   # a person's /report in the bot: nobody has checked it, so no siren
 ```
+
+**Sighting reports.** Systems that worked in India (Valparai, Chhattisgarh's Gaj Sanket) rely on people reporting elephants as much as on sensors: one camera covers one spot. Any linked chat can send `/report 3 elephants near the school path` in the bot ([TELEGRAM_BOT.md](TELEGRAM_BOT.md)). It goes out on the `REPORT` route to every linked chat and the operators, titled "👀 ELEPHANT REPORTED BY A PERSON", with the reporter's name and time; CAP marks it `Observed`. It is logged like any alert, is not part of the camera's incident (no acknowledge, no ALL CLEAR), and each chat can report once per `REPORT_MIN_INTERVAL_SECONDS` (5 min). An operator removes a chat that misuses it with `/remove`.
 
 **Escalation.** If nobody presses Acknowledge within `ALERT_ESCALATE_AFTER_SECONDS` (5 min) of an incident's first alert, one ⏫ "NOBODY HAS ACKNOWLEDGED" message goes out on the `ESCALATION` route: to operator chats only (with the Acknowledge button), as an urgent ntfy push (priority 5, rings through Do Not Disturb), and as a voice call to `ALERT_VOICE_RECIPIENTS`. It fires once per incident. It is skipped when Telegram or its buttons are off, because then nobody can acknowledge. Set the value to 0 to turn it off.
 

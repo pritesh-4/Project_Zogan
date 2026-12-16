@@ -19,6 +19,7 @@ KIND_REMINDER = "REMINDER"
 KIND_ALL_CLEAR = "ALL_CLEAR"
 KIND_SYSTEM = "SYSTEM"
 KIND_ESCALATION = "ESCALATION"
+KIND_REPORT = "REPORT"  # a sighting reported by a person through the bot, not seen by the camera
 
 TITLES = {
     KIND_UPDATE: "⬆️ PROJECT ZOGAN UPDATE: RISK ROSE",
@@ -26,6 +27,7 @@ TITLES = {
     KIND_ALL_CLEAR: "✅ PROJECT ZOGAN ALL CLEAR",
     KIND_SYSTEM: "⚠️ PROJECT ZOGAN SYSTEM",
     KIND_ESCALATION: "⏫ PROJECT ZOGAN: NOBODY HAS ACKNOWLEDGED",
+    KIND_REPORT: "👀 ELEPHANT REPORTED BY A PERSON",
 }
 DEFAULT_TITLE = "🚨 PROJECT ZOGAN ALERT"
 
@@ -104,7 +106,7 @@ def render_long(event: Union[AlertEvent, Dict[str, Any]], now: Optional[float] =
     if data.get("message"):
         blocks.append(data["message"])
 
-    if kind not in (KIND_ALL_CLEAR, KIND_SYSTEM):
+    if kind not in (KIND_ALL_CLEAR, KIND_SYSTEM, KIND_REPORT):
         risk_lines = []
         if "risk_level" in data:
             risk_lines.append(f"Risk: {data['risk_level']}")

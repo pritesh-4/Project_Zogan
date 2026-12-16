@@ -48,6 +48,7 @@ PUBLIC_COMMANDS = [
     ("id", "This chat's ID and access"),
 ]
 SUBSCRIBER_COMMANDS = [
+    ("report", "Warn everyone: /report 3 elephants near the school path"),
     ("status", "Device health, model and alert delivery"),
     ("incident", "The elephant incident happening now"),
     ("last", "Latest elephant alert, with photo"),
@@ -128,6 +129,7 @@ class TelegramBot:
         self.ready = False  # token checked, webhook cleared, menus registered
         self.last_ok: Optional[float] = None
         self.last_error: Optional[str] = None
+        self._last_report: Dict[str, float] = {}  # chat -> time of its last /report
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -640,6 +642,37 @@ class TelegramBot:
         text = f"📢 Message from the Zogan operator ({config.DEVICE_ID}):\n\n{body}"
         sent = sum(1 for t in targets if self._reply(t, text).get("success"))
         self._reply(chat_id, f"Broadcast delivered to {sent} of {len(targets)} linked chats.")
+
+    def cmd_report(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
+        """
+        A person saw an elephant: warn every linked chat (ALERT_ROUTES['REPORT']), marked as reported by a person.
+        shortcut: text only; Telegram location pins and reports by SMS or missed call come when the field asks.
+        """
+        msg = (ctx or {}).get("msg") or {}
+        parts = (msg.get("text") or "").split(maxsplit=1)
+        body = parts[1].strip()[:300] if len(parts) > 1 else ""
+        if not body:
+            self._reply(chat_id, "Say what you saw and where: /report 3 elephants near the school path")
+            return
+        now = self.clock()
+        wait = self._last_report.get(chat_id, -1e18) + config.REPORT_MIN_INTERVAL_SECONDS - now
+        if wait > 0:
+            self._reply(chat_id, f"You reported a few minutes ago. You can send another in {int(-(-wait // 60))} min.")
+            return
+        self._last_report[chat_id] = now
+        user = msg.get("from") or {}
+        who = " ".join(p for p in (user.get("first_name"), user.get("last_name")) if p) or user.get("username") or "?"
+        event = AlertEvent(
+            alert_level="HIGH",
+            camera_id=config.DEVICE_ID,
+            kind="REPORT",
+            message=f"{body}\n\nReported by {who} at {_fmt_ts(now)}. Seen by a person, not the camera.",
+        )
+        from zogan.alerts.dispatcher import dispatch_alert  # lazy: the dispatcher pulls in every channel
+
+        dispatch_alert(event, async_delivery=True)
+        linked = len(SubscriberStore().approved_ids())
+        self._reply(chat_id, f"Thank you. Your report is going to the operators and {linked} linked chats.")
 
     def cmd_test(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         from zogan.alerts.telegram import send_telegram_alert

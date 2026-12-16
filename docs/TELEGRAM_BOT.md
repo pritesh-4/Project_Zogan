@@ -10,6 +10,7 @@ The bot is how people receive alerts and talk to the device. It uses long pollin
 | Ask to receive alerts (`/subscribe`) | ✅ | | |
 | Receive ALERT, UPDATE, REMINDER, ALL CLEAR | | ✅ | ✅ |
 | Receive SYSTEM (device offline / recovered) | | | ✅ |
+| Warn everyone about an elephant you saw (`/report`) | | ✅ | ✅ |
 | `/status`, `/incident`, `/last`, `/clip`, `/history` | | ✅ | ✅ |
 | Choose alert level and snooze (`/settings`), `/unsubscribe` | | ✅ | |
 | Buttons on alerts: ✅ Acknowledge, 🐘 Real elephant / ❌ False alarm | | | ✅ |
@@ -81,6 +82,7 @@ Tap a button; the person is told either way. Manage people later with `/subscrib
 2. Press **Start**, then send **`/subscribe`**.
 3. Wait for the operator to approve. You will get a "✅ Linked" message.
 4. That's it. Alerts arrive with a photo. Useful commands:
+   - `/report 3 elephants near the school path`: **you saw an elephant**. Everyone linked is warned at once, marked "reported by a person, not the camera", with your name. One report per chat every 5 minutes.
    - `/last`: the latest alert again, with its photo
    - `/clip`: the video of the latest alert
    - `/incident`: is an elephant around right now?
@@ -124,6 +126,7 @@ Time: 2026-12-15 18:49 IST
 | `/start`, `/help` | everyone | What the bot is and the commands for your role |
 | `/id` | everyone | This chat's ID and access level |
 | `/subscribe` | everyone | Ask an operator to link this chat |
+| `/report <what, where>` | linked, operator | Warn every linked chat and the operators about an elephant you saw (`ALERT_ROUTES['REPORT']`: Telegram, ntfy, SMS; no siren or call by default). Logged with your name; one per chat per `REPORT_MIN_INTERVAL_SECONDS` (5 min) |
 | `/status` | linked, operator | Device health, camera, model, FPS, delivery queue, last alert |
 | `/incident` | linked, operator | The incident happening now: peak risk, start, last seen, acknowledged by |
 | `/last` | linked, operator | The latest alert again, with photo |

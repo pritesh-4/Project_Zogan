@@ -42,7 +42,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Union
 from zogan import config
 from zogan.alerts.channels import CHANNELS, http_request, validate_routes
 from zogan.alerts.event_logger import log_alert
-from zogan.alerts.messages import KIND_ALL_CLEAR, KIND_ESCALATION, KIND_SYSTEM
+from zogan.alerts.messages import KIND_ALL_CLEAR, KIND_ESCALATION, KIND_REPORT, KIND_SYSTEM
 from zogan.alerts.models import (
     DELIVERY_FAILED,
     DELIVERY_NOT_CONFIGURED,
@@ -107,9 +107,9 @@ def set_alert_queue(queue: Optional[PersistentAlertQueue]) -> None:
 
 
 def route_for(event: AlertEvent) -> List[str]:
-    """Channels for this message (config.ALERT_ROUTES): by kind for ALL_CLEAR / SYSTEM, otherwise by level."""
+    """Channels for this message (config.ALERT_ROUTES): by kind for ALL_CLEAR / SYSTEM / ESCALATION / REPORT, else by level."""
     level = (event.alert_level or "HIGH").upper()
-    key = event.kind if event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM, KIND_ESCALATION) else level
+    key = event.kind if event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM, KIND_ESCALATION, KIND_REPORT) else level
     return list(config.ALERT_ROUTES.get(key, ["telegram"]))
 
 

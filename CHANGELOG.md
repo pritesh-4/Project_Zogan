@@ -22,6 +22,8 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   than this release or than the last logged alert (a Raspberry Pi after a power cut).
 - Place names: `zogan zones` asks for each zone's local name ("school path"), and alerts and SMS say "near school
   path". The default SMS template changed to `ZOGAN {kind}: elephant {level} near {place}, {site}, {time}. {action}`.
+- Sighting reports: `/report <what, where>` in the bot warns every linked chat and the operators (route `REPORT`:
+  Telegram, ntfy, SMS), marked as seen by a person, with the reporter's name; one per chat every 5 minutes.
 
 ### Fixed
 - Live cameras fell behind the scene when the detector was slower than the camera: a 5 FPS detector on a 25 FPS
