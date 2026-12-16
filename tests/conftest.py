@@ -25,9 +25,17 @@ def _isolated_alert_files(tmp_path, monkeypatch):
     # "not configured", and being non-empty they are not replaced when a subprocess loads .env.
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "YOUR_CHAT_ID_HERE")
-    for name in ("TELEGRAM_EXTRA_CHAT_IDS", "NTFY_TOKEN", "EXOTEL_SID", "EXOTEL_API_KEY", "EXOTEL_API_TOKEN"):
+    for name in (
+        "TELEGRAM_EXTRA_CHAT_IDS",
+        "NTFY_TOKEN",
+        "EXOTEL_SID",
+        "EXOTEL_API_KEY",
+        "EXOTEL_API_TOKEN",
+        "WEBHOOK_TOKEN",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(config, "NTFY_TOPIC", "")
+    monkeypatch.setattr(config, "WEBHOOK_URL", "")
     monkeypatch.setattr(config, "HEARTBEAT_URL", "")
     yield
     dispatcher._GLOBAL_QUEUE = None

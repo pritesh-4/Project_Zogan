@@ -14,8 +14,9 @@ dust cloud or one raindrop must not flap the state):
   FROZEN   a live feed delivering identical frames (stuck encoder)
 
 With a reference frame (VISIBILITY_REFERENCE_IMAGE, saved by src/zogan/commands/draw_zones.py) contrast and sharpness are
-judged relative to this camera's own clear view; without one, absolute fallbacks apply. The default thresholds are
-untested starting values; src/zogan/ai/weather_benchmark.py suggests measured ones.
+judged relative to this camera's own clear view; without one, absolute fallbacks apply. The DARK and BLUR defaults
+were set with src/zogan/ai/weather_benchmark.py on synthetic weather; the rest are untested starting values. Heavy
+rain, snow and compression hurt detection without moving these metrics.
 """
 
 import time

@@ -12,6 +12,13 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   of them.
 - Log rotation: `logs/alerts.jsonl` moves to `.1` … `.5` at 10 MB (`ALERT_LOG_MAX_BYTES`, `ALERT_LOG_BACKUPS`) and
   history reads the backups too; the Windows task rotates `logs/service.log` between runs.
+- Webhook channel: every routed message POSTed to `WEBHOOK_URL` as JSON or OASIS CAP 1.2 XML (`WEBHOOK_FORMAT`),
+  with an optional bearer token; CAP messages pass the official schema.
+- Weather robustness results for `elephant_v2` in its model card (synthetic weather on the African Wildlife test set).
+
+### Changed
+- Camera visibility thresholds from that run: DARK POOR/BLIND 45/20 → 53/40, BLUR (sharpness ratio) 0.3/0.1 →
+  0.23/0.11. The monitor does not recognise heavy rain, snow or compression; the docs now say so.
 
 ## [0.9.0] - 2026-12-16
 

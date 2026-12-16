@@ -79,9 +79,9 @@ SYSTEM_ALERT_MIN_INTERVAL_SECONDS: float = 900.0  # Per subsystem: camera/detect
 
 # Which channels receive which messages (alerts/channels). Unconfigured channels are skipped and logged.
 ALERT_ROUTES: dict = {
-    "CRITICAL": ["telegram", "ntfy", "sms", "voice"],
-    "HIGH": ["telegram", "ntfy", "sms"],
-    "ALL_CLEAR": ["telegram", "ntfy", "sms"],
+    "CRITICAL": ["telegram", "ntfy", "sms", "voice", "webhook"],
+    "HIGH": ["telegram", "ntfy", "sms", "webhook"],
+    "ALL_CLEAR": ["telegram", "ntfy", "sms", "webhook"],
     "SYSTEM": ["telegram", "ntfy"],
     "ESCALATION": ["telegram", "ntfy", "voice"],
 }
@@ -90,6 +90,15 @@ ALERT_ROUTES: dict = {
 # The token, if the server needs one, goes in .env as NTFY_TOKEN.
 NTFY_SERVER: str = "https://ntfy.sh"
 NTFY_TOPIC: str = ""
+
+# Webhook: every routed message POSTed to WEBHOOK_URL, as the alert's JSON or as OASIS CAP 1.2 XML (WEBHOOK_FORMAT
+# "json" or "cap"), for dashboards, EarthRanger-style systems and CAP aggregators. A bearer token, if the receiver
+# needs one, goes in .env as WEBHOOK_TOKEN. CAP_AREA_CIRCLE ("lat,lon radius_km" of the surveyed camera site) adds a
+# map area to CAP messages; left empty, only the site name is sent. CAP_SENDER defaults to "<DEVICE_ID>@zogan".
+WEBHOOK_URL: str = ""
+WEBHOOK_FORMAT: str = "json"
+CAP_SENDER: str = ""
+CAP_AREA_CIRCLE: str = ""
 
 # Exotel SMS and voice calls (India). Credentials in .env (EXOTEL_SID, EXOTEL_API_KEY, EXOTEL_API_TOKEN).
 # SMS needs TRAI DLT registration: ALERT_SMS_TEMPLATE must match the approved template text exactly, with
@@ -294,19 +303,22 @@ HEARTBEAT_RETRY_SECONDS: float = 60.0  # After a failed ping, try again this soo
 # like "no elephant". The monitor marks the view CLEAR / POOR / BLIND; BLIND tells operators (SYSTEM message),
 # makes health DEGRADED and holds the ALL CLEAR. Contrast/sharpness thresholds are ratios to the reference view
 # (VISIBILITY_REFERENCE_IMAGE, saved by src/zogan/commands/draw_zones.py); the ABS_ ones apply without a reference.
-# Untested starting values: run `zogan weather-benchmark` to measure them, and tune per site from field footage.
+# DARK and SHARPNESS levels: where elephant_v2 lost 20 % (POOR) / 50 % (BLIND) of its elephants in `zogan
+# weather-benchmark` (synthetic weather, 2026-12-16; models/elephant_v2/README.md). Synthetic fog and dust never cost
+# 20 %, so CONTRAST stays at its cautious starting value; ABS_, BLOCKED and MOVED are untested starting values.
+# Heavy rain, snow and compression hurt detection without moving these metrics. Tune per site from field footage.
 VISIBILITY_ENABLED: bool = True
 VISIBILITY_CHECK_SECONDS: float = 2.0  # Sample interval
 VISIBILITY_SUSTAIN_SECONDS: float = 120.0  # A condition must hold this long before the state changes
 VISIBILITY_REFERENCE_IMAGE: str = ""  # This camera's clear view; zones are drawn on it
-VISIBILITY_DARK_POOR: float = 45.0  # Mean brightness (0-255) below which the view is POOR
-VISIBILITY_DARK_BLIND: float = 20.0
+VISIBILITY_DARK_POOR: float = 53.0  # Mean brightness (0-255) below which the view is POOR
+VISIBILITY_DARK_BLIND: float = 40.0
 VISIBILITY_CONTRAST_POOR: float = 0.5  # Contrast as a fraction of the reference view
 VISIBILITY_CONTRAST_BLIND: float = 0.25
 VISIBILITY_ABS_CONTRAST_POOR: float = 20.0  # Without a reference: RMS contrast of the gray image
 VISIBILITY_ABS_CONTRAST_BLIND: float = 10.0
-VISIBILITY_SHARPNESS_POOR: float = 0.3  # Sharpness (Laplacian variance) as a fraction of the reference view
-VISIBILITY_SHARPNESS_BLIND: float = 0.1
+VISIBILITY_SHARPNESS_POOR: float = 0.23  # Sharpness (Laplacian variance) as a fraction of the reference view
+VISIBILITY_SHARPNESS_BLIND: float = 0.11
 VISIBILITY_ABS_SHARPNESS_POOR: float = 40.0
 VISIBILITY_ABS_SHARPNESS_BLIND: float = 10.0
 VISIBILITY_BLOCKED_POOR: float = 0.35  # Share of the view that is dark and textureless

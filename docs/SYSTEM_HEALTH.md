@@ -107,9 +107,9 @@ the raw frame every `VISIBILITY_CHECK_SECONDS` (2 s) on a 320-px grayscale copy 
 
 | Reason | Measured as | POOR / BLIND (defaults) |
 |:---|:---|:---|
-| `DARK` | mean brightness (0–255) | < 45 / < 20 |
+| `DARK` | mean brightness (0–255) | < 53 / < 40 |
 | `HAZE` (fog, dust, smoke) | RMS contrast ÷ the reference view's | < 0.5 / < 0.25 (no reference: < 20 / < 10) |
-| `BLUR` (rain or condensation on the lens) | Laplacian variance ÷ the reference view's | < 0.3 / < 0.1 (no reference: < 40 / < 10) |
+| `BLUR` (rain or condensation on the lens) | Laplacian variance ÷ the reference view's | < 0.23 / < 0.11 (no reference: < 40 / < 10) |
 | `BLOCKED` | share of 16×16 tiles that are dark and textureless | > 0.35 / > 0.6 |
 | `MOVED` | phase correlation with the reference view: shifted > 5 % of the width, or no match at all | BLIND |
 | `FROZEN` (live sources only) | the frame is byte-identical to the previous sample | BLIND |
@@ -124,10 +124,15 @@ the raw frame every `VISIBILITY_CHECK_SECONDS` (2 s) on a 320-px grayscale copy 
 - **Effects.** POOR or BLIND makes overall health `DEGRADED` (never `OFFLINE`: the camera works) and adds a reason;
   `HealthSnapshot.visibility_status` carries the state. BLIND messages the operators and holds the ALL CLEAR
   (see [ALERTING.md](ALERTING.md#when-the-camera-cant-see)).
-- **Where the thresholds come from.** They are untested starting values. `zogan weather-benchmark` applies synthetic
-  weather to a test set, records these metrics for each condition and suggests the levels at which the detector has
-  lost 20 % (POOR) and 50 % (BLIND) of the elephants it finds in clean images. No full run on `elephant_v2` has been
-  recorded yet. Synthetic weather is only an approximation; tune per site from field footage.
+- **Where the thresholds come from.** `zogan weather-benchmark` applies synthetic weather to a test set, records these
+  metrics for each condition and suggests the levels at which the detector has lost 20 % (POOR) and 50 % (BLIND) of
+  the elephants it finds in clean images. `DARK` and `BLUR` come from its run on `elephant_v2` (2026-12-16, results in
+  [the model card](../models/elephant_v2/README.md#weather-robustness-synthetic)). Synthetic fog and dust never cost
+  20 %, so `HAZE` keeps its cautious starting value; the no-reference, `BLOCKED` and `MOVED` levels are untested
+  starting values. Synthetic weather is only an approximation; tune per site from field footage.
+- **What it cannot see.** Heavy rain, snow and strong video compression cut detection sharply (to 7–35 % of
+  elephants at the strongest settings) while contrast and sharpness barely change, so the monitor can report CLEAR.
+  Treat a clear view in a downpour with suspicion.
 
 ---
 

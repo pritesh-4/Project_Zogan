@@ -160,6 +160,38 @@ def send_voice(event: AlertEvent, recipient: Optional[str] = None, timeout: floa
     return _exotel_post("Calls/connect.json", form, timeout)
 
 
+# ---------------------------------------------------------------------------- webhook (JSON or CAP 1.2)
+
+WEBHOOK_DROP_KEYS = {"clip_path", "thumbnail_path", "delivery_status", "delivery_attempts", "last_delivery_attempt"}
+WEBHOOK_DROP_KEYS |= {"delivery_error"}  # device-local paths and this device's own retry bookkeeping
+
+
+def webhook_configured() -> bool:
+    return bool(config.WEBHOOK_URL)
+
+
+def send_webhook(event: AlertEvent, recipient: Optional[str] = None, timeout: float = 10.0) -> Dict[str, Any]:
+    if not webhook_configured():
+        return {"success": False, "status": "not_configured", "error": "WEBHOOK_URL not set."}
+    fmt = config.WEBHOOK_FORMAT.lower()
+    if fmt == "cap":
+        from zogan.alerts.cap import render_cap
+
+        body, content_type = render_cap(event), "application/cap+xml"
+    elif fmt == "json":
+        data = {k: v for k, v in event.to_dict(exclude_none=True).items() if k not in WEBHOOK_DROP_KEYS}
+        data.update({"device_id": config.DEVICE_ID, "site": config.SITE_NAME or None})
+        body, content_type = json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json"
+    else:
+        error = f"WEBHOOK_FORMAT must be 'json' or 'cap', not '{config.WEBHOOK_FORMAT}'"
+        return {"success": False, "status": "config_error", "error": error, "permanent": True}
+    headers = {"Content-Type": content_type}
+    token = _env("WEBHOOK_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return http_request(config.WEBHOOK_URL, body, headers, timeout=timeout)
+
+
 # ---------------------------------------------------------------------------- channel interface and registry
 
 
@@ -240,6 +272,7 @@ def known_channels() -> List[str]:
 
 
 register_channel(FunctionChannel("ntfy", ntfy_configured, send_ntfy))
+register_channel(FunctionChannel("webhook", webhook_configured, send_webhook))
 register_channel(FunctionChannel("sms", sms_configured, send_sms, lambda: list(config.ALERT_SMS_RECIPIENTS)))
 register_channel(FunctionChannel("voice", voice_configured, send_voice, lambda: list(config.ALERT_VOICE_RECIPIENTS)))
 load_plugin_channels()

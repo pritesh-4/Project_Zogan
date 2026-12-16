@@ -78,7 +78,7 @@ division or NGO) for footage and the pilot.
 | F. Edge runtime | TensorRT / Hailo export + FPS/latency/power benchmark that decides Jetson Orin Nano vs Pi 5 + Hailo-8 | To do |
 | F | Night via thermal; PIR/seismic wake for power saving | To do |
 | F | Know when the camera can't see: visibility monitor (fog/dust, dark, blur, blocked, moved, frozen), operators told, no ALL CLEAR while blind (`src/zogan/ai/visibility.py`) | Done |
-| F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`src/zogan/ai/weather_benchmark.py`); tool built, full run and measured visibility thresholds still to do | In progress |
+| F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`src/zogan/ai/weather_benchmark.py`); full run on elephant_v2 recorded in its model card; DARK/BLUR thresholds set from it | Done |
 | F | Weather-augmented retrain (the same corruptions in `build_dataset.py`), and dehaze/low-light enhancement only where the benchmark shows a gain | To do |
 | F | Start on boot and restart: systemd service with watchdog (`deploy/zogan.service`, `src/zogan/monitoring/watchdog.py`), Windows Task Scheduler installer | Done |
 | F | Log rotation: `alerts.jsonl` at 10 MB with 5 backups, Windows `service.log` between runs | Done |
@@ -98,7 +98,7 @@ division or NGO) for footage and the pilot.
 | G | One bot for many cameras: a central hub that the devices report to, with per-site subscriptions | To do |
 | G | Escalation: nobody acknowledged in 5 min → urgent push + voice call to operators (`src/zogan/alerts/incidents.py`) | Done |
 | G | Multi-step escalation chains (next person, then district office) | To do |
-| G | Webhook / CAP 1.2 feed for NDMA SACHET and EarthRanger | To do |
+| G | Webhook channel with JSON or CAP 1.2 XML (`src/zogan/alerts/cap.py`); passes the CAP 1.2 schema, not yet sent to SACHET (needs a registered agency) | Done |
 | G | LoRa for short alert packets between nodes | To do |
 | G | Thumbnail with Telegram alerts, behind `src/zogan/alerts/dispatcher.py` and the offline queue | Done |
 | G | WhatsApp channel | To do |

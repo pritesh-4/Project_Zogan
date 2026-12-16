@@ -31,9 +31,9 @@ A message that goes out more than `ALERT_STALE_SECONDS` (2 min) after the sighti
 
 ```yaml
 ALERT_ROUTES:
-  CRITICAL:  [telegram, ntfy, sms, voice]
-  HIGH:      [telegram, ntfy, sms]
-  ALL_CLEAR: [telegram, ntfy, sms]
+  CRITICAL:  [telegram, ntfy, sms, voice, webhook]
+  HIGH:      [telegram, ntfy, sms, webhook]
+  ALL_CLEAR: [telegram, ntfy, sms, webhook]
   SYSTEM:    [telegram, ntfy]        # maintenance: keep villagers out of device chatter
   ESCALATION: [telegram, ntfy, voice] # nobody acknowledged: wake someone up
 ```
@@ -141,6 +141,24 @@ Calls go to CRITICAL by default. A call is the hardest alert to sleep through.
 
 The SMS and voice code was tested only against fake servers. Verify with a real Exotel account and your approved template before relying on it.
 
+### Webhook: JSON or CAP 1.2 for other systems
+Every routed message can be POSTed to one URL, for a dashboard, an EarthRanger-style system or a CAP aggregator. Set `WEBHOOK_URL` in `config/device.yaml`, and if the receiver needs a token, put it in `.env` as `WEBHOOK_TOKEN` (sent as `Authorization: Bearer ...`). Failures are queued and retried like every other channel; a 4xx answer counts as permanent.
+
+`WEBHOOK_FORMAT` picks the body:
+- `json` (default): the alert's own fields (as in `logs/alerts.jsonl`) plus `device_id` and `site`, without local file paths or retry bookkeeping.
+- `cap`: [OASIS CAP 1.2](https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html) XML (`application/cap+xml`), the format NDMA's SACHET and many alert aggregators take in.
+
+How Zogan maps to CAP:
+- **ALERT** is `msgType Alert` with `responseType Avoid`. Urgency and severity follow the level: CRITICAL is Immediate/Severe, HIGH Immediate/Moderate, MEDIUM Expected/Minor.
+- **UPDATE, REMINDER and ESCALATION** are `msgType Update`. They carry `<references>` to the incident's first alert when this run of Zogan sent it (the link is kept in memory, so it is lost on restart).
+- **ALL CLEAR** is `msgType Update` with `responseType AllClear` and urgency Past.
+- **SYSTEM** (camera health) is `status System`. Runs on simulated elephant GPS send `status Exercise`, so a demo never reads as a real alert.
+- **Certainty** is always `Likely`: a confirmed detection is still a model's judgement, not a sighting by a person.
+- **Area.** `areaDesc` is the site name and camera. A map circle is added only when you set `CAP_AREA_CIRCLE` to the surveyed site as `"lat,lon radius_km"`, so the demo coordinates never go out.
+- **Sender.** `CAP_SENDER` defaults to `<DEVICE_ID>@zogan`; an alerting agency will assign its own.
+
+The generated messages pass the official CAP 1.2 schema. They have not been sent to SACHET or EarthRanger: SACHET accepts CAP only from registered alerting agencies, and EarthRanger's own API uses a different event format (a Gundi connector is a separate roadmap item).
+
 ### Dead-man's switch: knowing the device is alive
 A device that has lost power or crashed cannot report its own death. Instead:
 1. Create a check on [Healthchecks.io](https://healthchecks.io) or a self-hosted Uptime Kuma "push" monitor.
@@ -163,6 +181,8 @@ All settings are in `src/zogan/config/settings.py` and can be overridden per dev
 | `ALERT_STALE_SECONDS` | 120 | Older than this at send time → DELAYED |
 | `ALERT_ROUTES` | see above | Channels per message |
 | `NTFY_SERVER` / `NTFY_TOPIC` | ntfy.sh / empty | ntfy push |
+| `WEBHOOK_URL` / `WEBHOOK_FORMAT` | empty / `json` | Webhook (`json` or `cap`); token in `.env` as `WEBHOOK_TOKEN` |
+| `CAP_SENDER` / `CAP_AREA_CIRCLE` | `<DEVICE_ID>@zogan` / empty | CAP sender, and the site as `"lat,lon radius_km"` |
 | `EXOTEL_*`, `ALERT_SMS_*`, `ALERT_VOICE_RECIPIENTS` | empty | SMS and voice |
 | `HEARTBEAT_URL` / `HEARTBEAT_INTERVAL_SECONDS` / `HEARTBEAT_RETRY_SECONDS` | empty / 300 / 60 | Dead-man's switch |
 | `TELEGRAM_BOT_ENABLED` / `TELEGRAM_BUTTONS` | true / true | Two-way bot with the pipeline; buttons on alerts |
@@ -189,7 +209,7 @@ Thresholds and how they were chosen: [SYSTEM_HEALTH.md](SYSTEM_HEALTH.md#camera-
 
 ## Not built yet
 - SMS through a local GSM modem (works with no internet at all).
-- A webhook or CAP 1.2 feed for NDMA's SACHET system and EarthRanger.
+- Sending CAP to SACHET for real (it needs a registered alerting agency) and an EarthRanger connector through Gundi.
 - WhatsApp.
 - Multi-step escalation chains (first escalation → next person → district office); one escalation step is done.
 - Local-language templates (the mechanism exists; the wording needs native speakers).

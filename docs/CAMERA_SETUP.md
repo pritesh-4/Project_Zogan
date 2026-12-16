@@ -43,8 +43,10 @@ minutes before the state changes, so a passing dust cloud does nothing. When the
   could see, and the ALL CLEAR says when visibility was poor in between.
 
 **It measures what weather does to the model.** `zogan weather-benchmark` re-runs the test set under synthetic fog,
-dust, rain, water drops, darkness, blur, glare, snow, a dirty lens and heavy compression at five strengths. Results for
-elephant_v2 are not published yet; to measure them yourself:
+dust, rain, water drops, darkness, blur, glare, snow, a dirty lens and heavy compression at five strengths. For
+elephant_v2 ([results](../models/elephant_v2/README.md#weather-robustness-synthetic)), fog, dust and a dirty lens cost
+little; darkness, motion blur, heavy rain, snow and heavy compression cost most of the elephants, and the visibility
+monitor cannot recognise rain, snow or compression. To measure your own model:
 
 ```bash
 zogan weather-benchmark --weights models/elephant_v2/best.pt --data path/to/data.yaml --markdown weather.md
