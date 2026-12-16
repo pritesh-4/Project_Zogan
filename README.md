@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/zogan-banner.png" alt="Zogan: open-source early warning for human–elephant conflict. A camera sees an elephant, and village phones ring." width="100%">
+<img src="docs/assets/zogan-banner.jpg" alt="Zogan: open-source early warning for human–elephant conflict. A wild Asian elephant at the forest edge at dusk, framed by a detection box, while an alert reads: elephant near the village." width="100%">
 
 <!-- A 10–15 s demo GIF (camera window + Telegram alert arriving) belongs under the badges: docs/assets/demo.gif -->
 

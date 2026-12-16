@@ -8,7 +8,7 @@ for an alert.
 |:--|:--|
 | [`assets/zogan-mascot.svg`](assets/zogan-mascot.svg) | The mascot. Vector, scales from favicon to poster |
 | [`assets/zogan-avatar-512.png`](assets/zogan-avatar-512.png) | Avatars: GitHub organisation, Hugging Face, Telegram bot profile picture |
-| [`assets/zogan-banner.png`](assets/zogan-banner.png) | README header (2560 × 800) |
+| [`assets/zogan-banner.jpg`](assets/zogan-banner.jpg) | README header (2560 × 800) |
 | [`assets/zogan-social-preview.png`](assets/zogan-social-preview.png) | Link previews (1280 × 640). Upload it in the repository's **Settings → General → Social preview** |
 
 ## Colours
@@ -22,7 +22,7 @@ for an alert.
 | Alert amber | `#F4AE3D` | The watch ring; anything that means "alert" |
 | Cream | `#F3EBDD` | Wordmark on dark backgrounds |
 
-The wordmark is set in Inter Display Bold.
+The wordmark is set in Geist SemiBold; labels and detection tags use JetBrains Mono.
 
 ## Do and don't
 
@@ -31,4 +31,10 @@ The wordmark is set in Inter Display Bold.
 - Don't stretch, recolour or redraw the mascot as an aggressive or charging elephant. Zogan is about keeping
   people and elephants apart safely, not about elephants as a threat.
 
-The mascot and banner are original artwork made for this project and are licensed with the code under Apache-2.0.
+## Credits
+
+- **Mascot:** original artwork made for this project, licensed with the code under Apache-2.0.
+- **Banner and social preview:** designed in Figma. The elephant photo is an AI-generated image made with Figma AI for this
+  project, not a photograph of a real animal or place. A real field photo can replace it later.
+- **Icons:** [Lucide](https://lucide.dev) (ISC licence).
+- **Fonts:** [Geist](https://vercel.com/font) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL Open Font Licence).
