@@ -1,6 +1,6 @@
 # Roadmap: an open-source, field-grade elephant early-warning system for rural India
 
-Last updated: 2026-12-15. Update the status column when an item ships.
+Last updated: 2026-12-16. Update the status column when an item ships.
 
 ## Goal
 
@@ -117,6 +117,8 @@ division or NGO) for footage and the pilot.
 | K | Honesty statement: what Zogan can and cannot detect | To do |
 | L. Open release | Open ground-level Asian-elephant RGB + thermal + seismic dataset (licensed, consented) and model card | To do |
 | L | Optional paper (e.g. Conservation Science and Practice, Remote Sensing in Ecology and Conservation) | To do |
+| L | PyPI install for developers (`uv tool install zogan`), model downloaded on first run ([DISTRIBUTION.md](DISTRIBUTION.md)) | To do |
+| L | Landing page with "Get started" and "Install" ([DISTRIBUTION.md](DISTRIBUTION.md)) | To do |
 
 ## Later research (after the pilot works)
 

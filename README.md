@@ -130,7 +130,7 @@ on night, thermal, Asian elephants or field camera footage**: that is the next m
 | Risk score | ⚠️ **Rule-based heuristic** (zone, approach, group size, persistence), not a validated model of elephant behaviour |
 | Telegram bot and alert log | ✅ **Real**, tested end to end |
 | ntfy, SMS, voice | ⚠️ **Real code, tested against fake servers only** |
-| Camera visibility (fog, dust, dark, blocked, moved, frozen) | ✅ **Real measurements**; thresholds set from synthetic weather, not yet from field footage |
+| Camera visibility (fog, dust, dark, blocked, moved, frozen) | ✅ **Real measurements**; thresholds are untested starting values, not yet measured |
 
 > **Zogan is a research prototype, not a certified safety system.** Treat its alerts as an extra pair of eyes,
 > never as a replacement for forest staff.
@@ -182,6 +182,7 @@ and retried per recipient, like the built-in channels.
 | [Configuration](docs/CONFIGURATION.md) | Every setting and its default |
 | [The model](docs/MODEL.md) · [Datasets](docs/DATASETS.md) | Training, evaluation and the data pipeline |
 | [Project structure](docs/PROJECT_STRUCTURE.md) | Where everything lives |
+| [Distribution plan](docs/DISTRIBUTION.md) | One-command install and landing page (planned, not built) |
 | [Brand assets](docs/BRAND.md) | The mascot, banner, colours and how to use them |
 
 ## Contributing
