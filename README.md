@@ -1,10 +1,8 @@
 <div align="center">
 
-<!-- A banner and a 10–15 s demo GIF (camera window + Telegram alert arriving) belong here: docs/assets/banner.png, docs/assets/demo.gif -->
+<img src="docs/assets/zogan-banner.png" alt="Zogan: open-source early warning for human–elephant conflict. A camera sees an elephant, and village phones ring." width="100%">
 
-# 🐘 Zogan
-
-### Open-source early warning for human–elephant conflict
+<!-- A 10–15 s demo GIF (camera window + Telegram alert arriving) belongs under the badges: docs/assets/demo.gif -->
 
 **A camera sees an elephant near a village. The people who need to move get a phone alert, with a photo, before it arrives.**
 
@@ -13,8 +11,9 @@
 [![Code license](https://img.shields.io/badge/code-Apache--2.0-green.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](#whats-real-and-whats-not)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](docs/CONTRIBUTING.md)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [What's real](#whats-real-and-whats-not) · [Docs](#documentation) · [Roadmap](docs/ROADMAP.md) · [Contributing](#contributing)
+[Who it's for](#who-its-for) · [Quick start](#quick-start) · [How it works](#how-it-works) · [What's real](#whats-real-and-whats-not) · [Docs](#documentation) · [Roadmap](docs/ROADMAP.md) · [Contributing](#contributing)
 
 </div>
 
@@ -29,6 +28,13 @@ but their pictures are looked at days later.
 Zogan turns an ordinary camera into a **live** warning. It confirms the sighting, judges where the elephant stands
 relative to the village, and alerts the people who need to act, while staying honest about what one camera can
 and cannot know.
+
+## Who it's for
+
+- 🌳 **Forest departments and rapid-response teams** who want a live heads-up from cameras they already have
+- 🏡 **Villages and estates at the forest edge**, through the phones people already carry, including basic phones (SMS and voice)
+- 🔬 **Researchers and conservation groups** who need a logged, reviewable record of every sighting and alert
+- 🛠️ **Builders** who want to add a sensor, a model or an alert channel to a working pipeline instead of starting from zero
 
 ## What you get
 
@@ -176,6 +182,7 @@ and retried per recipient, like the built-in channels.
 | [Configuration](docs/CONFIGURATION.md) | Every setting and its default |
 | [The model](docs/MODEL.md) · [Datasets](docs/DATASETS.md) | Training, evaluation and the data pipeline |
 | [Project structure](docs/PROJECT_STRUCTURE.md) | Where everything lives |
+| [Brand assets](docs/BRAND.md) | The mascot, banner, colours and how to use them |
 
 ## Contributing
 
@@ -193,9 +200,20 @@ ruff check . && ruff format --check .
 Read [CONTRIBUTING](docs/CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Found a security problem?
 See [SECURITY](SECURITY.md); please don't open a public issue.
 
+## Cite Zogan
+
+If you use Zogan in research or a field deployment, please cite it. GitHub's **Cite this repository** button (from
+[`CITATION.cff`](CITATION.cff)) gives APA and BibTeX.
+
 ## License
 
 Code: [Apache-2.0](LICENSE). The current detector backend (Ultralytics) and weights trained with it, including
 `elephant_v2`, are AGPL-3.0. See [NOTICE](NOTICE) and [docs/LICENSING.md](docs/LICENSING.md).
 
-<div align="center"><sub>Built by <a href="https://github.com/pritesh-4">@pritesh-4</a>. If Zogan is useful to you, a ⭐ helps conservation teams find it.</sub></div>
+<div align="center">
+
+<img src="docs/assets/zogan-mascot.svg" alt="" width="72">
+
+<sub>Built by <a href="https://github.com/pritesh-4">@pritesh-4</a>. If Zogan is useful to you, a ⭐ helps conservation teams find it.</sub>
+
+</div>

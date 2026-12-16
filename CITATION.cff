@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Zogan, please cite it as below."
+title: "Zogan: open-source early warning for human-elephant conflict"
+type: software
+authors:
+  - family-names: Jena
+    given-names: Pritesh
+repository-code: "https://github.com/pritesh-4/Project_Zogan"
+license: Apache-2.0
+version: 0.9.0
+abstract: >-
+  Zogan turns an ordinary camera into a live early-warning system for
+  human-elephant conflict: YOLO elephant detection with multi-frame
+  confirmation, ByteTrack tracking, zone-based risk scoring on the camera
+  image, and alerts over Telegram, ntfy, SMS and voice.
+keywords:
+  - elephant
+  - human-wildlife conflict
+  - wildlife conservation
+  - computer vision
+  - early warning
+  - edge AI
