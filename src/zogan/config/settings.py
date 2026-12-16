@@ -262,6 +262,10 @@ HEALTH_LOG_TRANSITIONS_ONLY: bool = True  # Log only when system health state ch
 LOG_DIR: str = "logs"
 ALERT_LOG_FILE: str = os.path.join(LOG_DIR, "alerts.jsonl")
 ALERT_QUEUE_FILE: str = os.path.join(LOG_DIR, "delivery_queue.jsonl")
+# alerts.jsonl moves to alerts.jsonl.1 (then .2, ...) at this size, so an unattended device never fills its disk.
+# History, the bot and `zogan review` read the backups too. 0 disables rotation.
+ALERT_LOG_MAX_BYTES: int = 10_000_000
+ALERT_LOG_BACKUPS: int = 5  # Older backups are deleted (at least 1 is kept)
 OFFLINE_QUEUE_ENABLED: bool = True
 ALERT_QUEUE_MAX_SIZE: int = (
     1000  # Bounded entries; finished deliveries are pruned first, then the oldest low-level ones

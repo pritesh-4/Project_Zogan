@@ -81,7 +81,8 @@ division or NGO) for footage and the pilot.
 | F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`src/zogan/ai/weather_benchmark.py`); tool built, full run and measured visibility thresholds still to do | In progress |
 | F | Weather-augmented retrain (the same corruptions in `build_dataset.py`), and dehaze/low-light enhancement only where the benchmark shows a gain | To do |
 | F | Start on boot and restart: systemd service with watchdog (`deploy/zogan.service`, `src/zogan/monitoring/watchdog.py`), Windows Task Scheduler installer | Done |
-| F | Signed OTA model updates with rollback, disk/thermal/power health, log rotation | To do |
+| F | Log rotation: `alerts.jsonl` at 10 MB with 5 backups, Windows `service.log` between runs | Done |
+| F | Signed OTA model updates with rollback, disk/thermal/power health | To do |
 | F | 24-hour soak test with the network unplugged: no lost events | To do |
 
 ## Stage 3 (weeks 10–13): alerts that reach villages

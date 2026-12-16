@@ -29,9 +29,10 @@ Start-ScheduledTask ProjectZogan          # start now instead of at the next boo
 .\deploy\install_windows_task.ps1 -Uninstall
 ```
 
-It starts at boot (no login needed), restarts 10 s after any exit, and logs to `logs\service.log`. Add `-DryRun` to see what would be registered. Set the laptop to **never sleep when plugged in**, or detection stops.
+It starts at boot (no login needed), restarts 10 s after any exit, and logs to `logs\service.log` (over 10 MB it moves to `service.log.1` at the next restart). Add `-DryRun` to see what would be registered. Set the laptop to **never sleep when plugged in**, or detection stops.
 
 ## Either way
 - Only one program may run the bot token: don't also run `zogan bot` by hand.
+- Logs don't fill the disk: `logs/alerts.jsonl` rotates at 10 MB keeping 5 backups (`ALERT_LOG_MAX_BYTES`, `ALERT_LOG_BACKUPS`), clips have a disk quota, and systemd's journal rotates itself.
 - A UPS or battery covers short power cuts. Alerts that can't go out are queued for up to 6 hours.
 - A device can't report its own death: put a free [Healthchecks.io](https://healthchecks.io) ping URL in `HEARTBEAT_URL`, and it messages you when the pings stop.

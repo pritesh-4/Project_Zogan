@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from zogan import config
+from zogan.alerts.event_logger import log_files
 
 DEFAULT_LOG_FILE: str = "logs/alerts.jsonl"
 
@@ -41,26 +42,24 @@ def load_alerts(
       Returns [] if the file does not exist or has no valid entries.
     """
     path = Path(log_file or config.ALERT_LOG_FILE)  # read at call time so device overrides apply
-    if not path.is_file():
-        return []
-
     alerts: List[Dict[str, Any]] = []
 
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            for line in f:
-                line_str = line.strip()
-                if not line_str:
-                    continue
-                try:
-                    record = json.loads(line_str)
-                    if isinstance(record, dict):
-                        alerts.append(record)
-                except json.JSONDecodeError:
-                    # Ignore corrupted / partial lines gracefully
-                    continue
-    except OSError:
-        return []
+    for part in log_files(path):  # rotated backups first, so records stay oldest to newest
+        try:
+            with open(part, "r", encoding="utf-8") as f:
+                for line in f:
+                    line_str = line.strip()
+                    if not line_str:
+                        continue
+                    try:
+                        record = json.loads(line_str)
+                        if isinstance(record, dict):
+                            alerts.append(record)
+                    except json.JSONDecodeError:
+                        # Ignore corrupted / partial lines gracefully
+                        continue
+        except OSError:
+            continue
 
     # Filter by risk/alert level if requested
     filter_lvl = alert_level if alert_level is not None else risk_level

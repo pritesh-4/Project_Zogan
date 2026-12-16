@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - `zogan promote`: compares a candidate model with the active one on every test slice and promotes it (model
   path and SHA-256 pin together) only if it finds at least as many elephants and gives no more false boxes on all
   of them.
+- Log rotation: `logs/alerts.jsonl` moves to `.1` … `.5` at 10 MB (`ALERT_LOG_MAX_BYTES`, `ALERT_LOG_BACKUPS`) and
+  history reads the backups too; the Windows task rotates `logs/service.log` between runs.
 
 ## [0.9.0] - 2026-12-16
 

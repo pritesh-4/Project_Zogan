@@ -32,8 +32,11 @@ if ($Uninstall) {
 if (-not (Test-Path $Python)) { throw "No virtual environment at $Python. Create it first (README, Quick start)." }
 
 # The loop restarts the camera program after any exit: a crash, a lost camera or a clean stop.
+# Before each start, a log over 10 MB moves to service.log.1 (replacing the previous one).
+# shortcut: rotates only between runs, so one run lasting months still grows the log; move output into Python logging if that happens.
 $Loop = "Set-Location '$Root'; New-Item -ItemType Directory -Force logs | Out-Null; " +
-        "while (`$true) { & '$Python' -m zogan run --headless --source '$Source' *>> '$Log'; Start-Sleep 10 }"
+        "while (`$true) { if ((Test-Path '$Log') -and (Get-Item '$Log').Length -gt 10MB) { Move-Item -Force '$Log' '$Log.1' }; " +
+        "& '$Python' -m zogan run --headless --source '$Source' *>> '$Log'; Start-Sleep 10 }"
 $Action = New-ScheduledTaskAction -Execute "powershell.exe" -WorkingDirectory $Root `
     -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `"$Loop`""
 $Trigger = New-ScheduledTaskTrigger -AtStartup

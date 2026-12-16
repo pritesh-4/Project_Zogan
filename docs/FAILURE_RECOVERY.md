@@ -12,7 +12,7 @@ The core objective is to ensure that temporary hardware, network, software, or r
 
 When a confirmed elephant encounter occurs:
 1. **Create the Event**: A structured `AlertEvent` is constructed with spatial risk analysis, track telemetry, and a stable UUID (`event_id`).
-2. **Persist Locally First**: The event is synchronously written to local disk storage (`logs/alerts.jsonl`) via atomic append.
+2. **Persist Locally First**: The event is synchronously written to local disk storage (`logs/alerts.jsonl`) via atomic append. At `ALERT_LOG_MAX_BYTES` (10 MB) the file moves to `alerts.jsonl.1` (up to `ALERT_LOG_BACKUPS`, 5, are kept, so the log never fills the disk); history, the bot and `zogan review` read the backups too.
 3. **Attempt Remote Notification**: Only after local storage is guaranteed does the system attempt remote notifications (such as Telegram).
 
 ```
