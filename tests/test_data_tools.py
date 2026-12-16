@@ -13,9 +13,9 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ai.data import autolabel, build_dataset, extract_frames
-from ai.data.taxonomy import CLASS_IDS, is_background, map_class_name
-from ai.validate_dataset import DatasetValidator
+from zogan.ai.data import autolabel, build_dataset, extract_frames
+from zogan.ai.data.taxonomy import CLASS_IDS, is_background, map_class_name
+from zogan.ai.validate_dataset import DatasetValidator
 
 
 # ---------------------------------------------------------------------------
@@ -246,7 +246,7 @@ def test_build_dataset_group_regex_and_overwrite_guard(tmp_path):
 # evaluate_slices (no inference)
 # ---------------------------------------------------------------------------
 def test_evaluate_slices_finds_slices_and_formats_metrics(tmp_path):
-    from ai import evaluate_slices
+    from zogan.ai import evaluate_slices
 
     with pytest.raises(FileNotFoundError):
         evaluate_slices.slice_yamls(tmp_path)
@@ -370,7 +370,7 @@ def test_group_id_differs_when_only_the_end_of_the_file_differs(tmp_path):
 
 
 def test_evaluate_slices_ignores_unknown_slice_files(tmp_path):
-    from ai import evaluate_slices
+    from zogan.ai import evaluate_slices
 
     for name in ("data.yaml", "data_test_all.yaml", "data_test_bogus.yaml", "data_test_night_ir.yaml"):
         (tmp_path / name).write_text("{}")
@@ -389,7 +389,7 @@ class _FakeYOLO:
 
 
 def _resume_env(tmp_path, monkeypatch, saved_data):
-    from ai import train
+    from zogan.ai import train
 
     weights = tmp_path / "runs" / "exp" / "weights"
     weights.mkdir(parents=True)

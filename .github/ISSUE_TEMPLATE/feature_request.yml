@@ -1,0 +1,22 @@
+name: Feature or field request
+description: An idea, or something you need to use Zogan where you work
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need, and where?
+      description: The situation (site, cameras, who receives alerts, connectivity) helps more than a solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed change
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can contribute code
+        - label: I can share field footage or test on a real site

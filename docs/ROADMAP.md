@@ -45,23 +45,23 @@ division or NGO) for footage and the pilot.
 
 | Item | Status |
 |---|---|
-| Codebase prep: `ai/pipeline.py`, `--headless`, `config/device.yaml`, full pytest in CI | Done |
+| Codebase prep: `src/zogan/ai/pipeline.py`, `--headless`, `config/device.yaml`, full pytest in CI | Done |
 | Data platform: video → frames, split by video, auto-labeling, dataset builder with licenses | Done |
 | Elephant-only taxonomy with background negatives | Done |
-| Colab training with resume, per-domain slice evaluation (`ai/evaluate_slices.py`) | Done |
+| Colab training with resume, per-domain slice evaluation (`src/zogan/ai/evaluate_slices.py`) | Done |
 | elephant_v2 (African Wildlife) as the default model | Done |
-| Event clips: pre-/post-event video + thumbnail, disk quota (`ai/event_clips.py`) | Done (branch `phase3-event-clips`) |
+| Event clips: pre-/post-event video + thumbnail, disk quota (`src/zogan/ai/event_clips.py`) | Done (branch `phase3-event-clips`) |
 | Repo code relicensed to Apache-2.0 | Done (branch `phase3-event-clips`) |
 
 ## Stage 1 (weeks 1–4): foundations for adoption
 
 | Track | Item | Status |
 |---|---|---|
-| A. License-free model path | Backend interface in `ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | To do |
-| A | Model registry: model card per `models/elephant_vN/`, version pin in `config/settings.py` | Done for elephant_v2 (`CUSTOM_MODEL_SHA256`, model recorded on every alert) |
+| A. License-free model path | Backend interface in `src/zogan/ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | To do |
+| A | Model registry: model card per `models/elephant_vN/`, version pin in `src/zogan/config/settings.py` | Done for elephant_v2 (`CUSTOM_MODEL_SHA256`, model recorded on every alert) |
 | A | Promotion rule: a new model wins on the fixed test set in every slice, or it doesn't ship | To do |
-| B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | Done (`scripts/draw_zones.py`) |
-| B | Image-space zones replace simulated GPS in the decision path when configured (`ai/image_zones.py`, `IMAGE_ZONES`) | Done |
+| B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | Done (`src/zogan/commands/draw_zones.py`) |
+| B | Image-space zones replace simulated GPS in the decision path when configured (`src/zogan/ai/image_zones.py`, `IMAGE_ZONES`) | Done |
 | B | Homography to metres (ground calibration), so proximity points and the CRITICAL distance rule use real distances | To do |
 | C. Asian elephant data | Field footage with a partner → `extract_frames.py` → teacher auto-labels (Grounding DINO / OWL in `autolabel.py`) → human review | To do |
 | C | First elephant-only candidate `models/elephant_v3` stored and compared with v2: fewer cattle false alarms, lower recall; v2 stays active | Done |
@@ -72,15 +72,15 @@ division or NGO) for footage and the pilot.
 | Track | Item | Status |
 |---|---|---|
 | D. Hardware reference design | Bill of materials in `docs/HARDWARE.md`: board, RGB+IR camera, radiometric thermal module, geophone + ADC, PIR, solar + battery sizing, enclosure | To do |
-| E. Sensor fusion | `sensors/` package: thermal reader, seismic sampler, with fakes in `monitoring/test_doubles.py` | To do |
+| E. Sensor fusion | `sensors/` package: thermal reader, seismic sampler, with fakes in `src/zogan/monitoring/test_doubles.py` | To do |
 | E | Seismic rumble/footfall classifier (MFCC + light classifier, as in published Raspberry Pi work) | To do |
-| E | Fusion layer in front of `ai/risk_engine.py`: seismic says "possible" early, vision/thermal confirms | To do |
+| E | Fusion layer in front of `src/zogan/ai/risk_engine.py`: seismic says "possible" early, vision/thermal confirms | To do |
 | F. Edge runtime | TensorRT / Hailo export + FPS/latency/power benchmark that decides Jetson Orin Nano vs Pi 5 + Hailo-8 | To do |
 | F | Night via thermal; PIR/seismic wake for power saving | To do |
-| F | Know when the camera can't see: visibility monitor (fog/dust, dark, blur, blocked, moved, frozen), operators told, no ALL CLEAR while blind (`ai/visibility.py`) | Done |
-| F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`ai/weather_benchmark.py`), results in the model card | Done |
+| F | Know when the camera can't see: visibility monitor (fog/dust, dark, blur, blocked, moved, frozen), operators told, no ALL CLEAR while blind (`src/zogan/ai/visibility.py`) | Done |
+| F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`src/zogan/ai/weather_benchmark.py`), results in the model card | Done |
 | F | Weather-augmented retrain (the same corruptions in `build_dataset.py`), and dehaze/low-light enhancement only where the benchmark shows a gain | To do |
-| F | Start on boot and restart: systemd service with watchdog (`deploy/zogan.service`, `monitoring/watchdog.py`), Windows Task Scheduler installer | Done |
+| F | Start on boot and restart: systemd service with watchdog (`deploy/zogan.service`, `src/zogan/monitoring/watchdog.py`), Windows Task Scheduler installer | Done |
 | F | Signed OTA model updates with rollback, disk/thermal/power health, log rotation | To do |
 | F | 24-hour soak test with the network unplugged: no lost events | To do |
 
@@ -93,17 +93,17 @@ division or NGO) for footage and the pilot.
 | G | ntfy push and Exotel SMS / voice, routed per level in `ALERT_ROUTES` | Done in code, not yet tried with real accounts (SMS needs DLT registration) |
 | G | GSM modem: SMS with no internet at all; local-language SMS templates and IVR recordings (Tamil, Kannada, Malayalam, Odia, Bengali, Assamese) | To do |
 | G | Two-way Telegram bot: acknowledge (stops reminders), real / false-alarm review buttons, /status /incident /last /clip /stats | Done |
-| G | Others link to the bot with /subscribe; operator approves; alerts go to every linked chat (`alerts/subscribers.py`) | Done |
+| G | Others link to the bot with /subscribe; operator approves; alerts go to every linked chat (`src/zogan/alerts/subscribers.py`) | Done |
 | G | One bot for many cameras: a central hub that the devices report to, with per-site subscriptions | To do |
-| G | Escalation: nobody acknowledged in 5 min → urgent push + voice call to operators (`alerts/incidents.py`) | Done |
+| G | Escalation: nobody acknowledged in 5 min → urgent push + voice call to operators (`src/zogan/alerts/incidents.py`) | Done |
 | G | Multi-step escalation chains (next person, then district office) | To do |
 | G | Webhook / CAP 1.2 feed for NDMA SACHET and EarthRanger | To do |
 | G | LoRa for short alert packets between nodes | To do |
-| G | Thumbnail with Telegram alerts, behind `alerts/dispatcher.py` and the offline queue | Done |
+| G | Thumbnail with Telegram alerts, behind `src/zogan/alerts/dispatcher.py` and the offline queue | Done |
 | G | WhatsApp channel | To do |
 | H. Command centre | Self-hosted dashboard: events, clips, device health, map | To do |
 | H | EarthRanger connector through Gundi (events + image attachments) | To do |
-| H | Hard-negative loop: event clips and false alarms flow into the next dataset version | Done (`alerts/review.py`; first use: the retrain in Track C) |
+| H | Hard-negative loop: event clips and false alarms flow into the next dataset version | Done (`src/zogan/alerts/review.py`; first use: the retrain in Track C) |
 | I. Trajectory-aware risk | Per-track paths, approach speed and tortuosity features; risk calibrated on pilot data with uncertainty, still explainable | To do |
 
 ## Stage 4 (weeks 14–16+): field validation and openness
@@ -128,7 +128,7 @@ division or NGO) for footage and the pilot.
 
 ## Verification
 
-- Every PR: `pytest`, `ruff check .`, `ruff format --check .` and `python ai/simulate_risk.py` stay green. New sensors are tested through fakes in `monitoring/test_doubles.py`, never real hardware or time.
+- Every PR: `pytest`, `ruff check .`, `ruff format --check .` and `zogan simulate` stay green. New sensors are tested through fakes in `src/zogan/monitoring/test_doubles.py`, never real hardware or time.
 - Models: promoted only with a per-slice table beating the current default.
 - Edge: benchmark numbers on the device; the 24-hour network-off soak test.
 - Pilot: the north-star metrics, measured against shadow-mode logs and ranger reports.

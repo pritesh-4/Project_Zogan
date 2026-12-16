@@ -1,4 +1,4 @@
-"""Tests for ai/event_clips.py: rolling buffer, clip lifecycle, disk quota, failure safety."""
+"""Tests for src/zogan/ai/event_clips.py: rolling buffer, clip lifecycle, disk quota, failure safety."""
 
 import os
 import sys
@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from ai.event_clips import EventClipRecorder
+from zogan.ai.event_clips import EventClipRecorder
 
 FPS = 10
 

@@ -73,10 +73,10 @@ Spatial & Geofence Risk Engine 2.0
          │
          ├──► [4] record_risk_engine_status() ───► Risk Engine Health Probe
          ▼
-[5] Central SystemHealthMonitor (monitoring/health.py)
+[5] Central SystemHealthMonitor (src/zogan/monitoring/health.py)
          │  Synthesizes signals, checks transitions, generates reasons
          │
-         ├──► Runtime HUD (ai/renderer.py) ──► Displays "SYS: HEALTHY | FPS: 28.4"
+         ├──► Runtime HUD (src/zogan/ai/renderer.py) ──► Displays "SYS: HEALTHY | FPS: 28.4"
          ├──► Transition Logger ─────────────► Logs state changes only (e.g. HEALTHY -> DEGRADED)
          └──► HealthSnapshot (.to_dict()) ───► Available for JSON export, logs & diagnostics
 ```
@@ -102,7 +102,7 @@ Spatial & Geofence Risk Engine 2.0
 ### Camera visibility
 
 The camera can work perfectly and still see nothing: fog, dust, heavy rain, a wet or dirty lens, darkness, a leaf
-over the lens, a camera knocked off its aim, a stuck RTSP encoder. `ai/visibility.py` (`VisibilityMonitor`) checks
+over the lens, a camera knocked off its aim, a stuck RTSP encoder. `src/zogan/ai/visibility.py` (`VisibilityMonitor`) checks
 the raw frame every `VISIBILITY_CHECK_SECONDS` (2 s) on a 320-px grayscale copy (a few milliseconds):
 
 | Reason | Measured as | POOR / BLIND (defaults) |
@@ -114,7 +114,7 @@ the raw frame every `VISIBILITY_CHECK_SECONDS` (2 s) on a 320-px grayscale copy 
 | `MOVED` | phase correlation with the reference view: shifted > 5 % of the width, or no match at all | BLIND |
 | `FROZEN` (live sources only) | the frame is byte-identical to the previous sample | BLIND |
 
-- **Reference view.** `scripts/draw_zones.py` saves the frame the zones were drawn on and sets
+- **Reference view.** `src/zogan/commands/draw_zones.py` saves the frame the zones were drawn on and sets
   `VISIBILITY_REFERENCE_IMAGE`. Contrast and sharpness differ per scene, so they are judged as ratios to that
   scene; without a reference the absolute values apply. A big animal close to the camera lowers the match but
   shows no shift, so it does not count as MOVED (tested).
@@ -122,7 +122,7 @@ the raw frame every `VISIBILITY_CHECK_SECONDS` (2 s) on a 320-px grayscale copy 
 - **Effects.** POOR or BLIND makes overall health `DEGRADED` (never `OFFLINE`: the camera works) and adds a reason;
   `HealthSnapshot.visibility_status` carries the state. BLIND messages the operators and holds the ALL CLEAR
   (see [ALERTING.md](ALERTING.md#when-the-camera-cant-see)).
-- **Where the thresholds come from.** `ai/weather_benchmark.py` applies synthetic weather (`ai/weather.py`) to the
+- **Where the thresholds come from.** `src/zogan/ai/weather_benchmark.py` applies synthetic weather (`src/zogan/ai/weather.py`) to the
   test set, records these metrics for each condition and suggests the levels at which the detector has lost 20 %
   (POOR) and 50 % (BLIND) of the elephants it finds in clean images. Results:
   [elephant_v2 model card](../models/elephant_v2/README.md#weather-robustness). Synthetic weather is an
@@ -221,7 +221,7 @@ class HealthSnapshot:
 
 ## 7. Runtime Heads-Up Display (HUD) Integration
 
-The compact system health indicator is integrated into Row 2 of the video overlay (`ai/renderer.py`):
+The compact system health indicator is integrated into Row 2 of the video overlay (`src/zogan/ai/renderer.py`):
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -238,7 +238,7 @@ When degraded or offline:
 
 ## 8. Configuration Reference
 
-System health monitoring is configured through `config/settings.py`:
+System health monitoring is configured through `src/zogan/config/settings.py`:
 
 | Parameter | Default Value | Description |
 |:---|:---:|:---|
@@ -260,9 +260,9 @@ System health monitoring is configured through `config/settings.py`:
 
 ## 9. Verification & Failure Injection Testing
 
-Reliability is tested deterministically using test doubles (`FakeClock`, `FakeCamera`, `FaultyDetector`, `FaultyTracker`, `FaultyRiskEngine`) in `monitoring/test_doubles.py`:
+Reliability is tested deterministically using test doubles (`FakeClock`, `FakeCamera`, `FaultyDetector`, `FaultyTracker`, `FaultyRiskEngine`) in `src/zogan/monitoring/test_doubles.py`:
 
 - **Zero Physical Hardware**: Tests do not require physical cameras, USB webcams, or monitors.
 - **Deterministic Time**: `FakeClock` advances simulated timestamps instantly without `time.sleep()`, eliminating wall-clock timing flakiness.
 - **Zero Network / Telegram Dependencies**: Health evaluation is strictly self-contained.
-- **23 Comprehensive Scenarios**: All scenarios pass in `< 1.0` second (`tests/test_phase8.py`).
+- **23 Comprehensive Scenarios**: All scenarios pass in `< 1.0` second (`tests/test_health.py`).

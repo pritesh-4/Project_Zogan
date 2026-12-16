@@ -6,8 +6,8 @@ import cv2
 import numpy as np
 import pytest
 
-from ai.data.build_dataset import build
-from alerts import review
+from zogan.ai.data.build_dataset import build
+from zogan.alerts import review
 
 
 def _clip(path, frames=20):

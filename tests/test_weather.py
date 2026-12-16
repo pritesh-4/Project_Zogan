@@ -6,10 +6,10 @@ import cv2
 import numpy as np
 import pytest
 
-import config
-from ai import weather
-from ai import weather_benchmark as wb
-from ai.visibility import measure
+from zogan import config
+from zogan.ai import weather
+from zogan.ai import weather_benchmark as wb
+from zogan.ai.visibility import measure
 
 IMG = cv2.imread("tests/fixtures/elephant.jpg")
 

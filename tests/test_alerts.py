@@ -39,9 +39,9 @@ from unittest.mock import MagicMock, patch
 # Ensure repository root is on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from alerts.dispatcher import dispatch_alert
-from alerts.event_logger import AlertEventLogger
-from alerts.history import (
+from zogan.alerts.dispatcher import dispatch_alert
+from zogan.alerts.event_logger import AlertEventLogger
+from zogan.alerts.history import (
     count_alerts,
     filter_by_risk,
     get_alert_count,
@@ -49,8 +49,8 @@ from alerts.history import (
     get_recent_alerts,
     load_alerts,
 )
-from alerts.models import AlertEvent
-from alerts.telegram import (
+from zogan.alerts.models import AlertEvent
+from zogan.alerts.telegram import (
     ENV_BOT_TOKEN,
     ENV_CHAT_ID,
     format_telegram_message,
@@ -59,7 +59,7 @@ from alerts.telegram import (
     send_telegram_alert,
     send_telegram_message,
 )
-import scripts.run_camera as ec
+import zogan.commands.run_camera as ec
 
 
 # ---------------------------------------------------------------------------
@@ -474,8 +474,8 @@ if __name__ == "__main__":
 # Configured log path is honoured (per-device ALERT_LOG_FILE override)
 # ---------------------------------------------------------------------------
 def test_log_alert_defaults_to_configured_log_file(tmp_path, monkeypatch):
-    import config
-    from alerts.event_logger import log_alert
+    from zogan import config
+    from zogan.alerts.event_logger import log_alert
 
     target = tmp_path / "device_alerts.jsonl"
     monkeypatch.setattr(config, "ALERT_LOG_FILE", str(target))
@@ -484,7 +484,7 @@ def test_log_alert_defaults_to_configured_log_file(tmp_path, monkeypatch):
 
 
 def test_alert_event_logger_defaults_to_configured_log_file(tmp_path, monkeypatch):
-    import config
+    from zogan import config
 
     target = tmp_path / "direct.jsonl"
     monkeypatch.setattr(config, "ALERT_LOG_FILE", str(target))

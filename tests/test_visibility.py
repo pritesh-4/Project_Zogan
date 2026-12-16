@@ -4,12 +4,12 @@ import cv2
 import numpy as np
 import pytest
 
-import config
-from ai import weather
-from ai.visibility import BLIND, BLOCKED, CLEAR, DARK, FROZEN, HAZE, MOVED, POOR, VisibilityMonitor
-from alerts.incidents import IncidentNotifier
-from alerts.models import AlertEvent
-from monitoring.test_doubles import FakeCamera
+from zogan import config
+from zogan.ai import weather
+from zogan.ai.visibility import BLIND, BLOCKED, CLEAR, DARK, FROZEN, HAZE, MOVED, POOR, VisibilityMonitor
+from zogan.alerts.incidents import IncidentNotifier
+from zogan.alerts.models import AlertEvent
+from zogan.monitoring.test_doubles import FakeCamera
 from tests.test_pipeline import FakeModel, alerts, make_pipeline  # noqa: F401  (alerts is a fixture)
 
 IMG = cv2.imread("tests/fixtures/elephant.jpg")

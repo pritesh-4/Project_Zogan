@@ -3,7 +3,7 @@
 # =============================================================================
 # Copy to config/device.yaml on each edge device (git-ignored), or point
 # $ZOGAN_DEVICE_CONFIG at a file elsewhere. Keys are setting names from
-# config/settings.py (case-insensitive); anything not listed keeps its default.
+# src/zogan/config/settings.py (case-insensitive); anything not listed keeps its default.
 # Unknown keys or wrong types stop the program at startup on purpose.
 #
 # Note: derived paths are not recomputed. Override ALERT_LOG_FILE and
@@ -43,7 +43,7 @@ DEVICE_ID: zogan-cam-01
 # HEARTBEAT_URL: https://hc-ping.com/<uuid>  # dead-man's switch
 
 # Image-space zones for this camera (replace the simulated GPS when set).
-# Draw them with: python scripts/draw_zones.py --source 0
+# Draw them with: zogan zones --source 0
 # Coordinates are fractions of the frame width/height; y = 0 is the top.
 # IMAGE_ZONES:
 #   - name: village edge

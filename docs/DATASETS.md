@@ -53,10 +53,10 @@ for split in ["train", "validation"]:
 
 `build_dataset.py` re-splits everything by its own hash, so the source's
 train/validation folders only matter for download. Check that a few labels
-look right before building: open some images in CVAT or run `ai/validate_dataset.py`.
+look right before building: open some images in CVAT or run `src/zogan/ai/validate_dataset.py`.
 
 Open Images caveat: boxes cover only the classes verified present in each
 image. An image fetched for "Person" or "Cattle" may contain an unboxed
 elephant, and that teaches the model to ignore elephants. Rare, but spot-check
-the background images, or run `ai/data/autolabel.py` with a COCO model and
+the background images, or run `src/zogan/ai/data/autolabel.py` with a COCO model and
 review any elephant it finds.

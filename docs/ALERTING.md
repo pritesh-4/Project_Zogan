@@ -6,7 +6,7 @@ The order never changes: every alert decision is written to `logs/alerts.jsonl` 
 
 ## What recipients receive: incident threads
 
-An elephant that stays near a village for an hour should produce a handful of useful messages, not 120. Remote channels get an **incident thread** (`alerts/incidents.py`):
+An elephant that stays near a village for an hour should produce a handful of useful messages, not 120. Remote channels get an **incident thread** (`src/zogan/alerts/incidents.py`):
 
 | Message | When |
 |---|---|
@@ -52,15 +52,15 @@ Behaviour:
 1. Create a bot with @BotFather.
 2. Press **Start** in a chat with it (or add it to a group and send a message).
 3. Put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`.
-   - `python alerts/telegram_bot.py --chats` lists the chats that messaged the bot, which is the easy way to find a group's ID (they start with `-`).
+   - `zogan bot --chats` lists the chats that messaged the bot, which is the easy way to find a group's ID (they start with `-`).
    - Extra chats that may use the bot go in `TELEGRAM_EXTRA_CHAT_IDS` (comma-separated).
-4. Check it with `python alerts/telegram_bot.py --test`, which sends a labelled test alert.
+4. Check it with `zogan bot --test`, which sends a labelled test alert.
 
-**Buttons on alerts** (`alerts/telegram_bot.py`):
+**Buttons on alerts** (`src/zogan/alerts/telegram_bot.py`):
 - **✅ Acknowledge**: someone is handling it.
   - Reminders for that incident stop; an UPDATE (risk rose) and the ALL CLEAR still come.
   - Who and when is recorded in `logs/acks.jsonl`.
-- **🐘 Real elephant / ❌ False alarm**: a review verdict in `logs/reviews.jsonl`, the same file `alerts/review.py` uses. False alarms become training negatives.
+- **🐘 Real elephant / ❌ False alarm**: a review verdict in `logs/reviews.jsonl`, the same file `src/zogan/alerts/review.py` uses. False alarms become training negatives.
   - Mark false alarm only if no elephant appears anywhere in the clip.
 
 Alerts carry the event thumbnail (`TELEGRAM_SEND_THUMBNAIL`).
@@ -73,7 +73,7 @@ Alerts carry the event thumbnail (`TELEGRAM_SEND_THUMBNAIL`).
 - `/stats`: real vs false alarms per model.
 - `/help`.
 
-**Letting other people link** (`alerts/subscribers.py`)
+**Letting other people link** (`src/zogan/alerts/subscribers.py`)
 1. Anyone who finds the bot sends `/subscribe`; a group can link too (add the bot, send `/subscribe` there).
 2. Every operator chat gets the request (name, username, chat ID) with **Approve / Reject** buttons.
 3. Approved chats receive ALERT, UPDATE, REMINDER and ALL CLEAR, without buttons and without SYSTEM (device maintenance) messages.
@@ -93,7 +93,7 @@ Strangers only see `/help` and `/subscribe`. Operators get the full command menu
 **How it runs**
 - The bot long-polls Telegram, so the device needs no public IP or open port.
 - It starts with the pipeline when Telegram is configured (`TELEGRAM_BOT_ENABLED`).
-- `python alerts/telegram_bot.py` runs it without the camera; status then comes from the logs.
+- `zogan bot` runs it without the camera; status then comes from the logs.
 - Only one process may poll a token at a time: stop the standalone bot before starting the camera, or the second one waits (HTTP 409).
 
 **Security**
@@ -102,7 +102,7 @@ Strangers only see `/help` and `/subscribe`. Operators get the full command menu
 
 ### ntfy: phone push that rings through Do Not Disturb
 [ntfy](https://github.com/binwiederhier/ntfy) is open-source push notification (Android, iOS, web), free on ntfy.sh or self-hosted.
-**Quick setup:** `python scripts/setup_ntfy.py`. It makes a long random topic, saves it as `NTFY_TOPIC` in `config/device.yaml` (keeping your other settings), prints the phone steps and sends a test alert. Run it again to send another test (`--level CRITICAL` for the urgent sound), `--new` to replace a leaked topic, or `--topic NAME` to use one you chose (16+ characters).
+**Quick setup:** `zogan ntfy-setup`. It makes a long random topic, saves it as `NTFY_TOPIC` in `config/device.yaml` (keeping your other settings), prints the phone steps and sends a test alert. Run it again to send another test (`--level CRITICAL` for the urgent sound), `--new` to replace a leaked topic, or `--topic NAME` to use one you chose (16+ characters).
 
 By hand:
 1. Install the ntfy app and subscribe to a topic. Topics on ntfy.sh are public to anyone who knows the name, so use a long random one, or self-host with access control and put the token in `.env` as `NTFY_TOKEN`.
@@ -150,7 +150,7 @@ The delivery worker pings it every `HEARTBEAT_INTERVAL_SECONDS` (5 min) while th
 
 ## Settings reference
 
-All settings are in `config/settings.py` and can be overridden per device in `config/device.yaml`:
+All settings are in `src/zogan/config/settings.py` and can be overridden per device in `config/device.yaml`:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -175,7 +175,7 @@ Retry and queue settings are in [FAILURE_RECOVERY.md](FAILURE_RECOVERY.md).
 
 ## When the camera can't see
 
-`ai/visibility.py` marks the camera view CLEAR / POOR / BLIND (fog, dust or smoke; too dark; blurred; lens blocked;
+`src/zogan/ai/visibility.py` marks the camera view CLEAR / POOR / BLIND (fog, dust or smoke; too dark; blurred; lens blocked;
 camera moved; video frozen), after the condition has held for `VISIBILITY_SUSTAIN_SECONDS` (2 min).
 
 - **BLIND** sends a SYSTEM message ("camera view BLIND: … Zogan may miss elephants") and another when it recovers.

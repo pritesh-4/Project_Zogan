@@ -190,7 +190,7 @@ The `AlertPolicy` separates assessment from dispatch decisions:
 
 ---
 
-## 9. Configuration Parameters (`config/settings.py`)
+## 9. Configuration Parameters (`src/zogan/config/settings.py`)
 
 All engine rules and thresholds are fully configurable:
 
@@ -228,7 +228,7 @@ EVENT_RESOLUTION_SECONDS = 2.0
 
 ## 10. Automated Test Coverage
 
-The test suite in `tests/test_phase7.py` covers 20 distinct verification scenarios:
+The test suite in `tests/test_risk_engine.py` covers 20 distinct verification scenarios:
 1. Low-risk detection (distant forest, receding)
 2. Medium-risk detection (buffer perimeter, stationary)
 3. High-risk detection (buffer corridor, approaching)

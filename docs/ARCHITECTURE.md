@@ -28,7 +28,7 @@ graph TD
         VID["Recorded Video File (.mp4 / .avi)"] --> ORCH
     end
 
-    subgraph Core ["Orchestration & Detection (scripts/run_camera.py)"]
+    subgraph Core ["Orchestration & Detection (src/zogan/commands/run_camera.py)"]
         ORCH["Main Loop Orchestrator"]
         MM["ai.model_manager<br/>(resolve_model_path)"] --> ORCH
         CFG["config/<br/>(Central Settings)"] --> ORCH
@@ -71,7 +71,7 @@ graph TD
 
 Prior to this engineering refactor, the orchestrator was a monolithic 987-line God Script mixing model loading, inference, tracking, geofencing, rendering, alerting, and configuration. The system is now structured into modular, decoupled packages:
 
-### A. Central Configuration (`config/settings.py`)
+### A. Central Configuration (`src/zogan/config/settings.py`)
 Single source of truth for all operating parameters:
 * **Model settings**: Model paths (`models/elephant_v2/best.pt`, `models/yolo26n.pt`), fallback paths, target class.
 * **Detection parameters**: Confidence threshold (`0.70`), required detection persistence (`5` frames), minimum pixel area (`400` px).
@@ -97,7 +97,7 @@ Single source of truth for all operating parameters:
 4. **`alerts.dispatcher.dispatch_alert`**: Single unified entry point coordinating local logging and remote dispatch based on priority thresholds.
 5. **`alerts.history` & `alerts.history_cli`**: Query utilities for filtering, counting, and viewing historical alert records.
 
-### D. System Diagnostics (`scripts/health_check.py`)
+### D. System Diagnostics (`src/zogan/commands/health_check.py`)
 A fast pre-flight diagnostic tool checking Python runtime, OpenCV build, Ultralytics version, PyTorch execution provider (CPU/CUDA), model file presence, dataset split availability, and Telegram configuration.
 
 ---

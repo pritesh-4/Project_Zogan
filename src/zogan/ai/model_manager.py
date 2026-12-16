@@ -1,0 +1,123 @@
+"""
+=============================================================================
+🐘 PROJECT ZOGAN — MODEL MANAGER
+=============================================================================
+
+Resolves, validates, and manages model paths with clean fallback logic.
+Replaces scattered path resolution code that was duplicated across multiple
+files.
+=============================================================================
+"""
+
+import hashlib
+import logging
+from pathlib import Path
+from typing import Optional, Tuple
+
+from zogan import config
+
+logger = logging.getLogger(__name__)
+
+
+def locate(path: str) -> Path:
+    """A configured model path: as given if it exists from the working directory, else under the project folder.
+
+    The project folder is config.PROJECT_ROOT ($ZOGAN_HOME, or the source checkout), so `zogan run` finds the
+    default weights wherever it is started from. Returns the path as given when neither exists.
+    """
+    p = Path(path)
+    if p.is_absolute() or p.exists():
+        return p
+    under_root = Path(config.PROJECT_ROOT) / p
+    return under_root if under_root.exists() else p
+
+
+def resolve_model_path(
+    use_custom: bool = True,
+    override_path: Optional[str] = None,
+) -> Tuple[Optional[str], str]:
+    """
+    Resolves the active model path and human-readable label.
+
+    Priority:
+      1. Explicit override path (if provided)
+      2. Custom model path (if use_custom=True)
+      3. Fallback custom path
+      4. Pretrained model path
+
+    Returns:
+        (model_path, model_label) — path may be None if not found
+    """
+    if override_path:
+        p = Path(override_path)
+        if p.exists():
+            return str(p), f"Custom ({p.name})"
+        logger.warning("Override model path not found: %s", override_path)
+        return str(p), f"Custom ({p.name})"
+
+    if use_custom:
+        primary = locate(config.CUSTOM_MODEL_PATH)
+        fallback = locate(config.FALLBACK_CUSTOM_PATH)
+
+        if primary.exists():
+            return str(primary), f"{primary.parent.name} (Custom)"
+        if fallback.exists():
+            return str(fallback), "elephant_v2 (Custom)"
+
+        logger.warning(
+            "Custom model not found at '%s' or '%s'",
+            config.CUSTOM_MODEL_PATH,
+            config.FALLBACK_CUSTOM_PATH,
+        )
+        return None, "Custom"
+
+    pretrained = locate(config.PRETRAINED_MODEL_PATH)
+    if pretrained.exists():
+        return str(pretrained), "yolo26n (Pretrained)"
+
+    logger.warning("Pretrained model not found: %s", config.PRETRAINED_MODEL_PATH)
+    return str(pretrained), "yolo26n (Pretrained)"
+
+
+def file_sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_model_pin(model_path: str) -> Optional[str]:
+    """
+    Compares the approved active model against its pinned SHA-256.
+
+    Returns an error message on mismatch, else None. Only the configured active path is pinned:
+    an explicit --model override (e.g. a candidate under evaluation) is the operator's choice.
+    """
+    pin = config.CUSTOM_MODEL_SHA256.strip().lower()
+    if not pin or Path(model_path).resolve() != locate(config.CUSTOM_MODEL_PATH).resolve():
+        return None
+    actual = file_sha256(model_path)
+    if actual != pin:
+        return f"Model file {model_path} does not match CUSTOM_MODEL_SHA256 (expected {pin[:12]}, got {actual[:12]})"
+    return None
+
+
+def verify_model(model_path: str) -> bool:
+    """
+    Verifies that a model file exists and is a non-empty file.
+
+    Returns:
+        True if the model file is valid
+    """
+    p = Path(model_path)
+    if not p.exists():
+        logger.error("Model file does not exist: %s", model_path)
+        return False
+    if not p.is_file():
+        logger.error("Model path is not a file: %s", model_path)
+        return False
+    if p.stat().st_size == 0:
+        logger.error("Model file is empty: %s", model_path)
+        return False
+    return True

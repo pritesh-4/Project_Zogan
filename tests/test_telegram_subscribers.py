@@ -4,12 +4,12 @@ import time
 
 import pytest
 
-import alerts.dispatcher as dispatcher
-import config
-from alerts.dispatcher import dispatch_alert
-from alerts.models import AlertEvent
-from alerts.subscribers import SubscriberStore
-from alerts.telegram_bot import TelegramBot
+import zogan.alerts.dispatcher as dispatcher
+from zogan import config
+from zogan.alerts.dispatcher import dispatch_alert
+from zogan.alerts.models import AlertEvent
+from zogan.alerts.subscribers import SubscriberStore
+from zogan.alerts.telegram_bot import TelegramBot
 from tests.test_telegram_bot import CHAT, FakeApi, _command, _press
 
 
@@ -179,7 +179,7 @@ def test_settings_level_and_snooze_filter_delivery_but_never_critical(chat, monk
 
 
 def test_history_broadcast_and_test_alert(chat, monkeypatch):
-    from alerts.event_logger import log_alert
+    from zogan.alerts.event_logger import log_alert
 
     for level in ("HIGH", "CRITICAL"):
         log_alert(AlertEvent(alert_level=level, event_id=f"zogan-{level}"))
@@ -200,7 +200,7 @@ def test_history_broadcast_and_test_alert(chat, monkeypatch):
     assert "delivered to 1 of 1" in msgs[-2]["text"] and msgs[-1]["text"].startswith("Usage")
 
     sent = []
-    import alerts.telegram as telegram
+    import zogan.alerts.telegram as telegram
 
     monkeypatch.setattr(
         telegram,

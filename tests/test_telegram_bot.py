@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-import config
-from alerts.incidents import IncidentNotifier
-from alerts.models import AlertEvent
-from alerts.telegram import alert_keyboard
-from alerts.telegram_bot import TelegramBot
+from zogan import config
+from zogan.alerts.incidents import IncidentNotifier
+from zogan.alerts.models import AlertEvent
+from zogan.alerts.telegram import alert_keyboard
+from zogan.alerts.telegram_bot import TelegramBot
 
 CHAT = "4242"
 
