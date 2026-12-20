@@ -32,6 +32,7 @@ Changelog = "https://github.com/pritesh-4/Project_Zogan/blob/main/CHANGELOG.md"
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 optional-dependencies.dev = { file = ["requirements-dev.txt"] }
+optional-dependencies.onnx = { file = ["requirements-onnx.txt"] }
 
 [project.scripts]
 zogan = "zogan.cli:main"

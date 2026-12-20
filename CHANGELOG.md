@@ -4,6 +4,14 @@ All notable changes to Zogan. The format follows [Keep a Changelog](https://keep
 versions follow [Semantic Versioning](https://semver.org/). Older engineering notes are in
 [docs/history](docs/history/).
 
+## [Unreleased]
+
+### Added
+- Apache-2.0 detector path (roadmap Track A, step 1): `zogan run --model model.onnx` runs an RF-DETR model exported
+  to ONNX with ONNX Runtime (`pip install -e ".[onnx]"`), with class names from `classes.txt` beside it and a small
+  IoU tracker for track IDs. `.pt` files still use Ultralytics YOLO; `zogan.ai.detector.load_model` picks the backend
+  by file type. Ultralytics is now imported only when a YOLO model is loaded.
+
 ## [0.9.0] - 2026-12-16
 
 First tagged release.

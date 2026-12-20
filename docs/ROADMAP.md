@@ -60,7 +60,7 @@ division or NGO) for footage and the pilot.
 
 | Track | Item | Status |
 |---|---|---|
-| A. License-free model path | Backend interface in `src/zogan/ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | To do |
+| A. License-free model path | Backend interface in `src/zogan/ai/detector.py` (Ultralytics, or RF-DETR / D-FINE via ONNX Runtime / TensorRT) | In progress: `load_model` picks the backend by file type; an RF-DETR ONNX export (`.onnx` + `classes.txt`) runs in `zogan run` with an IoU tracker. To do: an elephant-trained RF-DETR, ONNX support in `zogan evaluate` / `zogan promote`, then make it the default |
 | A | Model registry: model card per `models/elephant_vN/`, version pin in `src/zogan/config/settings.py` | Done for elephant_v2 (`CUSTOM_MODEL_SHA256`, model recorded on every alert) |
 | A | Promotion rule: a new model wins on the fixed test set in every slice, or it doesn't ship (`zogan promote`, `src/zogan/ai/promote.py`) | Done |
 | B. Real geometry | Calibration tool: click zone polygons on a camera frame, save them to `device.yaml` | Done (`src/zogan/commands/draw_zones.py`) |

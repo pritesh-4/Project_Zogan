@@ -29,12 +29,12 @@ from pathlib import Path
 
 
 from zogan import config
+from zogan.ai.detector import load_model
 from zogan.ai.model_manager import check_model_pin, file_sha256, resolve_model_path
 from zogan.ai.pipeline import Pipeline, SimulatedElephantCoordinates, build_health_monitor, is_stream_url, trigger_alert
 from zogan.ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud
 from zogan.ai.risk_engine import RISK_CRITICAL, RISK_HIGH, RISK_LOW, RISK_MEDIUM
 from zogan.monitoring import SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY
-from ultralytics import YOLO
 
 # Ensure UTF-8 output on Windows
 if hasattr(sys.stdout, "reconfigure"):
@@ -120,7 +120,7 @@ def main(
         return False
 
     try:
-        model = YOLO(model_path)
+        model = load_model(model_path)
         pin_error = check_model_pin(model_path)
         if pin_error:
             # Keep running: an unverified detector still beats none in the field, but stay DEGRADED.
@@ -133,7 +133,7 @@ def main(
         model_label = f"{model_label} @{file_sha256(model_path)[:12]}"
     except Exception as e:
         health.record_detector_status(SUBSYSTEM_FAILED, str(e))
-        print(f"\nERROR: Failed to load YOLO model from '{model_path}': {e}")
+        print(f"\nERROR: Failed to load model from '{model_path}': {e}")
         return False
 
     # 2. Verify target class exists
@@ -169,7 +169,9 @@ def main(
     print(f"Weights:              {model_path}")
     print(f"Target Class:         {config.TARGET_CLASS} (Class ID: {target_class_id})")
     print(f"Confidence Threshold: {round(conf_thresh * 100)}%")
-    print(f"Tracker:              ByteTrack ({tracker_config})")
+    print(
+        f"Tracker:              {'IoU tracker' if model_path.lower().endswith('.onnx') else f'ByteTrack ({tracker_config})'}"
+    )
     print(f"Movement Threshold:   {movement_threshold} pixels")
     if config.IMAGE_ZONES:
         print(f"Geofencing Mode:      IMAGE ZONES ({len(config.IMAGE_ZONES)} drawn on this camera's view)")
