@@ -14,6 +14,10 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - `zogan promote` and `zogan weather-benchmark` accept RF-DETR `.onnx` models, so a license-free candidate can be
   compared with `elephant_v2` slice by slice. `zogan evaluate` (mAP via Ultralytics) says to use `zogan promote` for
   them.
+- `zogan train-rfdetr`: trains RF-DETR (nano/small/medium, Apache-2.0) on a `zogan build-dataset` dataset and
+  exports `rfdetr-<size>.onnx` plus `classes.txt`, ready for `zogan promote` and `zogan run`
+  (`pip install -e ".[rfdetr]"`). The Colab notebook has an optional step 10 that trains it and runs promote
+  against the YOLO model.
 
 ## [0.9.0] - 2026-12-16
 

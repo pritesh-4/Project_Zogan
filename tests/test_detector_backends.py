@@ -3,6 +3,7 @@ Detector backends: the ONNX RF-DETR backend (decode + IoU tracking) driven by a 
 and the file-type dispatch in load_model. No onnxruntime, model file or GPU needed.
 """
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -105,3 +106,39 @@ def test_evaluate_points_onnx_models_to_promote(tmp_path):
 
     with pytest.raises(SystemExit, match="zogan promote"):
         evaluate_slices.evaluate("candidate.onnx", tmp_path)
+
+
+def test_train_rfdetr_trains_exports_and_writes_class_names(tmp_path, monkeypatch):
+    import sys
+
+    from zogan.ai import train_rfdetr
+
+    data = tmp_path / "ds"
+    data.mkdir()
+    (data / "data.yaml").write_text("train: images/train\nnames:\n  1: cattle\n  0: elephant\n", encoding="utf-8")
+    calls = {}
+
+    class Nano:
+        def train(self, **kw):
+            calls["train"] = kw
+            run = Path(kw["output_dir"])
+            run.mkdir(parents=True)
+            (run / "checkpoint_best_total.pth").write_bytes(b"")
+            (run / "checkpoint_best_ema.pth").write_bytes(b"")
+
+    class Loaded:
+        def export(self, output_dir):
+            (Path(output_dir) / "rfdetr-nano.onnx").write_bytes(b"")
+
+    def from_checkpoint(path):
+        calls["checkpoint"] = Path(path).name
+        return Loaded()
+
+    monkeypatch.setitem(
+        sys.modules, "rfdetr", SimpleNamespace(RFDETRNano=Nano, RFDETR=SimpleNamespace(from_checkpoint=from_checkpoint))
+    )
+    out = tmp_path / "out"
+    assert train_rfdetr.main(["--data", str(data), "--out", str(out), "--epochs", "3"]) == 0
+    assert calls["train"]["dataset_dir"] == str(data) and calls["train"]["epochs"] == 3
+    assert calls["checkpoint"] == "checkpoint_best_ema.pth"  # EMA weights preferred
+    assert (out / "classes.txt").read_text(encoding="utf-8").split() == ["elephant", "cattle"]  # id order
