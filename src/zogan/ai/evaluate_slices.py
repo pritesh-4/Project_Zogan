@@ -55,6 +55,12 @@ def format_table(rows: List[dict]) -> str:
 
 
 def evaluate(weights: str, dataset: Path, imgsz: int = 640, batch: int = 16) -> List[dict]:
+    if weights.lower().endswith(".onnx"):
+        # shortcut: mAP comes from Ultralytics val(), which can't run RF-DETR exports; port it if mAP is needed.
+        raise SystemExit(
+            f"{weights}: mAP needs a YOLO model. For an RF-DETR ONNX model, compare it with "
+            f"`zogan promote --candidate {weights} --dataset {dataset}` (found/false elephants per slice)."
+        )
     from ultralytics import YOLO
 
     model = YOLO(weights)

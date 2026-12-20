@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from zogan import config
 from zogan.ai.detector import IoUTracker, OnnxRFDETR, load_model
 from tests.test_pipeline import VILLAGE, alerts, make_pipeline  # noqa: F401  (alerts is a fixture)
 
@@ -82,3 +83,25 @@ def test_pipeline_alerts_on_onnx_backend(alerts):  # noqa: F811
     p = make_pipeline(model, max_frames=20, sim_lat=VILLAGE[0], sim_lon=VILLAGE[1])
     assert p.run() is True
     assert len(alerts["alerts"]) == 1
+
+
+def test_promote_and_weather_benchmark_predict_with_onnx_models(monkeypatch):
+    from zogan.ai import detector, weather_benchmark
+
+    made = {}
+
+    def fake_backend(path, conf):
+        made["conf"] = conf
+        return make_backend(ELEPHANT, PERSON)[0]
+
+    monkeypatch.setattr(detector, "OnnxRFDETR", fake_backend)
+    predict = weather_benchmark.detector_predict("candidate.onnx")
+    assert made["conf"] == config.CONFIDENCE_THRESHOLD
+    assert predict(np.zeros((480, 640, 3), dtype=np.uint8)) == [(pytest.approx(0.95, abs=0.01), (256, 144, 384, 336))]
+
+
+def test_evaluate_points_onnx_models_to_promote(tmp_path):
+    from zogan.ai import evaluate_slices
+
+    with pytest.raises(SystemExit, match="zogan promote"):
+        evaluate_slices.evaluate("candidate.onnx", tmp_path)

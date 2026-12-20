@@ -11,6 +11,9 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   to ONNX with ONNX Runtime (`pip install -e ".[onnx]"`), with class names from `classes.txt` beside it and a small
   IoU tracker for track IDs. `.pt` files still use Ultralytics YOLO; `zogan.ai.detector.load_model` picks the backend
   by file type. Ultralytics is now imported only when a YOLO model is loaded.
+- `zogan promote` and `zogan weather-benchmark` accept RF-DETR `.onnx` models, so a license-free candidate can be
+  compared with `elephant_v2` slice by slice. `zogan evaluate` (mAP via Ultralytics) says to use `zogan promote` for
+  them.
 
 ## [0.9.0] - 2026-12-16
 

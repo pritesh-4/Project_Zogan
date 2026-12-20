@@ -124,6 +124,21 @@ def match(preds: Sequence[Tuple[float, Box]], truth: Sequence[Box], threshold: f
 
 def detector_predict(weights: str) -> Callable:
     """Elephant predictions (confidence, box) at the live threshold, through src/zogan/ai/detector.py."""
+    if weights.lower().endswith(".onnx"):
+        from zogan.ai import detector
+
+        model = detector.OnnxRFDETR(weights, conf=config.CONFIDENCE_THRESHOLD)
+        target = config.TARGET_CLASS.lower()
+
+        def predict_onnx(image):
+            return [
+                (score, tuple(map(int, xyxy)))
+                for cls, score, xyxy in model.predict_boxes(image)
+                if model.names.get(cls, "").lower() == target
+            ]
+
+        return predict_onnx
+
     from zogan.ai.detector import Detector
 
     det = Detector(target_class=config.TARGET_CLASS)
