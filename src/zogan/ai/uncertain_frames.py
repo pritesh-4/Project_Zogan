@@ -11,7 +11,8 @@ The folder is a dataset source for `zogan build-dataset` (src/zogan/ai/data/buil
                       empty file, which makes it a background image.
   classes.txt, manifest.csv  group = camera and day, so frames of one day never land in two splits.
 
-Limits: at most one frame per `min_interval_seconds`; a frame whose boxes all overlap (IoU >= 0.5) boxes saved in the
+People in the frame are pixelated before it is saved (src/zogan/ai/privacy.py); a frame is not saved if they
+cannot be looked for. Limits: at most one frame per `min_interval_seconds`; a frame whose boxes all overlap (IoU >= 0.5) boxes saved in the
 last `repeat_seconds` is skipped, so a rock flagged all day is saved once per window; the oldest frames are deleted
 once the folder is over `max_disk_mb`. Disk errors are logged, never raised: saving must never stop detection.
 """
@@ -44,6 +45,7 @@ class UncertainFrameSaver:
         max_disk_mb: float = 500.0,
         camera_id: str = "camera",
         jpeg_quality: int = 95,
+        blurrer=None,
     ):
         self.out_dir = Path(out_dir)
         self.min_conf = float(min_conf)
@@ -52,12 +54,13 @@ class UncertainFrameSaver:
         self.max_bytes = int(max_disk_mb * 1024 * 1024)
         self.camera_id = camera_id
         self.jpeg_quality = jpeg_quality
+        self.blurrer = blurrer  # privacy.PersonBlurrer: people pixelated before saving; None keeps the frame as is
         self._last_save = float("-inf")
         self._recent: List[Tuple[float, Tuple[float, float, float, float]]] = []  # (saved at, bbox)
         self.saved = 0
 
     @classmethod
-    def from_config(cls) -> "UncertainFrameSaver":
+    def from_config(cls, blurrer=None) -> "UncertainFrameSaver":
         return cls(
             config.UNCERTAIN_FRAME_DIR,
             min_conf=config.UNCERTAIN_MIN_CONFIDENCE,
@@ -65,6 +68,7 @@ class UncertainFrameSaver:
             repeat_seconds=config.UNCERTAIN_REPEAT_SECONDS,
             max_disk_mb=config.UNCERTAIN_MAX_DISK_MB,
             camera_id=config.DEVICE_ID,
+            blurrer=blurrer,
         )
 
     def offer(self, frame, boxes: Sequence[dict], now: Optional[float] = None) -> Optional[Path]:
@@ -101,6 +105,9 @@ class UncertainFrameSaver:
         local = time.localtime(now)
         stem = f"{self.camera_id}_{time.strftime('%Y%m%d-%H%M%S', local)}-{int(now * 1000) % 1000:03d}"
         image = images / f"{stem}.jpg"
+        if self.blurrer is not None:
+            frame = frame.copy()  # the pipeline still draws on the original
+            self.blurrer.blur(frame)  # raises if people cannot be looked for: then the frame is not saved
         if not cv2.imwrite(str(image), frame, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality]):
             raise OSError(f"could not write {image}")
         h, w = frame.shape[:2]
