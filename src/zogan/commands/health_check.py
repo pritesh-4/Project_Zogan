@@ -132,6 +132,14 @@ def check_telegram() -> str:
         return f"ERROR ({e})"
 
 
+def check_shadow() -> str:
+    from zogan import config
+
+    if config.SHADOW_MODE:
+        return "ENABLED (alerts are logged, sent to nobody; SYSTEM messages to the operator chat only)"
+    return "DISABLED (alerts are sent)"
+
+
 def check_zones() -> str:
     from zogan import config
 
@@ -232,6 +240,7 @@ def run_health_check() -> bool:
         ("Health Monitor", check_health_monitor),
         ("Offline Queue", check_offline_queue),
         ("Telegram", check_telegram),
+        ("Shadow Mode", check_shadow),
         ("Zones", check_zones),
         ("Channels", check_channels),
     ]

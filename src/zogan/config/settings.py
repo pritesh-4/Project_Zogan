@@ -82,6 +82,12 @@ ALL_CLEAR_QUIET_SECONDS: float = 600.0
 ALERT_ESCALATE_AFTER_SECONDS: float = 300.0
 SYSTEM_ALERT_MIN_INTERVAL_SECONDS: float = 900.0  # Per subsystem: camera/detector OFFLINE and recovery messages
 
+# Shadow mode, for a pilot's first weeks: everything runs and is logged (alerts, clips, incidents, reviews), but no
+# alert leaves the device: no Telegram, SMS, call, push, webhook or siren. Only SYSTEM messages (camera offline,
+# view blind, clock wrong) still reach the operator chat, and /report from a person still goes out, since a person
+# checked it, not the camera. Logged alerts carry "shadow": true. `zogan run --shadow` turns it on for one run.
+SHADOW_MODE: bool = False
+
 # Which channels receive which messages (alerts/channels). Unconfigured channels are skipped and logged.
 ALERT_ROUTES: dict = {
     "CRITICAL": ["local", "telegram", "ntfy", "sms", "voice", "webhook"],

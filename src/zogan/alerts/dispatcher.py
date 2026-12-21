@@ -108,6 +108,8 @@ def set_alert_queue(queue: Optional[PersistentAlertQueue]) -> None:
 
 def route_for(event: AlertEvent) -> List[str]:
     """Channels for this message (config.ALERT_ROUTES): by kind for ALL_CLEAR / SYSTEM / ESCALATION / REPORT, else by level."""
+    if config.SHADOW_MODE and event.kind == KIND_SYSTEM:
+        return ["telegram"]  # operator chat only: a pilot's ntfy topic may already reach villagers
     level = (event.alert_level or "HIGH").upper()
     key = event.kind if event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM, KIND_ESCALATION, KIND_REPORT) else level
     return list(config.ALERT_ROUTES.get(key, ["telegram"]))
@@ -316,6 +318,10 @@ def dispatch_alert(
         "enqueued": False,
     }
 
+    shadow = config.SHADOW_MODE and send_telegram and alert_obj.kind not in (KIND_SYSTEM, KIND_REPORT)
+    if shadow:
+        alert_obj.shadow = True
+
     # 2. LOCAL EVENT LOGGING FIRST (logs/alerts.jsonl)
     # The fundamental principle: local event data must NEVER depend on network availability.
     try:
@@ -329,6 +335,20 @@ def dispatch_alert(
 
     # 3. Remote Telegram Dispatch Policy
     active_queue = queue if queue is not None else get_alert_queue()
+
+    if shadow:
+        alert_obj.delivery_status = DELIVERY_SKIPPED
+        result.update(shadow=True, telegram_status="shadow_mode", delivery_status=DELIVERY_SKIPPED)
+        if verbose:
+            print(
+                f"[ALERT DISPATCHED] Event ID: {alert_obj.event_id} | Level: {event_level} | SHADOW MODE: logged only"
+            )
+        if callback:
+            try:
+                callback(result)
+            except Exception:
+                pass  # a broken callback must never stop alert delivery
+        return result
 
     if not send_telegram:
         alert_obj.delivery_status = DELIVERY_NOT_CONFIGURED

@@ -1,6 +1,6 @@
 # Roadmap: an open-source, field-grade elephant early-warning system for rural India
 
-Last updated: 2026-12-16. Update the status column when an item ships.
+Last updated: 2026-12-21. Update the status column when an item ships.
 
 ## Goal
 
@@ -43,6 +43,23 @@ partner asks for them; until then the work goes to what a village needs on day o
 
 **Open decisions:** the edge board (decided by the Track F benchmark); a field partner (forest
 division or NGO) for footage and the pilot.
+
+## Checkpoint v1.0: pilot-ready, then feature freeze
+
+**Decided 2026-12-21.** The software is ahead of the evidence: what is missing now is field footage, a partner and
+pilot numbers, not features. v1.0 is the point where a forest division or NGO can install one node and run a
+shadow pilot. After v1.0 only bug fixes and items a real partner or user asks for are built; everything marked
+To do or After pilot below waits for that.
+
+| Item | Status |
+|---|---|
+| Shadow mode: log every alert, send none (`SHADOW_MODE`, `zogan run --shadow`) | Done |
+| Privacy minimum: blur people in stored clips, thumbnails and uncertain frames; retention limit | To do |
+| 24 h offline soak test: no lost events, result recorded | To do |
+| Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | To do |
+| `docs/HARDWARE.md`: reference parts list, marked untested | To do |
+| `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms | To do |
+| v1.0.0 release: PyPI, tag, release notes | To do |
 
 ## Done so far
 

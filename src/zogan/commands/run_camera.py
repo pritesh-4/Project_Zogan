@@ -253,7 +253,12 @@ if __name__ == "__main__":
         help="Minimum risk level to trigger alerts",
     )
     parser.add_argument("--max-frames", type=int, default=None, help="Stop after N frames (testing/soak runs)")
+    parser.add_argument(
+        "--shadow", action="store_true", help="Pilot shadow mode: log alerts and clips, send no alert to anyone"
+    )
     args = parser.parse_args()
+    if args.shadow:
+        config.SHADOW_MODE = True
 
     ok = main(
         use_custom=False if args.pretrained else None,
