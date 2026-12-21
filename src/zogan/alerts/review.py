@@ -23,7 +23,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -137,8 +137,11 @@ def pilot_report(
     come from the verdicts; recall from the sightings log: a sighting in the camera's view counts as caught when an
     incident started within `window_minutes` of it. Without a log, recall is not reported (never guessed).
     """
-    timed = [(parse_time(a.get("timestamp")), a) for a in alerts]
-    timed = [(t, a) for t, a in timed if t is not None]
+    timed: List[Tuple[datetime, dict]] = []
+    for a in alerts:
+        t = parse_time(a.get("timestamp"))
+        if t is not None:
+            timed.append((t, a))
     if start is None and timed:
         start = min(t for t, _ in timed)
     if end is None and timed:
