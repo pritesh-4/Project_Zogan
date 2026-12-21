@@ -16,6 +16,7 @@ File-backed queue of remote deliveries that have not succeeded yet:
 
 import json
 import os
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -86,8 +87,26 @@ class QueueItem:
         )
 
 
+def fsync_dir(path: Path) -> None:
+    """Makes a rename in this folder survive a power cut (POSIX; Windows cannot open a folder for this)."""
+    if os.name != "posix":
+        return
+    fd = os.open(str(path), os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 class PersistentAlertQueue:
-    """File-backed queue of pending remote deliveries, safe across outages and restarts."""
+    """
+    File-backed queue of pending remote deliveries, safe across outages, restarts and power cuts.
+
+    Every change rewrites the file through a unique temp file, fsync and an atomic rename, so the file on disk is
+    always one complete version. A save that fails keeps the deliveries in memory (still retried while the program
+    runs) and is reported: `persisted` turns False and `last_save_error` says why. Unreadable lines are moved to
+    `<file>.corrupt`, never silently dropped. One process writes the queue: the `zogan run` that owns the camera.
+    """
 
     def __init__(
         self,
@@ -111,7 +130,14 @@ class PersistentAlertQueue:
 
         self._lock = threading.RLock()
         self._items: Dict[str, QueueItem] = {}
+        self.last_save_error: Optional[str] = None
+        self.corrupt_lines = 0
         self._load()
+
+    @property
+    def persisted(self) -> bool:
+        """False while the last save failed: queued deliveries would not survive a restart."""
+        return self.last_save_error is None
 
     # ------------------------------------------------------------------ persistence
 
@@ -120,6 +146,7 @@ class PersistentAlertQueue:
             self._items.clear()
             if not self.queue_file.exists():
                 return
+            bad: List[str] = []
             try:
                 with open(self.queue_file, "r", encoding="utf-8") as f:
                     for line in f:
@@ -129,28 +156,48 @@ class PersistentAlertQueue:
                             item = QueueItem.from_dict(json.loads(line))
                             self._items[item.key] = item
                         except Exception:
-                            continue  # a torn line must not block the rest
+                            bad.append(line.rstrip("\n"))  # a torn line must not block the rest
             except Exception as e:
                 print(f"[QUEUE WARNING] Failed to load offline queue from {self.queue_file}: {e}")
+            if bad:
+                self.corrupt_lines = len(bad)
+                quarantine = self.queue_file.with_name(self.queue_file.name + ".corrupt")
+                try:
+                    with open(quarantine, "a", encoding="utf-8") as f:
+                        f.write("\n".join(bad) + "\n")
+                    print(f"[QUEUE WARNING] {len(bad)} unreadable queue line(s) moved to {quarantine}")
+                except OSError as e:
+                    print(f"[QUEUE WARNING] {len(bad)} unreadable queue line(s) skipped; could not keep them: {e}")
 
-    def _save(self) -> None:
+    def _save(self) -> bool:
+        """Writes the whole queue durably. Returns False (and sets last_save_error) when it could not."""
         with self._lock:
+            tmp_path: Optional[str] = None
             try:
                 self.queue_file.parent.mkdir(parents=True, exist_ok=True)
-            except OSError:
-                pass
-            tmp_path = self.queue_file.with_suffix(".tmp")
-            try:
-                with open(tmp_path, "w", encoding="utf-8") as f:
+                fd, tmp_path = tempfile.mkstemp(prefix=self.queue_file.name + ".", dir=self.queue_file.parent)
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
                     for item in self._items.values():
                         f.write(json.dumps(item.to_dict(), ensure_ascii=False) + "\n")
+                    f.flush()
+                    os.fsync(f.fileno())
                 os.replace(tmp_path, self.queue_file)
+                tmp_path = None
+                fsync_dir(self.queue_file.parent)
             except Exception as e:
-                print(f"[QUEUE ERROR] Failed to save offline queue to {self.queue_file}: {e}")
-                try:
-                    tmp_path.unlink()
-                except OSError:
-                    pass
+                if self.last_save_error is None:
+                    print(f"[QUEUE ERROR] Failed to save offline queue to {self.queue_file}: {e}")
+                self.last_save_error = f"{type(e).__name__}: {e}"
+                if tmp_path:
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+                return False
+            if self.last_save_error is not None:
+                print(f"[QUEUE] Offline queue saved again to {self.queue_file}")
+            self.last_save_error = None
+            return True
 
     # ------------------------------------------------------------------ writes
 
@@ -190,27 +237,37 @@ class PersistentAlertQueue:
             event.last_delivery_attempt = _utc(current_time)
             event.delivery_error = error
 
-            if len(self._items) >= self.max_size:
-                self._prune_excess()
+            if len(self._items) >= self.max_size and not self._prune_excess(item):
+                print(f"[QUEUE WARNING] Queue full ({self.max_size}) of higher-level alerts: not queuing {key}")
+                item.status = event.delivery_status = DELIVERY_FAILED
+                item.error = "queue full of higher-level alerts"
+                return item
             self._items[key] = item
             self._save()
             return item
 
-    def _prune_excess(self) -> None:
-        """Frees one slot: finished items first, then the oldest delivery of the lowest level."""
+    def _prune_excess(self, incoming: QueueItem) -> bool:
+        """
+        Frees one slot for `incoming`: finished items first, then the oldest undelivered item of the lowest level,
+        but never one of a higher level than `incoming`. False when no slot may be freed.
+        """
         with self._lock:
             for k in [k for k, it in self._items.items() if it.status not in ACTIVE]:
                 del self._items[k]
                 if len(self._items) < self.max_size:
-                    return
+                    return True
+
+            def level(it: QueueItem) -> int:
+                return LEVEL_PRIORITY.get(it.event.alert_level or "", 0)
+
             overflow = len(self._items) - self.max_size + 1
-            victims = sorted(
-                self._items.items(),
-                key=lambda kv: (LEVEL_PRIORITY.get(kv[1].event.alert_level or "", 0), kv[1].enqueued_at),
-            )[:overflow]
+            victims = sorted(self._items.items(), key=lambda kv: (level(kv[1]), kv[1].enqueued_at))[:overflow]
+            if any(level(it) > level(incoming) for _, it in victims):
+                return False
             for k, it in victims:
                 print(f"[QUEUE WARNING] Queue full ({self.max_size}): dropping undelivered {it.channel} alert {k}")
                 del self._items[k]
+            return True
 
     def mark_sent(self, key: str, now: Optional[float] = None) -> None:
         current_time = time.time() if now is None else now

@@ -82,12 +82,27 @@ def test_approach_trend_from_image_distance(alerts, monkeypatch):  # noqa: F811
     p = make_pipeline(FakeModel(), sim_mode=False)
     trends = []
     for bottom in (100, 160, 220, 280, 340):  # walking down the frame toward the village
-        track = SimpleNamespace(bbox=(200, bottom - 80, 300, bottom))
+        track = SimpleNamespace(track_id=1, bbox=(200, bottom - 80, 300, bottom))
         trends.append(p._locate_in_image([track], (480, 640, 3))[2])
     assert trends[0] == "UNKNOWN" and trends[-1] == "APPROACHING"
     for _ in range(config.TREND_WINDOW_SIZE):  # standing still (box jitter of 2 px) for a full window
-        trend = p._locate_in_image([SimpleNamespace(bbox=(200, 262, 300, 342))], (480, 640, 3))[2]
+        trend = p._locate_in_image([SimpleNamespace(track_id=1, bbox=(200, 262, 300, 342))], (480, 640, 3))[2]
     assert trend == "STABLE"
+
+
+def test_trend_is_per_elephant_not_faked_by_a_second_one(alerts, monkeypatch):  # noqa: F811
+    """Two elephants standing still at different spots: neither approaches, whichever is nearest."""
+    monkeypatch.setattr(config, "IMAGE_ZONES", [VILLAGE])
+    p = make_pipeline(FakeModel(), sim_mode=False)
+    far = SimpleNamespace(track_id=1, bbox=(100, 20, 200, 100))
+    near = SimpleNamespace(track_id=2, bbox=(400, 200, 500, 280))
+    trends = [p._locate_in_image([far] if i < 3 else [far, near], (480, 640, 3))[2] for i in range(8)]
+    # One shared tracker saw the nearest distance jump when elephant 2 appeared and called it APPROACHING.
+    assert "APPROACHING" not in trends
+    p._locate_in_image([near], (480, 640, 3))
+    p.tracker.tracks.clear()
+    p._locate_in_image([near], (480, 640, 3))
+    assert set(p.image_trends) == {2}  # elephant 1's trend dropped once its track is gone
 
 
 def test_unmeasured_distance_is_not_logged_as_infinity():

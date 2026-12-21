@@ -328,8 +328,11 @@ class RiskEngine:
         single_frame_risk_cap: str = RISK_MEDIUM,
         critical_requires_persistence: bool = True,
         herd_enabled: bool = True,
-        herd_threshold: int = 3,
+        herd_threshold: int = 4,
         movement_enabled: bool = True,
+        persistence_strong_frames: int = 10,
+        duration_elevated_seconds: float = 10.0,
+        duration_critical_seconds: float = 30.0,
         # Maximum contribution per factor
         max_zone_points: int = 40,
         max_proximity_points: int = 25,
@@ -354,6 +357,9 @@ class RiskEngine:
         self.herd_enabled = bool(herd_enabled)
         self.herd_threshold = max(2, int(herd_threshold))
         self.movement_enabled = bool(movement_enabled)
+        self.persistence_strong_frames = max(1, int(persistence_strong_frames))
+        self.duration_elevated_seconds = float(duration_elevated_seconds)
+        self.duration_critical_seconds = max(self.duration_elevated_seconds, float(duration_critical_seconds))
 
         # Factor point limits
         self.max_zone_points = int(max_zone_points)
@@ -499,7 +505,7 @@ class RiskEngine:
         if not self.herd_enabled:
             group_pts = min(2, self.max_group_points) if group >= 1 else 0
             group_reason = f"Group size: {group} elephant(s) (herd scoring disabled)."
-        elif group >= 4:
+        elif group >= self.herd_threshold:
             group_pts = min(10, self.max_group_points)
             group_reason = f"Group size: Large herd detected ({group} elephants tracked simultaneously)."
         elif group >= 2:
@@ -538,7 +544,7 @@ class RiskEngine:
         # 6. Temporal Persistence (Max: 20 points, Optional)
         # ---------------------------------------------------------------------
         if persistence is not None:
-            if persistence >= 10:
+            if persistence >= self.persistence_strong_frames:
                 persist_pts = min(15, self.max_persistence_points)
                 persist_reason = f"Persistence: Strong temporal persistence across {persistence} consecutive frames."
             elif persistence >= self.confirmation_frames:
@@ -566,10 +572,10 @@ class RiskEngine:
         if (
             zone_clean in (ZONE_TYPE_PROTECTED, ZONE_TYPE_WARNING, "PROTECTED", "WARNING") or dist <= 500.0
         ) and dur > 0:
-            if dur >= 30.0:
+            if dur >= self.duration_critical_seconds:
                 dur_pts = min(10, self.max_duration_points)
                 dur_reason = f"Duration: Prolonged dwell time ({dur:.1f}s) within elevated risk zone."
-            elif dur >= 10.0:
+            elif dur >= self.duration_elevated_seconds:
                 dur_pts = min(5, self.max_duration_points)
                 dur_reason = f"Duration: Sustained dwell time ({dur:.1f}s) in monitored corridor."
             else:

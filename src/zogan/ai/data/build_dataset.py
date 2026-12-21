@@ -235,16 +235,18 @@ def write_outputs(spec: dict, out_dir: Path, rows: List[dict]) -> dict:
     data["names"] = data_yaml_names()
     (out_dir / "data.yaml").write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
-    # Per-domain test slices: model.val(data="data_test_night_ir.yaml", split="test").
-    # Separate YAMLs because Ultralytics only resolves the standard split keys relative to the file.
-    by_domain = defaultdict(list)
-    for r in rows:
-        if r["split"] == "test":
-            by_domain[r["domain"]].append(f"./{r['file']}")
-    for domain, files in sorted(by_domain.items()):
-        (out_dir / f"test_{domain}.txt").write_text("\n".join(files) + "\n", encoding="utf-8")
-        slice_yaml = dict(data, test=f"test_{domain}.txt")
-        (out_dir / f"data_test_{domain}.yaml").write_text(yaml.safe_dump(slice_yaml, sort_keys=False), encoding="utf-8")
+    # Per-domain slices of val (for `zogan promote`) and test (final check): model.val(data="data_test_night_ir.yaml",
+    # split="test"). Separate YAMLs because Ultralytics only resolves the standard split keys relative to the file.
+    for split in ("val", "test"):
+        by_domain = defaultdict(list)
+        for r in rows:
+            if r["split"] == split:
+                by_domain[r["domain"]].append(f"./{r['file']}")
+        for domain, files in sorted(by_domain.items()):
+            (out_dir / f"{split}_{domain}.txt").write_text("\n".join(files) + "\n", encoding="utf-8")
+            slice_yaml = dict(data, **{split: f"{split}_{domain}.txt"})
+            text = yaml.safe_dump(slice_yaml, sort_keys=False)
+            (out_dir / f"data_{split}_{domain}.yaml").write_text(text, encoding="utf-8")
 
     stats = {}
     for split in SPLITS:

@@ -1,5 +1,6 @@
 """Promotion rule: a candidate model replaces the active one only if it is no worse on every test slice."""
 
+import pytest
 import cv2
 import numpy as np
 import yaml
@@ -33,16 +34,19 @@ def test_candidate_must_be_no_worse_everywhere_and_better_somewhere():
     assert promote.decide([])[0] is False
 
 
-def _dataset(tmp_path, name, n_elephants):
+def _dataset(tmp_path, name, n_elephants, splits=("val",)):
     """One-image YOLO dataset with n elephant boxes side by side (class 1, as in African Wildlife)."""
     root = tmp_path / name
-    (root / "images" / "test").mkdir(parents=True)
-    (root / "labels" / "test").mkdir(parents=True)
-    cv2.imwrite(str(root / "images" / "test" / "a.jpg"), np.zeros((100, 400, 3), np.uint8))
-    lines = [f"1 {0.125 + 0.25 * i} 0.5 0.2 0.8" for i in range(n_elephants)]
-    (root / "labels" / "test" / "a.txt").write_text("\n".join(lines), encoding="utf-8")
+    cfg = {"names": {0: "zebra", 1: "elephant"}}
+    for split in splits:
+        (root / "images" / split).mkdir(parents=True)
+        (root / "labels" / split).mkdir(parents=True)
+        cv2.imwrite(str(root / "images" / split / "a.jpg"), np.zeros((100, 400, 3), np.uint8))
+        lines = [f"1 {0.125 + 0.25 * i} 0.5 0.2 0.8" for i in range(n_elephants)]
+        (root / "labels" / split / "a.txt").write_text("\n".join(lines), encoding="utf-8")
+        cfg[split] = f"images/{split}"
     data = root / "data.yaml"
-    data.write_text(yaml.safe_dump({"test": "images/test", "names": {0: "zebra", 1: "elephant"}}), encoding="utf-8")
+    data.write_text(yaml.safe_dump(cfg), encoding="utf-8")
     return data
 
 
@@ -88,3 +92,16 @@ def test_main_refuses_a_worse_candidate_and_changes_nothing(tmp_path, monkeypatc
     assert device.read_text(encoding="utf-8") == ""
     assert report.is_file()
     assert config.CUSTOM_MODEL_PATH == "models/elephant_v2/best.pt"
+
+
+def test_candidates_are_chosen_on_val_and_test_is_kept_for_the_final_check(tmp_path, monkeypatch):
+    candidate = tmp_path / "cand.pt"
+    candidate.write_bytes(b"candidate weights")
+    monkeypatch.setattr(promote, "detector_predict", lambda w: lambda img: _boxes(2 if w == str(candidate) else 1))
+    val_only = _dataset(tmp_path, "val_only", 2)
+    test_only = _dataset(tmp_path, "test_only", 2, splits=("test",))
+
+    assert promote.main(["--candidate", str(candidate), "--test", str(val_only)]) == 0
+    with pytest.raises(ValueError, match="no 'val' split"):  # the default never reads test
+        promote.main(["--candidate", str(candidate), "--test", str(test_only)])
+    assert promote.main(["--candidate", str(candidate), "--test", str(test_only), "--split", "test"]) == 0

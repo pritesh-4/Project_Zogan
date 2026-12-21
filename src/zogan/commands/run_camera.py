@@ -6,20 +6,21 @@
 Resolves the model and video source, then runs `ai.pipeline.Pipeline`.
 
 Usage:
-    zogan run                           # Live webcam (default)
+    zogan run                           # CAMERA_SOURCE, else webcam CAMERA_INDEX; needs IMAGE_ZONES (zogan zones)
     zogan run --source elephant.mp4     # Video file replay
     zogan run --headless                # No display window (edge devices)
     zogan run --pretrained              # Pretrained baseline
     zogan run --model path/to/model.pt  # Custom weights
-    zogan run --sim-lat 20.1205 --sim-lon 85.1205
+    zogan run --simulate                # Demo: simulated elephant GPS instead of drawn zones
+    zogan run --simulate --sim-lat 20.1205 --sim-lon 85.1205
 
 Per-device settings: see config/device.example.yaml.
 
 Controls:
     Press 'Q' or 'q' to exit safely.
 
-⚠️ GPS coordinates are SIMULATED unless real hardware is connected.
-   Camera GPS ≠ Elephant GPS. Risk scores are rule-based prototypes.
+⚠️ Risk needs zones drawn on the camera image (IMAGE_ZONES). Simulated elephant GPS is for demos only
+   (--simulate) and is never used unless asked for. Risk scores are a rule-based index, not probabilities.
 =============================================================================
 """
 
@@ -31,7 +32,14 @@ from pathlib import Path
 from zogan import config
 from zogan.ai.detector import load_model
 from zogan.ai.model_manager import check_model_pin, file_sha256, resolve_model_path
-from zogan.ai.pipeline import Pipeline, SimulatedElephantCoordinates, build_health_monitor, is_stream_url, trigger_alert
+from zogan.ai.pipeline import (
+    Pipeline,
+    SimulatedElephantCoordinates,
+    build_health_monitor,
+    is_stream_url,
+    redact_url,
+    trigger_alert,
+)
 from zogan.ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud
 from zogan.ai.risk_engine import RISK_CRITICAL, RISK_HIGH, RISK_LOW, RISK_MEDIUM
 from zogan.monitoring import SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY
@@ -94,7 +102,7 @@ def main(
     tracker_config=None,
     no_show=False,
     max_frames=None,
-    sim_mode=True,
+    sim_mode=None,
     sim_lat=None,
     sim_lon=None,
     min_alert_risk=None,
@@ -104,6 +112,7 @@ def main(
     conf_thresh = config.CONFIDENCE_THRESHOLD if conf_thresh is None else conf_thresh
     movement_threshold = config.MOVEMENT_THRESHOLD_PIXELS if movement_threshold is None else movement_threshold
     tracker_config = config.TRACKER_CONFIG if tracker_config is None else tracker_config
+    sim_mode = config.DEFAULT_SIMULATION_MODE if sim_mode is None else sim_mode
 
     health = build_health_monitor()
 
@@ -149,11 +158,20 @@ def main(
         return False
 
     # 3. Resolve input source
-    input_source = source if source is not None else camera_idx
+    input_source = source if source is not None else (config.CAMERA_SOURCE or camera_idx)
     if isinstance(input_source, str) and input_source.isdigit():
         input_source = int(input_source)
+    is_file = isinstance(input_source, str) and not is_stream_url(input_source)
+    if not config.IMAGE_ZONES and not sim_mode and not is_file:
+        # Fail closed: a live camera without zones would confirm elephants but could never score risk or alert.
+        _print_error_box(
+            "ERROR: No zones are drawn for this camera, so Zogan cannot judge risk or send alerts.",
+            "Draw them on the camera image:   zogan zones --source <camera>",
+            "Demo with simulated elephant GPS instead (never for a real site):   zogan run --simulate",
+        )
+        return False
     if is_stream_url(input_source):
-        source_desc = f"Network Stream: {input_source}"
+        source_desc = f"Network Stream: {redact_url(input_source)}"
     elif isinstance(input_source, str):
         if not Path(input_source).is_file():
             print(f"\nERROR: Video source file not found: {input_source!r}")
@@ -179,7 +197,9 @@ def main(
     if config.IMAGE_ZONES:
         print(f"Geofencing Mode:      IMAGE ZONES ({len(config.IMAGE_ZONES)} drawn on this camera's view)")
     else:
-        print(f"Geofencing Mode:      {'SOFTWARE SIMULATION' if sim_mode else 'DISABLED'}")
+        print(
+            f"Geofencing Mode:      {'SIMULATED ELEPHANT GPS (demo only)' if sim_mode else 'NONE: detection only, no risk or alerts'}"
+        )
     if sim_mode and not config.IMAGE_ZONES:
         print(f"Sim Camera GPS:       ({config.CAMERA_LATITUDE:.6f}, {config.CAMERA_LONGITUDE:.6f})")
     print(f"Required Detections:  {config.REQUIRED_DETECTIONS} frames")
@@ -240,7 +260,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--no-show", "--headless", dest="no_show", action="store_true", help="Run without a display window"
     )
-    parser.add_argument("--no-sim", action="store_true", help="Disable simulated GPS coordinates")
+    parser.add_argument(
+        "--simulate", action="store_true", help="Demo only: score risk from simulated elephant GPS (no zones needed)"
+    )
+    parser.add_argument("--no-sim", action="store_true", help=argparse.SUPPRESS)  # old flag: simulation is now off
     parser.add_argument("--sim-lat", type=float, default=None, help="Simulated elephant latitude")
     parser.add_argument("--sim-lon", type=float, default=None, help="Simulated elephant longitude")
     parser.add_argument(
@@ -263,7 +286,7 @@ if __name__ == "__main__":
         tracker_config=args.tracker,
         no_show=args.no_show,
         max_frames=args.max_frames,
-        sim_mode=not args.no_sim,
+        sim_mode=True if args.simulate else (False if args.no_sim else None),
         sim_lat=args.sim_lat,
         sim_lon=args.sim_lon,
         min_alert_risk=args.min_risk,

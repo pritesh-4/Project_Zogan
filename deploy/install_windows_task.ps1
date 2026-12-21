@@ -4,16 +4,17 @@
 
 .EXAMPLE
   # In an Administrator PowerShell, from the project folder:
-  .\deploy\install_windows_task.ps1 -Source "rtsp://user:pass@192.168.1.20/stream"
-  .\deploy\install_windows_task.ps1 -Source 0 -DryRun      # show what would be registered
+  .\deploy\install_windows_task.ps1                  # camera from CAMERA_SOURCE in config\device.yaml
+  .\deploy\install_windows_task.ps1 -Source 0 -DryRun      # a webcam; show what would be registered
   .\deploy\install_windows_task.ps1 -Uninstall
 
 .NOTES
-  Output goes to logs\service.log. The task runs as the current user whether or not anyone is logged in.
+  A camera URL with a password goes in config\device.yaml (CAMERA_SOURCE), never in -Source: task arguments
+  are readable by other users and tools. Output goes to logs\service.log. The task runs as the current user whether or not anyone is logged in.
   Also set the PC to never sleep when plugged in (Settings > System > Power), or detection stops.
 #>
 param(
-    [string]$Source = "0",
+    [string]$Source = "",
     [string]$TaskName = "ProjectZogan",
     [switch]$Uninstall,
     [switch]$DryRun
@@ -29,6 +30,10 @@ if ($Uninstall) {
     Write-Output "Removed scheduled task '$TaskName'."
     return
 }
+if ($Source -match "://[^/]*@") {
+    throw "-Source contains a password. Put the URL in config\device.yaml as CAMERA_SOURCE and run without -Source."
+}
+$SourceArg = if ($Source) { " --source '$Source'" } else { "" }
 if (-not (Test-Path $Python)) { throw "No virtual environment at $Python. Create it first (README, Quick start)." }
 
 # The loop restarts the camera program after any exit: a crash, a lost camera or a clean stop.
@@ -36,7 +41,7 @@ if (-not (Test-Path $Python)) { throw "No virtual environment at $Python. Create
 # shortcut: rotates only between runs, so one run lasting months still grows the log; move output into Python logging if that happens.
 $Loop = "Set-Location '$Root'; New-Item -ItemType Directory -Force logs | Out-Null; " +
         "while (`$true) { if ((Test-Path '$Log') -and (Get-Item '$Log').Length -gt 10MB) { Move-Item -Force '$Log' '$Log.1' }; " +
-        "& '$Python' -m zogan run --headless --source '$Source' *>> '$Log'; Start-Sleep 10 }"
+        "& '$Python' -m zogan run --headless$SourceArg *>> '$Log'; Start-Sleep 10 }"
 $Action = New-ScheduledTaskAction -Execute "powershell.exe" -WorkingDirectory $Root `
     -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `"$Loop`""
 $Trigger = New-ScheduledTaskTrigger -AtStartup

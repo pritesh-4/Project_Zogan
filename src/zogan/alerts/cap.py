@@ -4,7 +4,7 @@ aggregators take in. Used by the webhook channel (src/zogan/alerts/channels.py) 
 
 Mapping:
   ALERT                    msgType Alert, responseType Avoid
-  UPDATE / REMINDER / ESC  msgType Update, references the incident's first message when this process sent it
+  UPDATE / REMINDER / ESC  msgType Update, references the incident's first message (kept in CAP_REFERENCES_FILE)
   ALL_CLEAR                msgType Update, responseType AllClear, urgency Past
   SYSTEM                   status System (device health, not an elephant)
   simulated location       status Exercise, so a demo never reads as a real alert
@@ -13,9 +13,12 @@ Certainty is "Likely": a confirmed detection is still a model's judgement, not a
 The area has a <circle> only when CAP_AREA_CIRCLE is set, so demo coordinates never go out.
 """
 
+import json
+import os
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
-from typing import Dict, Tuple
+from pathlib import Path
+from typing import Dict, Optional, Tuple
 
 from zogan import config
 from zogan.alerts.messages import KIND_ALERT, KIND_ALL_CLEAR, KIND_REPORT, KIND_SYSTEM, render_long, title
@@ -25,9 +28,35 @@ NAMESPACE = "urn:oasis:names:tc:emergency:cap:1.2"
 URGENCY = {"CRITICAL": "Immediate", "HIGH": "Immediate", "MEDIUM": "Expected", "LOW": "Future"}
 SEVERITY = {"CRITICAL": "Severe", "HIGH": "Moderate", "MEDIUM": "Minor", "LOW": "Minor"}
 
-# incident_id -> (identifier, sent) of the incident's first message, for <references> in later updates.
-# shortcut: in memory, so updates after a restart carry no <references>; persist it if a receiver needs them.
-_first_message: Dict[str, Tuple[str, str]] = {}
+MAX_REFERENCES = 500  # incidents remembered; older ones are long closed
+
+
+def _load_references() -> Dict[str, list]:
+    try:
+        return json.loads(Path(config.CAP_REFERENCES_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def first_message(incident_id: str) -> Optional[Tuple[str, str]]:
+    """(identifier, sent) of the incident's first CAP message, for <references> in later updates."""
+    ref = _load_references().get(incident_id)
+    return (ref[0], ref[1]) if ref else None
+
+
+def remember_first_message(incident_id: str, identifier: str, sent: str) -> None:
+    """Saved through a temp file and rename, so a restart mid-write never loses the earlier references."""
+    refs = _load_references()
+    refs[incident_id] = [identifier, sent]
+    refs = dict(list(refs.items())[-MAX_REFERENCES:])
+    path = Path(config.CAP_REFERENCES_FILE)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(refs), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as e:
+        print(f"[CAP WARNING] Could not save the incident reference ({e}); later updates will lack <references>")
 
 
 def cap_time(timestamp: str) -> str:
@@ -60,7 +89,7 @@ def render_cap(event: AlertEvent) -> bytes:
     add(root, "sent", sent)
     status = "System" if kind == KIND_SYSTEM else "Exercise" if event.simulation_mode else "Actual"
     add(root, "status", status)
-    first = _first_message.get(event.incident_id) if event.incident_id else None
+    first = first_message(event.incident_id) if event.incident_id else None
     add(root, "msgType", "Alert" if kind in (KIND_ALERT, KIND_SYSTEM) or not first else "Update")
     add(root, "scope", "Public")
     if first and kind not in (KIND_ALERT, KIND_SYSTEM):
@@ -68,7 +97,7 @@ def render_cap(event: AlertEvent) -> bytes:
     if event.incident_id:
         add(root, "incidents", event.incident_id)
     if kind == KIND_ALERT and event.incident_id:
-        _first_message[event.incident_id] = (event.event_id, sent)
+        remember_first_message(event.incident_id, event.event_id, sent)
 
     info = ET.SubElement(root, "info")
     add(info, "language", "en-IN")

@@ -22,7 +22,9 @@ Saving also stores the frame as the camera's **reference view** (`config/referen
 monitor compares the live view against it: fog and blur are judged against this scene's own clear picture, and if
 the camera gets knocked off its aim you are told that the drawn zones no longer match.
 
-Without drawn zones, Zogan runs in **simulation mode** (fake elephant GPS, for demos). Simulate risk scenarios without a camera:
+Without drawn zones, `zogan run` on a live camera refuses to start, and a video file runs with detection only.
+**Simulation mode** (fake elephant GPS, for demos) is only ever on when you ask for it: `zogan run --simulate`.
+Simulate risk scenarios without a camera:
 
 ```bash
 zogan simulate

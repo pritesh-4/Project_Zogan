@@ -1,6 +1,7 @@
 # Project Zogan as a systemd service (Raspberry Pi, Jetson, any Linux box). Starts on boot, restarts after a
 # crash or a lost camera, and is restarted by the watchdog if the video loop freezes. Steps: README, "Run it
-# all the time". Edit the three lines marked EDIT, then:
+# all the time". Edit the lines marked EDIT, set the camera in config/device.yaml (CAMERA_SOURCE, with zones
+# drawn by `zogan zones`) and keep that file private (chmod 600), then:
 #   sudo cp deploy/zogan.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now zogan
 #   journalctl -u zogan -f          # live log
@@ -19,8 +20,9 @@ NotifyAccess=main
 User=zogan
 # EDIT: where the project is
 WorkingDirectory=/opt/zogan
-# EDIT: the camera (index, RTSP URL or video file). Credentials in the URL stay on this device.
-ExecStart=/opt/zogan/venv/bin/zogan run --headless --source rtsp://user:pass@192.168.1.20/stream
+# The camera comes from CAMERA_SOURCE in config/device.yaml, so a stream password is not in this unit file or the
+# process list. (A camera without a password can also be given here: --source 0.)
+ExecStart=/opt/zogan/venv/bin/zogan run --headless
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=10

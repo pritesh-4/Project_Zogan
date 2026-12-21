@@ -48,7 +48,6 @@ def hook(monkeypatch):
     monkeypatch.setattr(config, "WEBHOOK_URL", "https://hooks.example/zogan")
     monkeypatch.setattr(config, "SITE_NAME", "Test village")
     monkeypatch.setattr(config, "CAP_AREA_CIRCLE", "")
-    cap._first_message.clear()
     return fake
 
 
@@ -104,6 +103,17 @@ def test_cap_update_references_the_first_alert_and_all_clear(hook, monkeypatch):
     assert root.findtext("cap:msgType", namespaces=NS) == "Update"
     assert root.findtext("cap:info/cap:responseType", namespaces=NS) == "AllClear"
     assert root.findtext("cap:info/cap:urgency", namespaces=NS) == "Past"
+
+
+def test_cap_update_after_a_restart_still_references_the_first_alert(hook, monkeypatch):
+    import importlib
+
+    monkeypatch.setattr(config, "WEBHOOK_FORMAT", "cap")
+    channels.send_webhook(_event())
+    importlib.reload(cap)  # a new process: nothing in memory, only the references file
+    channels.send_webhook(_event(kind="UPDATE", event_id="zogan-2"))
+    root = ET.fromstring(hook.requests[-1].data)
+    assert root.findtext("cap:references", namespaces=NS).endswith(",zogan-1,2026-12-15T09:00:05+00:00")
 
 
 def test_simulated_location_is_an_exercise(hook, monkeypatch):

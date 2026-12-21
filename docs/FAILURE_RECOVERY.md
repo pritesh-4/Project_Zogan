@@ -69,7 +69,10 @@ The offline queue (`alerts.queue.PersistentAlertQueue`) manages deferred deliver
 
 - **Disk Persistence**: Stored as JSON Lines in `logs/delivery_queue.jsonl`.
 - **Process Restart Survival**: Survives process crashes and restarts. When Zogan starts up, any pending items are restored into memory.
-- **Thread Safety**: Synchronized using a reentrant lock (`threading.RLock`) with atomic temporary file swapping (`.tmp` -> `os.replace`).
+- **Power-cut safe writes**: every change is written to a unique temp file, fsynced, then swapped in with `os.replace` (and the folder fsynced on Linux), under a reentrant lock. The file on disk is always one whole version. `logs/alerts.jsonl` is fsynced after every line too.
+- **Failed saves are visible**: if the queue cannot be written (disk full, read-only card) the deliveries stay in memory and are still retried, and alert delivery health turns DEGRADED with "Offline queue not saved to disk" until a save works again.
+- **Corrupt lines are kept**: lines that cannot be read at startup are moved to `logs/delivery_queue.jsonl.corrupt` with a warning, never silently dropped.
+- **Why JSON Lines and not SQLite**: one process writes the queue, it holds at most `ALERT_QUEUE_MAX_SIZE` small items, and each write replaces the whole file atomically; SQLite would add a dependency and WAL tuning for no extra safety at this size.
 - **One item per delivery**:
   - Items are keyed by `alerts.models.delivery_key`: the event id, plus the message kind and sequence for incident messages, plus the channel and recipient when not Telegram.
   - An incident's ALERT and its later UPDATE (HIGH → CRITICAL) are separate items, so an escalation is never swallowed while the first alert waits in the queue.
@@ -78,7 +81,7 @@ The offline queue (`alerts.queue.PersistentAlertQueue`) manages deferred deliver
   - Queue files written before channels existed load as Telegram items.
 - **Bounded Capacity**:
   - `ALERT_QUEUE_MAX_SIZE` (default: 1000) is enforced by pruning finished (`SENT`/`FAILED`) items first.
-  - Only then is an undelivered alert dropped: the oldest of the lowest level, with a warning in the log.
+  - Only then is an undelivered alert dropped: the oldest of the lowest level, with a warning in the log. A new alert never pushes out one of a higher level: if the queue is full of more urgent alerts, the new one is not queued (marked `FAILED`) instead.
 - **Severity order**: When the link returns, CRITICAL deliveries go out before HIGH ones.
 
 ---

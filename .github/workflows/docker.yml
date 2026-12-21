@@ -12,18 +12,28 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Native runners for both targets: arm64 is the Raspberry Pi / Jetson image, smoke-tested on real arm64 (no QEMU).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      - name: Build (amd64)
+      - name: Build (${{ matrix.arch }})
         uses: docker/build-push-action@v7
         with:
           context: .
+          platforms: linux/${{ matrix.arch }}
           load: true
           tags: zogan:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - name: Smoke test
         run: |
           docker run --rm zogan:ci health

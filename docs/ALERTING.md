@@ -194,7 +194,7 @@ Every routed message can be POSTed to one URL, for a dashboard, an EarthRanger-s
 
 How Zogan maps to CAP:
 - **ALERT** is `msgType Alert` with `responseType Avoid`. Urgency and severity follow the level: CRITICAL is Immediate/Severe, HIGH Immediate/Moderate, MEDIUM Expected/Minor.
-- **UPDATE, REMINDER and ESCALATION** are `msgType Update`. They carry `<references>` to the incident's first alert when this run of Zogan sent it (the link is kept in memory, so it is lost on restart).
+- **UPDATE, REMINDER and ESCALATION** are `msgType Update`. They carry `<references>` to the incident's first alert, kept in `CAP_REFERENCES_FILE` (`logs/cap_references.json`) so the link survives a restart.
 - **ALL CLEAR** is `msgType Update` with `responseType AllClear` and urgency Past.
 - **SYSTEM** (camera health) is `status System`. Runs on simulated elephant GPS send `status Exercise`, so a demo never reads as a real alert.
 - **Certainty** is always `Likely`: a confirmed detection is still a model's judgement, not a sighting by a person.

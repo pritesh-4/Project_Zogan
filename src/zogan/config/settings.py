@@ -109,6 +109,8 @@ WEBHOOK_URL: str = ""
 WEBHOOK_FORMAT: str = "json"
 CAP_SENDER: str = ""
 CAP_AREA_CIRCLE: str = ""
+# Each incident's first CAP message, so UPDATE / ALL CLEAR messages sent after a restart still carry <references>.
+CAP_REFERENCES_FILE: str = os.path.join("logs", "cap_references.json")
 
 # Exotel SMS and voice calls (India). Credentials in .env (EXOTEL_SID, EXOTEL_API_KEY, EXOTEL_API_TOKEN).
 # SMS needs TRAI DLT registration: ALERT_SMS_TEMPLATE must match the approved template text exactly, with
@@ -155,6 +157,10 @@ ALERT_BANNER_DURATION_SECONDS: float = 4.0
 # =============================================================================
 # Default webcam index (0 is usually the built-in or primary USB camera)
 CAMERA_INDEX: int = 0
+# Camera source when `zogan run` has no --source: a webcam index ("0") or a stream URL. Put an RTSP URL with a
+# password here (device.yaml, readable only by the Zogan user) rather than on the command line, where it shows up in
+# process lists, the systemd unit and the Windows task. Logs always show it with the password removed.
+CAMERA_SOURCE: str = ""
 
 # =============================================================================
 # 🎯 TRACKING CONFIGURATION
@@ -177,8 +183,9 @@ CAMERA_LATITUDE: float = 20.123456
 CAMERA_LONGITUDE: float = 85.123456
 CAMERA_HEADING_DEGREES: float = 0.0  # North (for future orientation modeling)
 
-# System Geolocation Mode: True = software simulation of elephant coordinates
-DEFAULT_SIMULATION_MODE: bool = True
+# Simulated elephant GPS (demo only), used when no IMAGE_ZONES are drawn. Off: a real camera must never score risk
+# from invented positions. `zogan run --simulate` turns it on for one run.
+DEFAULT_SIMULATION_MODE: bool = False
 
 # =============================================================================
 # 🖼️ IMAGE-SPACE ZONES (real geometry; replaces simulated GPS when set)
@@ -243,7 +250,7 @@ DURATION_CRITICAL_SECONDS: float = 30.0  # Sustained dwell time threshold
 
 # Herd Configuration
 HERD_ENABLED: bool = True
-HERD_THRESHOLD: int = 3  # Count of elephants considered a herd elevation
+HERD_THRESHOLD: int = 4  # Elephants tracked together that score as a large herd (2 or more score as a group)
 
 # Movement Trend Configuration
 MOVEMENT_RISK_ENABLED: bool = True

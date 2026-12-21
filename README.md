@@ -76,7 +76,8 @@ pip install -e ".[dev]"
 zogan health                                  # checks Python, OpenCV, model, config, Telegram
 zogan detect tests/fixtures/elephant.jpg      # one image
 zogan run --source my_video.mp4               # the full pipeline on a video (Q quits)
-zogan run --source rtsp://user:pass@192.168.1.20/stream --headless
+zogan run --simulate --source my_video.mp4    # demo risk scoring from simulated elephant GPS
+zogan zones --source 0 && zogan run --headless   # a real camera: draw its zones first
 ```
 
 Without Telegram set up, alerts still go to `logs/alerts.jsonl` (`zogan history` to browse them).
@@ -125,7 +126,7 @@ on night, thermal, Asian elephants or field camera footage**: that is the next m
 | Part | Status |
 |:--|:--|
 | Detection and tracking | ✅ **Real.** YOLO and ByteTrack on real video frames |
-| Zone of each elephant | ✅ **Real** when zones are drawn for the camera; simulated otherwise |
+| Zone of each elephant | ✅ **Real** when zones are drawn for the camera; simulated only with `--simulate` |
 | Distance in metres | ❌ **Not measured.** One camera can't measure distance without ground calibration; shown as "not measured", never invented |
 | Elephant GPS | ❌ **Simulated**, demo mode only. A camera cannot know an elephant's coordinates |
 | Risk score | ⚠️ **Rule-based heuristic** (zone, approach, group size, persistence), not a validated model of elephant behaviour |

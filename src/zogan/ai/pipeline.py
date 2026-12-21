@@ -15,9 +15,11 @@ only the CLI that resolves the model and source and builds a Pipeline.
 
 import math
 import random
+import re
 import time
+import urllib.parse
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional, Union
+from typing import Any, Callable, Dict, Optional, Union
 
 import cv2
 
@@ -37,6 +39,7 @@ from zogan.ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud, dr
 from zogan.ai.risk_engine import (
     RISK_CRITICAL,
     RISK_HIGH,
+    TREND_APPROACHING,
     TREND_UNKNOWN,
     AlertPolicy,
     EventLifecycleManager,
@@ -124,13 +127,22 @@ def trigger_alert(
 
         def _record(result):
             if health_monitor and result:
-                # Unconfigured channels are not failures; only deliveries left queued are.
+                # Unconfigured channels are not failures; only deliveries left queued are, or a queue not on disk.
                 ok = result.get("delivery_status") not in (DELIVERY_PENDING, DELIVERY_FAILED)
+                ok = ok and not result.get("queue_error")
                 health_monitor.record_delivery_result(
                     success=ok,
                     error=None
                     if ok
-                    else (result.get("telegram_error") or f"Delivery queued: {result.get('channels')}"),
+                    else (
+                        (
+                            f"Offline queue not saved to disk: {result['queue_error']}"
+                            if result.get("queue_error")
+                            else ""
+                        )
+                        or result.get("telegram_error")
+                        or f"Delivery queued: {result.get('channels')}"
+                    ),
                     pending_count=result.get("pending_count", get_alert_queue().pending_count),
                 )
 
@@ -197,6 +209,25 @@ def is_stream_url(source) -> bool:
     return isinstance(source, str) and "://" in source
 
 
+_SECRET_PARAM = re.compile(r"pass|pwd|token|key|auth|secret|user", re.IGNORECASE)
+
+
+def redact_url(url: str) -> str:
+    """A stream URL safe to log: user:password@ and secret-looking query values replaced by ***."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        netloc = parts.netloc
+        if "@" in netloc:
+            netloc = "***@" + netloc.rsplit("@", 1)[1]
+        query = "&".join(
+            f"{k}=***" if _SECRET_PARAM.search(k) else f"{k}={v}"
+            for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+        )
+        return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+    except ValueError:
+        return "<stream URL hidden>"  # unparsable: show nothing rather than a possible password
+
+
 def build_health_monitor() -> SystemHealthMonitor:
     return SystemHealthMonitor(
         fps_minimum=config.HEALTH_FPS_MINIMUM_HEALTHY,
@@ -230,7 +261,7 @@ class Pipeline:
         movement_threshold: float,
         tracker_config: str,
         show: bool = True,
-        sim_mode: bool = True,
+        sim_mode: bool = False,
         sim_lat: Optional[float] = None,
         sim_lon: Optional[float] = None,
         min_alert_risk: Optional[str] = None,
@@ -281,6 +312,9 @@ class Pipeline:
             critical_requires_persistence=config.CRITICAL_REQUIRES_PERSISTENCE,
             herd_enabled=config.HERD_ENABLED,
             herd_threshold=config.HERD_THRESHOLD,
+            persistence_strong_frames=config.PERSISTENCE_STRONG_FRAMES,
+            duration_elevated_seconds=config.DURATION_ELEVATED_SECONDS,
+            duration_critical_seconds=config.DURATION_CRITICAL_SECONDS,
             movement_enabled=config.MOVEMENT_RISK_ENABLED,
             max_zone_points=config.MAX_ZONE_POINTS,
             max_proximity_points=config.MAX_PROXIMITY_POINTS,
@@ -311,10 +345,9 @@ class Pipeline:
         self.sim_coords = SimulatedElephantCoordinates(base_lat, base_lon)
         # Real geometry: zones drawn on this camera's image. When set, they replace the simulated GPS.
         self.image_zones = load_image_zones(config.IMAGE_ZONES)
-        self.image_trend = MovementTrendTracker(
-            window_size=config.TREND_WINDOW_SIZE,
-            stability_threshold_meters=config.IMAGE_TREND_STABILITY_FRACTION,  # unit-agnostic: diagonal fraction
-        )
+        # One approach trend per elephant (track ID), so a different elephant becoming the nearest one cannot fake a
+        # trend.
+        self.image_trends: Dict[int, MovementTrendTracker] = {}
         self.clips = (
             EventClipRecorder(
                 config.EVENT_CLIP_DIR,
@@ -584,7 +617,13 @@ class Pipeline:
 
     def _on_delivery_stats(self, stats) -> None:
         """Delivery worker retry pass -> alert delivery health."""
-        if stats.get("attempted", 0) > 0:
+        if stats.get("queue_error"):
+            self.health.record_delivery_result(
+                success=False,
+                error=f"Offline queue not saved to disk: {stats['queue_error']}",
+                pending_count=stats.get("pending_remaining", 0),
+            )
+        elif stats.get("attempted", 0) > 0:
             self.health.record_delivery_result(
                 success=(stats.get("sent", 0) > 0),
                 error=None if stats.get("failed", 0) == 0 else "Retry attempt failed",
@@ -713,7 +752,7 @@ class Pipeline:
 
         if not found:
             self.current_risk_assessment = None
-            self.image_trend.clear()
+            self.image_trends.clear()
             self._update_event_cleared(now)
             return
 
@@ -779,10 +818,27 @@ class Pipeline:
         feet = [foot_point(t.bbox, w, h) for t in tracks]
         found = {classify(p, self.image_zones) for p in feet}
         zone = next((z for z in ZONE_PRIORITY_ORDER if z in found), ZONE_TYPE_OUTSIDE)
-        # shortcut: one trend for the elephant nearest the VILLAGE zone, not one per track; per-track trends come
-        # with roadmap Track I (trajectory-aware risk).
-        image_dist = min(distance_to_protected(p, self.image_zones, w, h) for p in feet)
-        trend = TREND_UNKNOWN if math.isinf(image_dist) else self.image_trend.add_observation(image_dist)
+        nearest, trend = math.inf, TREND_UNKNOWN
+        trends = []
+        for track, foot in zip(tracks, feet):
+            d = distance_to_protected(foot, self.image_zones, w, h)
+            if math.isinf(d):
+                continue
+            tracker = self.image_trends.get(track.track_id)
+            if tracker is None:
+                tracker = self.image_trends[track.track_id] = MovementTrendTracker(
+                    window_size=config.TREND_WINDOW_SIZE,
+                    stability_threshold_meters=config.IMAGE_TREND_STABILITY_FRACTION,  # unit-agnostic: diagonal share
+                )
+            own = tracker.add_observation(d)
+            trends.append(own)
+            if d < nearest:
+                nearest, trend = d, own
+        if TREND_APPROACHING in trends:
+            trend = TREND_APPROACHING  # any elephant walking towards the village counts, not only the nearest
+        live = set(self.tracker.tracks) | {t.track_id for t in tracks}
+        for tid in [t for t in self.image_trends if t not in live]:
+            del self.image_trends[tid]  # track expired
         return zone, float("inf"), trend, place_name(feet, self.image_zones)
 
     def _update_event_cleared(self, now: float) -> None:

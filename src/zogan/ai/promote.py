@@ -1,11 +1,14 @@
 """
-Promotion rule: a candidate model replaces the active one only if it wins on the fixed test sets, slice by slice.
+Promotion rule: a candidate model replaces the active one only if it wins on fixed held-out sets, slice by slice.
 
     zogan promote --candidate models/elephant_v3/best.pt --test path/to/data.yaml [--test negatives.yaml]
     zogan promote --candidate runs/detect/zogan_v3/weights/best.pt --dataset datasets/built/zogan_v3 --apply
+    zogan promote --candidate ... --dataset datasets/built/zogan_v3 --split test     # once, before a release
 
-Each --test YAML's test split is one slice; --dataset adds every slice of a build_dataset.py dataset (all, plus
-one per domain). Both models are counted like the model cards: an elephant is found when a prediction at
+Candidates are compared on the val split (--split, default val): trying candidate after candidate against the test
+split would slowly fit the choice to it, and then it no longer measures anything. Run --split test once on the
+candidate you intend to release, as the final check. Each --test YAML's split is one slice; --dataset adds every
+slice of a build_dataset.py dataset (all, plus one per domain). Both models are counted like the model cards: an elephant is found when a prediction at
 >= CONFIDENCE_THRESHOLD overlaps it with IoU >= 0.5; unmatched predictions are false elephant boxes.
 
 The candidate passes only if, on every slice, it finds at least as many elephants and gives no more false boxes,
@@ -32,11 +35,11 @@ from zogan.ai.weather_benchmark import detector_predict, load_split, match, read
 from zogan.config.device import DEFAULT_PATH, ENV_VAR, write_settings
 
 
-def compare(slices: Dict[str, Path], active: Callable, candidate: Callable) -> List[Dict]:
+def compare(slices: Dict[str, Path], active: Callable, candidate: Callable, split: str = "val") -> List[Dict]:
     """Per slice: elephants in the labels, and found / false boxes for each model."""
     rows = []
     for name, data in slices.items():
-        images, class_id = load_split(str(data), "test")
+        images, class_id = load_split(str(data), split)
         r: Dict[str, Any] = {"slice": name, "images": 0, "elephants": 0, "active": {"found": 0, "false": 0}}
         r["candidate"] = {"found": 0, "false": 0}
         for img_path in images:
@@ -91,7 +94,13 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Promote a candidate model only if it wins on every test slice.")
     parser.add_argument("--candidate", required=True, help="Candidate weights")
     parser.add_argument("--active", default=None, help="Model to beat (default: the configured active model)")
-    parser.add_argument("--test", action="append", default=[], help="Dataset YAML; its test split is one slice")
+    parser.add_argument("--test", action="append", default=[], help="Dataset YAML; its --split split is one slice")
+    parser.add_argument(
+        "--split",
+        choices=("val", "test"),
+        default="val",
+        help="val to choose between candidates (default); test once, as the final check before a release",
+    )
     parser.add_argument("--dataset", type=Path, default=None, help="Folder built by build_dataset.py")
     parser.add_argument("--apply", action="store_true", help="Write a passing candidate to the device config")
     parser.add_argument("--json", type=Path, default=None, help="Also write the comparison to this file")
@@ -99,7 +108,7 @@ def main(argv=None) -> int:
 
     slices: Dict[str, Path] = {t: Path(t) for t in args.test}
     if args.dataset:
-        slices.update({f"dataset:{k}": v for k, v in slice_yamls(args.dataset).items()})
+        slices.update({f"dataset:{k}": v for k, v in slice_yamls(args.dataset, args.split).items()})
     if not slices:
         parser.error("give at least one --test YAML or --dataset")
 
@@ -111,12 +120,15 @@ def main(argv=None) -> int:
         print(f"Candidate not found: {args.candidate}")
         return 2
 
-    rows = compare(slices, detector_predict(str(active)), detector_predict(args.candidate))
+    rows = compare(slices, detector_predict(str(active)), detector_predict(args.candidate), args.split)
     ok, reasons = decide(rows)
-    print(f"Active: {active}\nCandidate: {args.candidate}\nThreshold: {config.CONFIDENCE_THRESHOLD:.2f}\n")
+    print(
+        f"Active: {active}\nCandidate: {args.candidate}\nThreshold: {config.CONFIDENCE_THRESHOLD:.2f}\nSplit: {args.split}\n"
+    )
     print(format_table(rows))
     if args.json:
-        report = {"active": str(active), "candidate": args.candidate, "passes": ok, "reasons": reasons, "rows": rows}
+        report = {"active": str(active), "candidate": args.candidate, "split": args.split, "passes": ok}
+        report.update(reasons=reasons, rows=rows)
         args.json.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     if not ok:

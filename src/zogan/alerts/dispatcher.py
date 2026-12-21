@@ -230,6 +230,8 @@ def _execute_remote_attempt(
                 else:
                     result["enqueued"] = True
                 result["pending_count"] = active_queue.pending_count
+                if not active_queue.persisted:
+                    result["queue_error"] = active_queue.last_save_error
 
     result["channels"] = channels
     for status in (DELIVERY_FAILED, DELIVERY_PENDING, DELIVERY_SENT):
@@ -540,6 +542,9 @@ class DeliveryWorker:
         try:
             if config.OFFLINE_QUEUE_ENABLED:
                 stats = process_delivery_queue(queue=self.queue, now=current, verbose=True)
+                active = self.queue if self.queue is not None else get_alert_queue()
+                if not active.persisted:
+                    stats["queue_error"] = active.last_save_error
                 if self.on_stats:
                     self.on_stats(stats)
         except Exception as e:

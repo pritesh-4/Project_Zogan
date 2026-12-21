@@ -22,7 +22,10 @@ All defaults live in `src/zogan/config/settings.py`. Override them per device in
 | `MOTION_GATE_ENABLED` | false | Skip the detector on still frames to save power (`MOTION_GATE_*` tune it) |
 | `MOVEMENT_THRESHOLD_BOX_FRACTION` | 0.1 | Moving = centre moved more than this share of the box height (floor: `MOVEMENT_THRESHOLD_PIXELS`, 4 px) |
 | `DEVICE_ID`, `SITE_NAME` | | Shown in every message |
-| `CAMERA_INDEX` | 0 | Webcam when `zogan run` has no `--source` |
+| `CAMERA_SOURCE` | empty | Camera when `zogan run` has no `--source`: an RTSP URL (keep its password here, not on the command line) or an index |
+| `CAMERA_INDEX` | 0 | Webcam when there is no `--source` and no `CAMERA_SOURCE` |
+| `DEFAULT_SIMULATION_MODE` | false | Simulated elephant GPS when no zones are drawn; demos only (`zogan run --simulate` for one run) |
+| `HERD_THRESHOLD` | 4 | Elephants together that score as a large herd; `PERSISTENCE_STRONG_FRAMES` (10), `DURATION_ELEVATED_SECONDS` (10) and `DURATION_CRITICAL_SECONDS` (30) set the other risk cut-offs |
 | `CAMERA_MAX_RECONNECT_ATTEMPTS` | 0 | 0 = reconnect a dead live camera forever (waits 1 s doubling to `CAMERA_RECONNECT_MAX_DELAY_SECONDS`, 60 s) |
 | `CAMERA_LATEST_FRAME_ONLY` | true | Live sources always process the newest frame |
 | `LOCAL_ALARM_COMMAND` | empty | Siren / light / relay command at the site |

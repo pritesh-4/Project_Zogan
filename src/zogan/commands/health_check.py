@@ -139,7 +139,7 @@ def check_zones() -> str:
         return f"OK ({len(config.IMAGE_ZONES)} drawn on the camera image)"
     if config.DEFAULT_SIMULATION_MODE:
         return "SIMULATION (no zones drawn: demo GPS only; draw them with `zogan zones`)"
-    return "DISABLED (no zones and no simulation: no risk or alerts)"
+    return "DISABLED (no zones drawn: no risk or alerts, and `zogan run` on a camera will not start; run `zogan zones`)"
 
 
 def check_channels() -> str:

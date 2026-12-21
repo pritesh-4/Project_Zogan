@@ -10,7 +10,9 @@
 # ALERT_QUEUE_FILE directly rather than only LOG_DIR.
 # =============================================================================
 
-# Camera (zogan run --source overrides it; use an RTSP URL there for IP cameras)
+# Camera (zogan run --source overrides it). Put an IP camera's RTSP URL, password included, here rather than on
+# the command line, and keep this file private (chmod 600).
+# CAMERA_SOURCE: "rtsp://user:pass@192.168.1.20/stream"
 CAMERA_INDEX: 0
 # CAMERA_MAX_RECONNECT_ATTEMPTS: 0           # 0 = reconnect a dead live camera for as long as it takes
 

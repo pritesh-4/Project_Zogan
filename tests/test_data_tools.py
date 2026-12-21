@@ -194,11 +194,12 @@ def test_build_dataset_remaps_classes_groups_frames_and_validates(tmp_path):
     assert json.loads((out / "metadata.json").read_text())["sources"][0]["license"] == "AGPL-3.0"
     data = yaml.safe_load((out / "data.yaml").read_text())
     assert data["nc"] == 1 and data["names"] == {0: "elephant"} and "path" not in data
-    slices = sorted(out.glob("test_*.txt"))
-    assert slices, "expected at least one per-domain test slice"
-    for txt in slices:
-        domain = txt.stem[len("test_") :]
-        assert yaml.safe_load((out / f"data_test_{domain}.yaml").read_text())["test"] == txt.name
+    for split in ("val", "test"):  # val slices for `zogan promote`, test slices for the final check
+        slices = sorted(out.glob(f"{split}_*.txt"))
+        assert slices, f"expected at least one per-domain {split} slice"
+        for txt in slices:
+            domain = txt.stem[len(split) + 1 :]
+            assert yaml.safe_load((out / f"data_{split}_{domain}.yaml").read_text())[split] == txt.name
 
     assert DatasetValidator(out / "data.yaml").run() is True
 

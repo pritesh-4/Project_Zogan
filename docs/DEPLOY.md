@@ -6,8 +6,12 @@ The bot and the detection run together in one program on the device next to the 
 
 Install Zogan into a virtual environment in the project folder first (`python -m venv venv && venv/bin/pip install -e .`), so `venv/bin/zogan` exists.
 
-1. Edit the three `EDIT` lines in [`deploy/zogan.service`](../deploy/zogan.service): user, project folder, camera.
-2. Install and start it:
+1. Draw the zones (`zogan zones --source <camera>`) and put the camera in `config/device.yaml`:
+   `CAMERA_SOURCE: "rtsp://user:pass@192.168.1.20/stream"`. Keep the password there and not on a command line, which
+   other users can read in the process list; make the file private with `chmod 600 config/device.yaml`.
+   Without zones, `zogan run` on a live camera stops with an error rather than run with no risk scoring.
+2. Edit the two `EDIT` lines in [`deploy/zogan.service`](../deploy/zogan.service): user and project folder.
+3. Install and start it:
    ```bash
    sudo cp deploy/zogan.service /etc/systemd/system/
    sudo systemctl daemon-reload
@@ -24,10 +28,12 @@ Install Zogan into `venv` in the project folder first (`.\venv\Scripts\python.ex
 In an **Administrator** PowerShell, from the project folder:
 
 ```powershell
-.\deploy\install_windows_task.ps1 -Source "rtsp://user:pass@192.168.1.20/stream"   # or -Source 0 for a webcam
+.\deploy\install_windows_task.ps1        # camera from CAMERA_SOURCE in config\device.yaml; -Source 0 for a webcam
 Start-ScheduledTask ProjectZogan          # start now instead of at the next boot
 .\deploy\install_windows_task.ps1 -Uninstall
 ```
+
+A `-Source` with a password in it is refused: task arguments are readable by other programs.
 
 It starts at boot (no login needed), restarts 10 s after any exit, and logs to `logs\service.log` (over 10 MB it moves to `service.log.1` at the next restart). Add `-DryRun` to see what would be registered. Set the laptop to **never sleep when plugged in**, or detection stops.
 
@@ -41,7 +47,7 @@ docker logs -f zogan
 ```
 
 The image runs `zogan run --headless` as a non-root user with CPU-only PyTorch. For an IP camera leave out
-`--device` and end the command with `run --headless --source rtsp://...`. If the camera gives "permission denied",
+`--device` and set `CAMERA_SOURCE` in the mounted `config/device.yaml`, so the password is not in `docker ps`. If the camera gives "permission denied",
 add `--group-add $(getent group video | cut -d: -f3)`. `--restart unless-stopped` brings it back after a crash or a
 reboot; the systemd watchdog does not apply inside a container, so prefer the systemd setup above on a Pi that runs
 nothing else. Secrets stay in `.env`, never in the image.

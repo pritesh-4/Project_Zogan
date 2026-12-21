@@ -55,6 +55,7 @@ def alerts(monkeypatch, tmp_path):
 def make_pipeline(model, camera=None, source="clip.mp4", **kwargs):
     camera = camera or FakeCamera()
     kwargs.setdefault("show", False)
+    kwargs.setdefault("sim_mode", True)  # most tests score risk from simulated GPS; the default is off
     return Pipeline(
         model,
         "fake-model",
@@ -278,3 +279,39 @@ def test_confidence_banner_rounds_percentage(capsys, monkeypatch):
     monkeypatch.setattr(rc, "Pipeline", lambda *a, **k: type("P", (), {"run": lambda self: True})())
     assert rc.main(source="tests/fixtures/elephant.jpg", conf_thresh=0.29, no_show=True) is True
     assert "Confidence Threshold: 29%" in capsys.readouterr().out
+
+
+def test_live_camera_without_zones_refuses_to_start(capsys, monkeypatch):
+    import zogan.commands.run_camera as rc
+
+    monkeypatch.setattr(config, "IMAGE_ZONES", [])
+    monkeypatch.setattr(rc, "Pipeline", lambda *a, **k: pytest.fail("must not start"))
+    assert rc.main(source="rtsp://cam/stream", no_show=True) is False
+    assert "No zones are drawn" in capsys.readouterr().out
+
+
+def test_simulation_is_opt_in(capsys, monkeypatch):
+    import zogan.commands.run_camera as rc
+
+    built = {}
+    monkeypatch.setattr(config, "IMAGE_ZONES", [])
+    monkeypatch.setattr(rc, "Pipeline", lambda *a, **k: built.update(k) or type("P", (), {"run": lambda s: True})())
+    assert rc.main(source="rtsp://cam/stream", no_show=True, sim_mode=True) is True
+    assert built["sim_mode"] is True
+    assert rc.main(source="tests/fixtures/elephant.jpg", no_show=True) is True  # a file is a demo: allowed
+    assert built["sim_mode"] is False
+
+
+def test_stream_password_never_printed(capsys, monkeypatch):
+    import zogan.commands.run_camera as rc
+    from zogan.ai.pipeline import redact_url
+
+    assert redact_url("rtsp://admin:s3cret@10.0.0.5:554/live?channel=1&password=x") == (
+        "rtsp://***@10.0.0.5:554/live?channel=1&password=***"
+    )
+    built = {}
+    monkeypatch.setattr(config, "CAMERA_SOURCE", "rtsp://admin:s3cret@10.0.0.5/live")
+    monkeypatch.setattr(rc, "Pipeline", lambda *a, **k: built.update(src=a) or type("P", (), {"run": lambda s: True})())
+    assert rc.main(no_show=True, sim_mode=True) is True
+    assert "s3cret" not in capsys.readouterr().out and "s3cret" not in built["src"][3]  # source_desc
+    assert built["src"][2] == "rtsp://admin:s3cret@10.0.0.5/live"  # the camera itself still gets the real URL

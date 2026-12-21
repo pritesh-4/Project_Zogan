@@ -30,7 +30,24 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 - CI: mypy type check (clean, `[tool.mypy]` in `pyproject.toml`), a 75 % coverage gate (now 78.7 %), CodeQL
   security scanning and Dependabot for pip, GitHub Actions and the Docker base image.
 
+- `CAMERA_SOURCE` setting: the camera when `zogan run` has no `--source`. An RTSP password goes in
+  `config/device.yaml`, not on a command line where other users can read it.
+- Docker CI builds and smoke-tests the arm64 image too, on a native arm64 runner.
+- `build_dataset` writes per-domain val slices (`data_val_<domain>.yaml`) as well as test slices.
+
 ### Changed
+- **Simulation is opt-in.** `zogan run` no longer falls back to simulated elephant GPS when no zones are drawn: a
+  live camera without zones stops with an error saying to run `zogan zones`, and a video file runs detection only.
+  `zogan run --simulate` (or `DEFAULT_SIMULATION_MODE: true`) turns the demo on; `--no-sim` is accepted and ignored.
+- Stream URLs are logged without their password (`rtsp://***@host/...`). The systemd unit and the Windows task no
+  longer take the camera URL on the command line; the Windows installer refuses a `-Source` with a password.
+- `zogan promote` compares candidates on the val split (`--split`, default `val`); run `--split test` once on the
+  model you mean to release, so the test set stays an independent final check.
+- Image-zone approach trend is tracked per elephant: a second elephant appearing nearer the village no longer reads
+  as the first one approaching.
+- `HERD_THRESHOLD` (now 4, the value the code used), `PERSISTENCE_STRONG_FRAMES`, `DURATION_ELEVATED_SECONDS` and
+  `DURATION_CRITICAL_SECONDS` now change the risk score; they were defined but the cut-offs were hard-coded.
+- CAP `<references>` to an incident's first alert are kept in `logs/cap_references.json` and survive a restart.
 - Movement direction threshold scales with distance: a track is moving when its centre moved more than
   `MOVEMENT_THRESHOLD_BOX_FRACTION` (10 %) of its box height, with `MOVEMENT_THRESHOLD_PIXELS` (now 4 px, was 10)
   as a floor against jitter. A near elephant no longer reads as moving from box jitter, and a far one walking no
@@ -39,6 +56,10 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   still match.
 
 ### Fixed
+- Offline alert queue: saves go through a unique temp file with fsync (a power cut can no longer leave a torn
+  file); a failed save keeps the deliveries in memory and marks alert delivery health DEGRADED instead of only
+  printing; unreadable lines are moved to `delivery_queue.jsonl.corrupt`; a full queue never drops an alert to make
+  room for a lower-level one. `logs/alerts.jsonl` is fsynced after each line.
 - An event clip no longer fails as a whole when one buffered frame cannot be decoded; that frame is skipped.
 - `IoUTracker` (ONNX backend) shadowed its IoU helper inside `update`; one IoU function (`detector.iou`) now
   serves the tracker, the weather benchmark and uncertain frames.

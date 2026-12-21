@@ -34,7 +34,7 @@ Zogan has two spatial modes, and the risk engine takes the same inputs from both
 |:---|:---|:---|
 | Zone | The polygon (VILLAGE / BUFFER / FOREST, drawn with `zogan zones`) that contains the bottom-centre of the elephant's box, the most severe one if several | Haversine circles around a simulated elephant position |
 | Distance to protected zone | `inf`, shown as "not measured": a single camera cannot measure metres without ground calibration (roadmap Track B) | Simulated metres |
-| Approach trend | From the image distance to the VILLAGE polygon (a fraction of the frame diagonal), for the elephant nearest it | From the simulated distance |
+| Approach trend | From the image distance to the VILLAGE polygon (a fraction of the frame diagonal), tracked per elephant: APPROACHING if any elephant approaches, else the trend of the one nearest the village | From the simulated distance |
 | Place name | The zone's local name ("school path"), shown in alerts | none |
 
 With neither, detection and clips still run but risk and alerts are skipped (`zogan health` shows "Zones: DISABLED").
@@ -78,10 +78,10 @@ $$\text{Threat Score} = \min\left(100, \max\left(0, \sum \text{Factor Points}\ri
 | **Zone Severity** | `VILLAGE`, `BUFFER`, `FOREST`, `OUTSIDE` | **40** | `PROTECTED/VILLAGE` (+40), `WARNING/BUFFER` (+20), `MONITORING/FOREST` (+5), `OUTSIDE` (0). |
 | **Proximity Distance** | Distance to protected boundary ($d$) | **25** | $d \le 0$m (+25), $d \le 200$m (+20), $d \le 500$m (+15), $d \le 1000$m (+5), $d > 1000$m (0). |
 | **Approach Trend** | Distance delta trend | **20** | `APPROACHING` (+20), `STABLE` or `UNKNOWN` (+5), `RECEDING` (0). |
-| **Temporal Persistence** | Consecutive detection frames | **20** | $\ge 10$ frames (+15), $\ge 5$ frames (+10), $\ge 3$ frames (+5), $< 3$ frames (0). |
-| **Herd / Group Size** | Simultaneously tracked elephants | **10** | $\ge 4$ elephants (+10), $\ge 2$ elephants (+5), 1 elephant (+2), 0 (0). |
+| **Temporal Persistence** | Consecutive detection frames | **20** | $\ge$ `PERSISTENCE_STRONG_FRAMES` (10) frames (+15), $\ge 5$ frames (+10), $\ge 3$ frames (+5), $< 3$ frames (0). |
+| **Herd / Group Size** | Simultaneously tracked elephants | **10** | $\ge$ `HERD_THRESHOLD` (4) elephants (+10), $\ge 2$ elephants (+5), 1 elephant (+2), 0 (0). |
 | **Detection Confidence** | Model sustained confidence ($c$) | **10** | $c \ge 0.90$ (+10), $c \ge 0.80$ (+7), $c \ge 0.70$ (+5), $c < 0.70$ (0). |
-| **Dwell Duration** | Elapsed time in elevated risk area | **10** | $\ge 30.0$s dwell (+10), $\ge 10.0$s dwell (+5), $< 10.0$s (0). |
+| **Dwell Duration** | Elapsed time in elevated risk area | **10** | $\ge$ `DURATION_CRITICAL_SECONDS` (30 s) dwell (+10), $\ge$ `DURATION_ELEVATED_SECONDS` (10 s) dwell (+5), less (0). |
 | **Incident History** | Recent alert events in area | **5** | $\ge 3$ recent events (+5), $\ge 1$ recent event (+2), 0 (0). |
 
 ---

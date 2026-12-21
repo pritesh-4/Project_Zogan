@@ -90,6 +90,7 @@ class AlertEventLogger:
         with open(self.log_file, "a", encoding="utf-8") as f:
             f.write(line + "\n")
             f.flush()
+            os.fsync(f.fileno())  # the local record must survive a power cut right after the alert
 
         return event_dict
 

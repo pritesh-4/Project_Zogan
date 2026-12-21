@@ -607,3 +607,25 @@ if __name__ == "__main__":  # running the file directly runs every test in it, t
     import pytest
 
     raise SystemExit(pytest.main([__file__, "-v"]))
+
+
+def test_herd_persistence_and_duration_settings_change_scoring():
+    """Each setting moves its cut-off; before they were stored but the cut-offs were hard-coded."""
+    from zogan.ai.risk_engine import RiskEngine
+
+    def points(engine, **kw):
+        args = dict(zone="PROTECTED", distance_to_protected=0.0, trend="STABLE", group_size=1, confidence=0.9)
+        args.update(kw)
+        return engine.evaluate(**args).contributing_factors
+
+    default, tuned = (
+        RiskEngine(),
+        RiskEngine(
+            herd_threshold=3, persistence_strong_frames=6, duration_elevated_seconds=5.0, duration_critical_seconds=8.0
+        ),
+    )
+    assert points(default, group_size=3)["group_points"] == 5 and points(tuned, group_size=3)["group_points"] == 10
+    assert points(default, persistence_frames=7)["persistence_points"] == 10
+    assert points(tuned, persistence_frames=7)["persistence_points"] == 15
+    assert points(default, duration_seconds=9.0).get("duration_points", 0) == 0
+    assert points(tuned, duration_seconds=9.0)["duration_points"] == 10
