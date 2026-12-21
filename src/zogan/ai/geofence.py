@@ -136,6 +136,7 @@ class GeoZone:
         Determines whether the given coordinate point falls inside this zone.
         """
         if self.geometry_type == "circle":
+            assert self.center is not None  # validated in __init__
             dist = calculate_distance(lat, lon, self.center[0], self.center[1])
             return dist <= self.radius_meters
 
@@ -167,6 +168,7 @@ class GeoZone:
             return 0.0
 
         if self.geometry_type == "circle":
+            assert self.center is not None
             dist_to_center = calculate_distance(lat, lon, self.center[0], self.center[1])
             return max(0.0, dist_to_center - self.radius_meters)
 

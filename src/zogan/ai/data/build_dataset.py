@@ -75,7 +75,7 @@ def read_source_names(root: Path) -> List[str]:
                 return [names[k] for k in sorted(names, key=int)]
             if isinstance(names, list):
                 return names
-    found = {}
+    found: Dict[tuple, Path] = {}
     for candidate in sorted(root.rglob("classes.txt")):
         names = [line.strip() for line in candidate.read_text(encoding="utf-8").splitlines() if line.strip()]
         found.setdefault(tuple(names), candidate)

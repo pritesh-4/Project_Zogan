@@ -20,7 +20,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple
 
 import cv2
 
@@ -37,7 +37,7 @@ def compare(slices: Dict[str, Path], active: Callable, candidate: Callable) -> L
     rows = []
     for name, data in slices.items():
         images, class_id = load_split(str(data), "test")
-        r = {"slice": name, "images": 0, "elephants": 0, "active": {"found": 0, "false": 0}}
+        r: Dict[str, Any] = {"slice": name, "images": 0, "elephants": 0, "active": {"found": 0, "false": 0}}
         r["candidate"] = {"found": 0, "false": 0}
         for img_path in images:
             img = cv2.imread(str(img_path))

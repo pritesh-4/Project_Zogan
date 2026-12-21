@@ -17,7 +17,7 @@ import logging
 import time
 from collections import deque
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 import cv2
 
@@ -43,9 +43,9 @@ class EventClipRecorder:
         self.max_seconds = max_seconds
         self.max_bytes = int(max_disk_mb * 1024 * 1024)
         self.jpeg_quality = jpeg_quality
-        self._buffer = deque()  # (timestamp, jpeg bytes)
-        self._writer = None
-        self._size = None  # (w, h) of the open clip
+        self._buffer: deque = deque()  # (timestamp, jpeg bytes)
+        self._writer: Optional[cv2.VideoWriter] = None
+        self._size: Optional[Tuple[int, int]] = None  # (w, h) of the open clip
         self._paths: Optional[dict] = None
         self._started_at = 0.0
         self._stop_at = 0.0
@@ -88,12 +88,15 @@ class EventClipRecorder:
         try:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             self._enforce_quota()
-            frames = [cv2.imdecode(jpeg, cv2.IMREAD_COLOR) for _, jpeg in self._buffer]
+            frames = [f for f in (cv2.imdecode(jpeg, cv2.IMREAD_COLOR) for _, jpeg in self._buffer) if f is not None]
+            if not frames:
+                raise OSError("buffered frames could not be decoded")
             h, w = frames[-1].shape[:2]
             stem = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + f"-{int(now * 1000) % 1000:03d}"
             clip = self.out_dir / f"{stem}{CLIP_SUFFIX}"
             thumb = self.out_dir / f"{stem}{THUMB_SUFFIX}"
-            writer = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"mp4v"), self._buffer_fps(), (w, h))
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")  # type: ignore[attr-defined]  # missing from the cv2 stubs
+            writer = cv2.VideoWriter(str(clip), fourcc, self._buffer_fps(), (w, h))
             if not writer.isOpened():
                 raise OSError(f"could not open video writer for {clip}")
             for f in frames:

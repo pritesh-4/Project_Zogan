@@ -17,6 +17,7 @@ Usage:
 =============================================================================
 """
 
+from typing import Optional
 import sys
 import argparse
 from pathlib import Path
@@ -36,7 +37,7 @@ DEFAULT_WEIGHTS_CANDIDATES = [
 ]
 
 
-def resolve_model_weights(requested_weights: str = None) -> Path:
+def resolve_model_weights(requested_weights: Optional[str] = None) -> Path:
     """Finds available custom model weights or raises a clear error."""
     if requested_weights:
         p = Path(requested_weights)
@@ -57,9 +58,9 @@ def resolve_model_weights(requested_weights: str = None) -> Path:
 
 def predict_image(
     image_path_str: str,
-    weights_path_str: str = None,
+    weights_path_str: Optional[str] = None,
     conf_threshold: float = 0.50,
-    save_path_str: str = None,
+    save_path_str: Optional[str] = None,
     show_window: bool = True,
 ) -> bool:
     """Runs inference on a single image and prints detection summary."""

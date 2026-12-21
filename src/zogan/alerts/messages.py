@@ -89,7 +89,7 @@ def delay_note(data: Dict[str, Any], now: Optional[float] = None) -> Optional[st
 
 
 def title(event: Union[AlertEvent, Dict[str, Any]]) -> str:
-    return TITLES.get(_data(event).get("kind"), DEFAULT_TITLE)
+    return TITLES.get(_data(event).get("kind") or "", DEFAULT_TITLE)
 
 
 def render_long(event: Union[AlertEvent, Dict[str, Any]], now: Optional[float] = None) -> str:
@@ -100,7 +100,7 @@ def render_long(event: Union[AlertEvent, Dict[str, Any]], now: Optional[float] =
     note = delay_note(data, now)
     if note:
         blocks.append(note)
-    blocks.append(TITLES.get(kind, DEFAULT_TITLE))
+    blocks.append(TITLES.get(kind or "", DEFAULT_TITLE))
 
     place = []
     if config.SITE_NAME:

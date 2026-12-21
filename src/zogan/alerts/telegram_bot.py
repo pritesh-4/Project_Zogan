@@ -525,7 +525,7 @@ class TelegramBot:
     def cmd_clip(self, chat_id: str, ctx: Optional[Dict[str, Any]] = None) -> None:
         rec = latest_sighting()
         clip = rec.get("clip_path") if rec else None
-        if not clip or not Path(clip).is_file():
+        if rec is None or not clip or not Path(clip).is_file():
             self._reply(chat_id, "No clip available for the latest alert (clips are deleted past the disk limit).")
             return
         if Path(clip).stat().st_size > VIDEO_LIMIT_BYTES:

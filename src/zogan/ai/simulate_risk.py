@@ -13,6 +13,7 @@ Usage:
 =============================================================================
 """
 
+from typing import Optional
 import sys
 import argparse
 
@@ -41,7 +42,7 @@ def run_simulation(
     group_size: int = 1,
     confidence: float = 0.95,
     log_events: bool = False,
-    log_file: str = None,
+    log_file: Optional[str] = None,
 ):
     print("=" * 75)
     print("🐘 PROJECT ZOGAN — GEOFENCING & RISK SIMULATION (PHASE 5)")

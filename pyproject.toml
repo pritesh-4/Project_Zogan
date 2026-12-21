@@ -86,3 +86,22 @@ python_functions = ["test_*"]
 filterwarnings = [
     "ignore::DeprecationWarning",
 ]
+
+[tool.mypy]
+python_version = "3.10"
+platform = "linux"  # CI and field devices; systemd notify uses AF_UNIX
+files = ["src/zogan"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+# Ultralytics' return types (Results | Tensor) are wider than what predict() returns: treat it as untyped.
+module = ["ultralytics", "ultralytics.*"]
+follow_imports = "skip"
+
+[tool.coverage.run]
+source = ["zogan"]
+
+[tool.coverage.report]
+skip_covered = true

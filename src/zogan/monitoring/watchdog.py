@@ -54,6 +54,7 @@ class SystemdNotifier:
 
     def _send_datagram(self, state: str) -> None:
         addr = self.address
+        assert addr is not None  # only sent when enabled
         if addr.startswith("@"):  # abstract namespace socket
             addr = "\0" + addr[1:]
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:

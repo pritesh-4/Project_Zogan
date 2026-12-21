@@ -18,6 +18,7 @@ Draw the zones where elephants would stand: the pipeline uses the bottom-centre
 of each elephant's box. Saving rewrites the YAML file, so comments in it are lost.
 """
 
+from typing import Any, Dict
 import argparse
 import sys
 from pathlib import Path
@@ -48,7 +49,7 @@ def save_zones(path: Path, entries: list, frame=None) -> None:
     the visibility monitor compares live frames against it and reports MOVED when the zones no longer line up.
     """
     load_image_zones(entries)  # raises on anything the pipeline would reject
-    updates = {"IMAGE_ZONES": entries}
+    updates: Dict[str, Any] = {"IMAGE_ZONES": entries}
     if frame is not None:
         ref = Path(path).parent / f"reference_{config.DEVICE_ID}.jpg"
         ref.parent.mkdir(parents=True, exist_ok=True)

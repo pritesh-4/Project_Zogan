@@ -322,7 +322,7 @@ def draw_zones(frame, zones) -> None:
         pts = np.array(zone.pixels(w, h), dtype=np.int32).reshape((-1, 1, 2))
         color = ZONE_COLORS.get(zone.zone_type, (200, 200, 200))
         cv2.polylines(frame, [pts], isClosed=True, color=color, thickness=2, lineType=cv2.LINE_AA)
-        x, y = pts[:, 0, 0].min(), pts[:, 0, 1].max()
+        x, y = int(np.min(pts[:, 0, 0])), int(np.max(pts[:, 0, 1]))
         cv2.putText(frame, f"{zone.zone_type}: {zone.name}", (int(x) + 6, int(y) - 8), 0, 0.5, color, 1, cv2.LINE_AA)
 
 

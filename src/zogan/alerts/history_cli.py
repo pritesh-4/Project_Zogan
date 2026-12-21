@@ -13,6 +13,7 @@ Usage:
 =============================================================================
 """
 
+from typing import Optional
 import argparse
 import sys
 
@@ -27,7 +28,7 @@ from zogan.alerts.history import count_alerts, load_alerts
 DEFAULT_LOG_FILE = config.ALERT_LOG_FILE
 
 
-def display_history(log_file: str = DEFAULT_LOG_FILE, limit: int = 10, risk_level: str = None) -> None:
+def display_history(log_file: str = DEFAULT_LOG_FILE, limit: int = 10, risk_level: Optional[str] = None) -> None:
     """
     Displays stored alert incidents in a clean, human-readable terminal format.
     """

@@ -50,7 +50,8 @@ def http_request(
     except urllib.error.HTTPError as e:
         retry_after = None
         try:
-            retry_after = float(e.headers.get("Retry-After")) if e.headers and e.headers.get("Retry-After") else None
+            header = e.headers.get("Retry-After") if e.headers else None
+            retry_after = float(header) if header else None
         except ValueError:
             pass
         detail = ""
@@ -94,8 +95,8 @@ def send_ntfy(event: AlertEvent, recipient: Optional[str] = None, timeout: float
     elif event.kind in (KIND_ALL_CLEAR, KIND_SYSTEM):
         priority = 3
     else:
-        priority = NTFY_PRIORITY.get(data.get("risk_level"), 4)
-    tag = NTFY_TAGS.get(event.kind, "rotating_light")
+        priority = NTFY_PRIORITY.get(data.get("risk_level") or "", 4)
+    tag = NTFY_TAGS.get(event.kind or "", "rotating_light")
     headers = {}
     token = _env("NTFY_TOKEN")
     if token:
@@ -130,6 +131,8 @@ def _exotel_auth() -> Optional[Dict[str, str]]:
 
 def _exotel_post(path: str, form: Dict[str, str], timeout: float) -> Dict[str, Any]:
     auth = _exotel_auth()
+    if auth is None:
+        return {"success": False, "status": "not_configured", "error": "Exotel credentials not set."}
     url = f"https://{config.EXOTEL_API_HOST}/v1/Accounts/{auth['sid']}/{path}"
     headers = {"Authorization": auth["Authorization"], "Content-Type": "application/x-www-form-urlencoded"}
     return http_request(url, urllib.parse.urlencode(form).encode("utf-8"), headers, timeout=timeout)
@@ -274,7 +277,8 @@ class Channel(Protocol):
     queued and retried per recipient by the dispatcher, so one bad number never blocks the others.
     """
 
-    name: str
+    @property
+    def name(self) -> str: ...
 
     def is_configured(self) -> bool: ...
 

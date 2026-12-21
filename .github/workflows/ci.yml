@@ -64,13 +64,18 @@ jobs:
         run: |
           ruff format --check .
 
+      - name: Type check (mypy)
+        if: matrix.python-version == '3.11'  # one version is enough; stubs differ slightly between numpy builds
+        run: |
+          mypy
+
       - name: Verify no tracked secrets
         run: |
           git ls-files | grep -E "(\.env|\.pem|\.key|credentials\.json)$" && { echo "ERROR: Secret file found tracked in repository!"; exit 1; } || echo "No secret files tracked."
 
       - name: Run full test suite
         run: |
-          python -m pytest -q
+          python -m pytest -q --cov=zogan --cov-report=term --cov-fail-under=75
 
       - name: Run Risk Simulation scenario
         run: |

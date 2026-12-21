@@ -36,10 +36,10 @@ VERDICTS = ("elephant", "false_alarm", "unsure")
 
 def load_reviews(path: Optional[str] = None) -> Dict[str, dict]:
     """event_id → latest review. Unreadable lines are skipped (a torn last line must not block reviewing)."""
-    path = Path(path or config.ALERT_REVIEW_FILE)
+    file = Path(path or config.ALERT_REVIEW_FILE)
     reviews: Dict[str, dict] = {}
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
+    if file.is_file():
+        for line in file.read_text(encoding="utf-8").splitlines():
             try:
                 r = json.loads(line)
                 reviews[r["event_id"]] = r
@@ -81,9 +81,9 @@ def mark(event_id: str, verdict: str, note: str = "", path: Optional[str] = None
         "note": note,
         "reviewed_at": datetime.now(timezone.utc).isoformat(),
     }
-    path = Path(path or config.ALERT_REVIEW_FILE)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
+    file = Path(path or config.ALERT_REVIEW_FILE)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with open(file, "a", encoding="utf-8") as f:
         f.write(json.dumps(review) + "\n")
     return review
 
@@ -92,7 +92,7 @@ def stats(alerts: List[dict], reviews: Dict[str, dict]) -> Dict[str, Counter]:
     """Verdict counts per model (alerts from before the model field are grouped as 'unknown')."""
     out: Dict[str, Counter] = defaultdict(Counter)
     for a in alerts:
-        verdict = reviews.get(a.get("event_id"), {}).get("verdict", "unreviewed")
+        verdict = reviews.get(a.get("event_id") or "", {}).get("verdict", "unreviewed")
         out[a.get("model") or "unknown"][verdict] += 1
     return dict(out)
 
@@ -104,9 +104,9 @@ def export_hard_negatives(alerts: List[dict], reviews: Dict[str, dict], out_dir:
     (out_dir / "classes.txt").write_text("elephant\n", encoding="utf-8")  # names for build_dataset.py
     done = {p.name for p in (out_dir / "images").glob("*.jpg")} if (out_dir / "images").is_dir() else set()
 
-    summary = Counter()
+    summary: Counter = Counter()
     for a in alerts:
-        if reviews.get(a.get("event_id"), {}).get("verdict") != "false_alarm":
+        if reviews.get(a.get("event_id") or "", {}).get("verdict") != "false_alarm":
             continue
         clip = a.get("clip_path")
         if not clip or not Path(clip).is_file():
@@ -148,7 +148,7 @@ def main(argv=None) -> int:
     if args.cmd == "list":
         shown = 0
         for a in alerts:
-            r = reviews.get(a.get("event_id"))
+            r = reviews.get(a.get("event_id") or "")
             if r and not args.all:
                 continue
             shown += 1

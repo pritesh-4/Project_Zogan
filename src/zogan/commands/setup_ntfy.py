@@ -10,6 +10,7 @@ The topic is saved as NTFY_TOPIC in the device config (config/device.yaml, git-i
 name is the only thing protecting the alerts, so it is long and random. See docs/ALERTING.md.
 """
 
+from typing import Optional
 import argparse
 import secrets
 import sys
@@ -27,7 +28,7 @@ def new_topic() -> str:
     return "zogan-" + secrets.token_urlsafe(12)
 
 
-def choose_topic(given: str = None, replace: bool = False) -> str:
+def choose_topic(given: Optional[str] = None, replace: bool = False) -> str:
     if given:
         if len(given) < MIN_TOPIC_LENGTH:
             raise ValueError(

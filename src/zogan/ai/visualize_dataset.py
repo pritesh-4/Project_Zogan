@@ -16,6 +16,7 @@ Controls:
 =============================================================================
 """
 
+from typing import Optional
 import sys
 import argparse
 from pathlib import Path
@@ -74,7 +75,7 @@ def find_label_path(image_path: Path) -> Path:
     return image_path.with_suffix(".txt")
 
 
-def visualize_image(image_path_str: str, save_path_str: str = None, show_window: bool = True) -> bool:
+def visualize_image(image_path_str: str, save_path_str: Optional[str] = None, show_window: bool = True) -> bool:
     """
     Loads an image and its YOLO annotations, draws bounding boxes, and displays/saves the result.
     """

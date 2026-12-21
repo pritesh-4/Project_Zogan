@@ -172,6 +172,8 @@ def call_api(
     url = TELEGRAM_METHOD_URL_TEMPLATE.format(token=token, method=method)
     if not file_field:
         return _post(url, urllib.parse.urlencode(clean).encode("utf-8"), "application/x-www-form-urlencoded", timeout)
+    if file_path is None:
+        return {"success": False, "status": "photo_error", "error": f"No file given for {file_field}"}
     try:
         blob = Path(file_path).read_bytes()
     except (OSError, TypeError) as e:

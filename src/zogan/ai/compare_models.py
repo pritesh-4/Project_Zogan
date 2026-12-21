@@ -19,6 +19,7 @@ Usage:
 =============================================================================
 """
 
+from typing import Optional
 import sys
 import time
 import argparse
@@ -40,7 +41,7 @@ CUSTOM_PATHS = [
 ]
 
 
-def resolve_custom_model(explicit_path: str = None) -> Path:
+def resolve_custom_model(explicit_path: Optional[str] = None) -> Path:
     if explicit_path:
         p = Path(explicit_path)
         if p.exists():
@@ -76,10 +77,10 @@ def run_inference(model, image_path: Path, conf_threshold: float = 0.50):
 
 def compare_models(
     image_path_str: str,
-    custom_model_str: str = None,
+    custom_model_str: Optional[str] = None,
     pretrained_model_str: str = str(PRETRAINED_PATH),
     conf_threshold: float = 0.50,
-    save_path_str: str = None,
+    save_path_str: Optional[str] = None,
     show_window: bool = True,
 ):
     image_path = Path(image_path_str)
