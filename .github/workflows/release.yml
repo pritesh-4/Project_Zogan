@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.10.0 (matching the version in pyproject.toml and src/zogan/__init__.py) to publish:
+# Push a tag like v1.0.0 (matching the version in pyproject.toml and src/zogan/__init__.py) to publish:
 # 1. build the wheel and sdist, and run `zogan demo` from the built wheel in a clean environment;
 # 2. create the GitHub release with the wheel and elephant_v2.pt (what installed copies download on first run);
 # 3. publish to PyPI with Trusted Publishing (no token stored; set up once, see docs/DISTRIBUTION.md).

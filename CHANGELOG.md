@@ -6,7 +6,39 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-21
+## [1.0.0] - 2026-12-21
+
+The pilot-ready checkpoint ([roadmap](docs/ROADMAP.md#checkpoint-v10-pilot-ready-then-feature-freeze)): a forest
+division or NGO can install one node and run a shadow pilot. After this release only bug fixes and what a real
+partner or user asks for are built.
+
+### Added
+- **Shadow mode** (`SHADOW_MODE`, `zogan run --shadow`): everything runs and is logged with `"shadow": true`, but no
+  alert is sent. SYSTEM messages still reach the operator chat (only), and a person's `/report` still goes out.
+  `zogan health` shows the mode.
+- **Privacy** ([docs/PRIVACY.md](docs/PRIVACY.md)): people are pixelated in event clips, alert thumbnails and
+  uncertain frames before they are kept, found with the COCO person class of `PRIVACY_PERSON_MODEL`. Clips are
+  blurred by a background worker, and leftovers from a crash are processed at the next start. If people cannot be
+  looked for, the image or clip is not kept. Stored media older than `PRIVACY_RETENTION_DAYS` (30) are deleted
+  hourly.
+- **`zogan soak`**: an hours-long run of the real pipeline on a generated camera, with the network unplugged for
+  hours at a time. It checks that every message reached the receiver, memory stayed flat and clips stayed under
+  quota ([docs/SOAK_TEST.md](docs/SOAK_TEST.md)).
+- **Pilot kit** ([docs/PILOT.md](docs/PILOT.md)) and **`zogan review pilot`**: precision, false alarms per week and
+  recall against a ranger sightings log (CSV), with every missed sighting listed.
+- **Reference hardware** ([docs/HARDWARE.md](docs/HARDWARE.md)): a camera node's parts, power budget and solar
+  sizing. It is an untested paper design.
+
+### Changed
+- Track A is closed for 1.0: no Apache-2.0 model has been trained on the dataset yet, so `elephant_v2` (YOLO,
+  AGPL-3.0) stays the default. [docs/LICENSING.md](docs/LICENSING.md) says what AGPL-3.0 means for a deployment and
+  how to run the Apache-2.0 ONNX path today.
+
+### Fixed
+- Tests: a background alert send could outlive its test and run with the real `.env` Telegram token, reaching a
+  real chat. Tests now wait for in-flight sends, and fail if any are left.
+
+## [0.10.0] - 2026-12-21 (not published; its changes ship in 1.0.0)
 
 ### Added
 - **One-command install and try-out.** `install.sh` (Linux/macOS) and `install.ps1` (Windows) install uv if
@@ -168,6 +200,7 @@ First tagged release.
 ### Removed
 - `elephant_v1` model and its dataset.
 
-[Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v0.10.0...HEAD
-[0.10.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v0.10.0
+[Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v1.0.0
+[0.10.0]: https://github.com/pritesh-4/Project_Zogan/compare/v0.9.0...e8ee9ab
 [0.9.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v0.9.0
