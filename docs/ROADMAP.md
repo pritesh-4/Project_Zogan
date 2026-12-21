@@ -55,7 +55,7 @@ To do or After pilot below waits for that.
 |---|---|
 | Shadow mode: log every alert, send none (`SHADOW_MODE`, `zogan run --shadow`) | Done |
 | Privacy minimum: blur people in stored clips, thumbnails and uncertain frames; retention limit ([PRIVACY.md](PRIVACY.md)) | Done |
-| 24 h offline soak test: no lost events, result recorded | To do |
+| 24 h offline soak test: no lost events, result recorded | Partly: `zogan soak` built; a 1-hour run with two outages passed on a laptop (7 of 7 messages, 0 duplicates, no memory growth, [SOAK_TEST.md](SOAK_TEST.md)). The 24 h run on the target board waits for the hardware |
 | Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | Done: no RF-DETR candidate trained on the dataset yet (needs a Colab GPU run), so v1.0 ships YOLO `elephant_v2` by default with the AGPL terms spelled out in [LICENSING.md](LICENSING.md). Switching later needs only the training run and `zogan promote`, no code |
 | `docs/HARDWARE.md`: reference parts list, marked untested | Done ([HARDWARE.md](HARDWARE.md)) |
 | `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms (`zogan review pilot`) | Done ([PILOT.md](PILOT.md)) |
@@ -108,7 +108,7 @@ To do or After pilot below waits for that.
 | F | Newest-frame reading for live cameras (`src/zogan/ai/latest_frame.py`): a 5 FPS detector on a 25 FPS stream fell 22 s behind in 30 s; now under one frame | Done |
 | F | Clock check: a clock before the release or behind the last alert is reported in `zogan health` and to operators | Done |
 | F | Signed OTA model updates with rollback, disk/thermal/power health | After pilot |
-| F | 24-hour soak test with the network unplugged: no lost events | To do |
+| F | 24-hour soak test with the network unplugged: no lost events | Partly: `zogan soak`, 1 h laptop run passed ([SOAK_TEST.md](SOAK_TEST.md)); 24 h on the board to do |
 
 ## Stage 3 (weeks 10–13): alerts that reach villages
 
