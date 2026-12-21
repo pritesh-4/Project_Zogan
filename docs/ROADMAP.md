@@ -59,7 +59,7 @@ To do or After pilot below waits for that.
 | Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | Done: no RF-DETR candidate trained on the dataset yet (needs a Colab GPU run), so v1.0 ships YOLO `elephant_v2` by default with the AGPL terms spelled out in [LICENSING.md](LICENSING.md). Switching later needs only the training run and `zogan promote`, no code |
 | `docs/HARDWARE.md`: reference parts list, marked untested | Done ([HARDWARE.md](HARDWARE.md)) |
 | `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms (`zogan review pilot`) | Done ([PILOT.md](PILOT.md)) |
-| v1.0.0 release: PyPI, tag, release notes | To do |
+| v1.0.0 release: PyPI, tag, release notes ([v1.0.0](releases/v1.0.0.md)) | Done: GitHub release; PyPI after the owner's one-time setup ([DISTRIBUTION.md](DISTRIBUTION.md)) |
 
 ## Done so far
 

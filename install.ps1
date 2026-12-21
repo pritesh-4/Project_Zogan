@@ -2,7 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/install.ps1 | iex"
 # It installs uv (https://docs.astral.sh/uv/) if missing, then Zogan with its own Python 3.11 and CPU PyTorch in an
 # isolated environment, then runs `zogan demo`. Remove it all with: uv tool uninstall zogan
-# $env:ZOGAN_SPEC picks what to install, e.g. "zogan==0.10.0" or a wheel file.
+# $env:ZOGAN_SPEC picks what to install, e.g. "zogan==1.0.0" or a wheel file.
 $ErrorActionPreference = "Stop"
 $Spec = if ($env:ZOGAN_SPEC) { $env:ZOGAN_SPEC } else { "zogan" }
 

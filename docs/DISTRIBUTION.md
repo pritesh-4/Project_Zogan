@@ -55,7 +55,11 @@ number published to PyPI can never be reused.
    PyPI project name `zogan`, owner `pritesh-4`, repository `Project_Zogan`, workflow `release.yml`,
    environment `pypi`.
 3. On GitHub: **Settings → Environments → New environment** named `pypi` (optionally require your approval).
-4. Tag and push: `git tag v0.10.0 && git push origin v0.10.0`.
+4. Tag and push: `git tag v1.0.0 && git push origin v1.0.0`.
+
+If a tag was pushed before steps 1–3, the release workflow still creates the GitHub release (with the model the
+first run downloads), and only its `pypi` job fails. Finish steps 1–3, then open that run under **Actions** and
+press **Re-run failed jobs**.
 
 ## How to verify a build locally
 

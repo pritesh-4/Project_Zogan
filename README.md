@@ -65,8 +65,8 @@ Time: 2026-12-15 18:49 IST
 
 ## Try it in one command
 
-> **Coming with the first PyPI release (0.10.0).** Until it is published, these commands cannot find the `zogan`
-> package: use [Quick start (from source)](#quick-start-from-source) below, then `zogan demo`.
+> **Coming with the first PyPI release.** Until `zogan` is on [PyPI](https://pypi.org/project/zogan/), these commands
+> cannot find the package: use [Quick start (from source)](#quick-start-from-source) below, then `zogan demo`.
 
 No Python setup, camera or Telegram needed. The installer gets [uv](https://docs.astral.sh/uv/), installs Zogan with
 its own Python 3.11 and CPU PyTorch (about 1 GB, all free), then runs `zogan demo`. The demo checks the
