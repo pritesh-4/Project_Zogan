@@ -43,7 +43,7 @@ jobs:
           mkdir -p ~/.zogan/models /tmp/empty
           cp release-assets/elephant_v2.pt ~/.zogan/models/   # what the first-run download would fetch
           cd /tmp/empty && /tmp/try/bin/zogan demo
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release
           path: |
@@ -57,7 +57,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release
       - name: Create or update the GitHub release
@@ -82,7 +82,7 @@ jobs:
     permissions:
       id-token: write  # Trusted Publishing
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release
       - uses: pypa/gh-action-pypi-publish@release/v1
