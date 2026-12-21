@@ -57,8 +57,8 @@ To do or After pilot below waits for that.
 | Privacy minimum: blur people in stored clips, thumbnails and uncertain frames; retention limit ([PRIVACY.md](PRIVACY.md)) | Done |
 | 24 h offline soak test: no lost events, result recorded | To do |
 | Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | To do |
-| `docs/HARDWARE.md`: reference parts list, marked untested | To do |
-| `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms | To do |
+| `docs/HARDWARE.md`: reference parts list, marked untested | Done ([HARDWARE.md](HARDWARE.md)) |
+| `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms (`zogan review pilot`) | Done ([PILOT.md](PILOT.md)) |
 | v1.0.0 release: PyPI, tag, release notes | To do |
 
 ## Done so far
@@ -92,7 +92,7 @@ To do or After pilot below waits for that.
 
 | Track | Item | Status |
 |---|---|---|
-| D. Hardware reference design | Bill of materials in `docs/HARDWARE.md`: board, RGB+IR camera, radiometric thermal module, geophone + ADC, PIR, solar + battery sizing, enclosure | To do |
+| D. Hardware reference design | Bill of materials in `docs/HARDWARE.md`: board, RGB+IR camera, radiometric thermal module, geophone + ADC, PIR, solar + battery sizing, enclosure | Paper design done (camera node; thermal/seismic planning only); to be measured on a real board |
 | E. Sensor fusion | `sensors/` package: thermal reader, seismic sampler, with fakes in `src/zogan/monitoring/test_doubles.py` | To do |
 | E | Seismic rumble/footfall classifier (MFCC + light classifier, as in published Raspberry Pi work) | To do |
 | E | Fusion layer in front of `src/zogan/ai/risk_engine.py`: seismic says "possible" early, vision/thermal confirms | To do |
