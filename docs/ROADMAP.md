@@ -56,7 +56,7 @@ To do or After pilot below waits for that.
 | Shadow mode: log every alert, send none (`SHADOW_MODE`, `zogan run --shadow`) | Done |
 | Privacy minimum: blur people in stored clips, thumbnails and uncertain frames; retention limit ([PRIVACY.md](PRIVACY.md)) | Done |
 | 24 h offline soak test: no lost events, result recorded | To do |
-| Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | To do |
+| Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | Done: no RF-DETR candidate trained on the dataset yet (needs a Colab GPU run), so v1.0 ships YOLO `elephant_v2` by default with the AGPL terms spelled out in [LICENSING.md](LICENSING.md). Switching later needs only the training run and `zogan promote`, no code |
 | `docs/HARDWARE.md`: reference parts list, marked untested | Done ([HARDWARE.md](HARDWARE.md)) |
 | `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms (`zogan review pilot`) | Done ([PILOT.md](PILOT.md)) |
 | v1.0.0 release: PyPI, tag, release notes | To do |
