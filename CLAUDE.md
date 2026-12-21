@@ -31,6 +31,7 @@ zogan run [--source video.mp4] [--headless] [--simulate]   # live pipeline (came
 zogan detect img.jpg --conf 0.65 --save out.jpg --no-show
 zogan history             # browse logs/alerts.jsonl
 zogan review list             # review alerts: mark elephant / false_alarm, stats, export negatives
+zogan soak --hours 24      # hours-long run with the network unplugged; checks no alert is lost (docs/SOAK_TEST.md)
 ```
 
 Code lives in the `src/zogan/` package; import it as `zogan.ai…`, `zogan.alerts…`, `from zogan import config`. `zogan <command>` (`src/zogan/cli.py`) runs every tool; add new tools to its `COMMANDS` table. Tests are named by what they cover (see `docs/PROJECT_STRUCTURE.md`); pytest puts `src/` on the path, and CI runs the whole suite with `pytest`. Some tests write preview JPGs to the repo root (git-ignored). The venv's `pip` may point at the system Python on this machine; use `venv/Scripts/python.exe -m pip`.

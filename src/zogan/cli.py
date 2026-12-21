@@ -22,6 +22,7 @@ COMMANDS: Dict[str, Tuple[str, str]] = {
     "history": ("zogan.alerts.history_cli", "Browse past alerts in logs/alerts.jsonl"),
     "review": ("zogan.alerts.review", "Review alerts and export false alarms as training data"),
     "simulate": ("zogan.ai.simulate_risk", "Run risk-engine scenarios without a camera"),
+    "soak": ("zogan.commands.soak", "Hours-long run with the network unplugged: checks that no alert is lost"),
     "train": ("zogan.ai.train", "Train a detector on a built dataset"),
     "train-rfdetr": ("zogan.ai.train_rfdetr", "Train an Apache-2.0 RF-DETR detector and export it to ONNX"),
     "evaluate": ("zogan.ai.evaluate_slices", "Evaluate a model per domain (day, night IR, thermal)"),
