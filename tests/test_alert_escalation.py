@@ -6,8 +6,6 @@ import zogan.alerts.dispatcher as dispatcher
 import zogan.alerts.incidents as incidents
 import zogan.alerts.telegram as telegram
 from zogan import config
-from zogan.alerts.dispatcher import dispatch_alert, route_for
-from zogan.alerts.incidents import IncidentNotifier
 from zogan.alerts.models import AlertEvent
 from zogan.alerts.subscribers import SubscriberStore
 from zogan.alerts.telegram_bot import TelegramBot
@@ -19,7 +17,7 @@ def notifier(monkeypatch):
     monkeypatch.setattr(incidents, "is_telegram_configured", lambda: True)
     monkeypatch.setattr(config, "ALERT_ESCALATE_AFTER_SECONDS", 300.0)
     sent = []
-    n = IncidentNotifier(send=sent.append, clock=lambda: 0.0)
+    n = incidents.IncidentNotifier(send=sent.append, clock=lambda: 0.0)
     n.sent = sent
     return n
 
@@ -50,7 +48,7 @@ def test_no_escalation_after_acknowledgement_or_without_buttons(notifier, monkey
     assert "ESCALATION" not in [e.kind for e in notifier.sent]
 
     monkeypatch.setattr(incidents, "is_telegram_configured", lambda: False)  # nobody *could* acknowledge
-    n = IncidentNotifier(send=notifier.sent.append, clock=lambda: 0.0)
+    n = incidents.IncidentNotifier(send=notifier.sent.append, clock=lambda: 0.0)
     _sighting(n, 1000)
     _sighting(n, 1400)
     assert "ESCALATION" not in [e.kind for e in notifier.sent]
@@ -66,8 +64,8 @@ def test_escalation_reaches_operators_only_on_loud_channels(monkeypatch):
         dispatcher, "send_telegram_alert", lambda e, chat_id=None, **k: sent.append(chat_id) or {"success": True}
     )
     esc = AlertEvent(alert_level="HIGH", kind="ESCALATION", event_id="zogan-1-esc", incident_id="zogan-1")
-    assert route_for(esc) == ["telegram", "ntfy", "voice"]
-    dispatch_alert(esc, verbose=False)
+    assert dispatcher.route_for(esc) == ["telegram", "ntfy", "voice"]
+    dispatcher.dispatch_alert(esc, verbose=False)
     assert sent == [None]  # operator chat; the subscriber is not asked to acknowledge
     assert telegram.alert_keyboard(esc)["inline_keyboard"][0][0]["callback_data"] == "ack:zogan-1"
 

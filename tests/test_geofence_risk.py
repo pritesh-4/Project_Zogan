@@ -36,6 +36,7 @@ if hasattr(sys.stdout, "reconfigure"):
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 # Project modules
+from zogan import config
 import zogan.commands.run_camera as ec
 from zogan.ai.geofence import (
     GeoZone,
@@ -342,9 +343,9 @@ def test_alert_logic_intact():
     for frame_idx in range(1, 8):
         consecutive_frames += 1
         time_since_last = current_time - last_alert_time
-        cooldown_active = time_since_last < ec.ALERT_COOLDOWN_SECONDS
+        cooldown_active = time_since_last < config.ALERT_COOLDOWN_SECONDS
 
-        if consecutive_frames >= ec.REQUIRED_DETECTIONS:
+        if consecutive_frames >= config.REQUIRED_DETECTIONS:
             if not cooldown_active:
                 tracked_info = [{"id": 1, "conf": 0.98, "movement": "STATIONARY"}]
                 risk_info = {
@@ -363,7 +364,7 @@ def test_alert_logic_intact():
             else:
                 print(f"  Frame {frame_idx}: Alert skipped due to cooldown.")
         else:
-            print(f"  Frame {frame_idx}: Persistence counter: {consecutive_frames}/{ec.REQUIRED_DETECTIONS}")
+            print(f"  Frame {frame_idx}: Persistence counter: {consecutive_frames}/{config.REQUIRED_DETECTIONS}")
 
     assert alerts_triggered == 1, f"Expected 1 alert, got {alerts_triggered}"
     print("  ✓ Persistence (5 frames), cooldown (30s), and enriched risk alert verified.")

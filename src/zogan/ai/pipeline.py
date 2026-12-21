@@ -33,7 +33,7 @@ from zogan.ai.geofence import (
     get_distance_to_protected_zone,
 )
 from zogan.ai.image_zones import classify, distance_to_protected, foot_point, load_image_zones, place_name
-from zogan.ai.latest_frame import open_capture
+from zogan.ai.latest_frame import is_stream_url, open_capture
 from zogan.ai.motion import MotionGate
 from zogan.ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud, draw_zones
 from zogan.ai.risk_engine import (
@@ -202,11 +202,6 @@ class SimulatedElephantCoordinates:
 # =============================================================================
 # 🔁 PIPELINE
 # =============================================================================
-
-
-def is_stream_url(source) -> bool:
-    """True for network sources such as rtsp://, http:// or udp:// URLs."""
-    return isinstance(source, str) and "://" in source
 
 
 _SECRET_PARAM = re.compile(r"pass|pwd|token|key|auth|secret|user", re.IGNORECASE)

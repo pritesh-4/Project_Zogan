@@ -7,7 +7,6 @@
 **A camera sees an elephant near a village. The people who need to move get a phone alert, with a photo, before it arrives.**
 
 [![CI](https://github.com/pritesh-4/Project_Zogan/actions/workflows/ci.yml/badge.svg)](https://github.com/pritesh-4/Project_Zogan/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/zogan.svg)](https://pypi.org/project/zogan/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Code license](https://img.shields.io/badge/code-Apache--2.0-green.svg)](https://github.com/pritesh-4/Project_Zogan/blob/main/LICENSE)
 [![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](#whats-real-and-whats-not)
@@ -66,6 +65,9 @@ Time: 2026-12-15 18:49 IST
 
 ## Try it in one command
 
+> **Coming with the first PyPI release (0.10.0).** Until it is published, these commands cannot find the `zogan`
+> package: use [Quick start (from source)](#quick-start-from-source) below, then `zogan demo`.
+
 No Python setup, camera or Telegram needed. The installer gets [uv](https://docs.astral.sh/uv/), installs Zogan with
 its own Python 3.11 and CPU PyTorch (about 1 GB, all free), then runs `zogan demo`. The demo checks the
 requirements, downloads the elephant model (checked against its SHA-256) and runs the whole pipeline on a sample: it
@@ -102,6 +104,7 @@ cd Project_Zogan
 python -m venv venv && source venv/bin/activate      # Windows: .\venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 
+zogan demo                                    # end-to-end check on a sample: no camera needed, nothing sent
 zogan health                                  # checks Python, OpenCV, model, config, Telegram
 zogan detect tests/fixtures/elephant.jpg      # one image
 zogan run --source my_video.mp4               # the full pipeline on a video (Q quits)

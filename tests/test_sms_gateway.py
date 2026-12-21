@@ -2,6 +2,7 @@
 
 import base64
 import json
+import urllib.parse
 
 import pytest
 
@@ -84,7 +85,8 @@ def test_exotel_is_used_without_gateway(monkeypatch):
     monkeypatch.setattr(config, "EXOTEL_SMS_FROM", "ZOGANA")
     PhoneBook().add("+919800000002", "Ravi", by="t")
     assert channels.send_sms(_event(), recipient="+919800000002")["success"]
-    assert "exotel.com" in fake.requests[-1].full_url
+    host = urllib.parse.urlsplit(fake.requests[-1].full_url).hostname or ""
+    assert host == "exotel.com" or host.endswith(".exotel.com")
 
 
 def _cmd(bot, text, chat_id=CHAT):

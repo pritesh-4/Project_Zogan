@@ -307,7 +307,6 @@ def test_7_retry_limit_bounded(isolated_env, monkeypatch):
     Once attempts exceed the limit, status transitions to FAILED,
     preventing infinite retry loops.
     """
-    import time
 
     queue = isolated_env["queue"]
     event = create_alert_event(confidence=0.89, risk_info={"risk_level": "HIGH"})
@@ -320,7 +319,6 @@ def test_7_retry_limit_bounded(isolated_env, monkeypatch):
     )
 
     # Attempt 1 -> 2 -> 3 (limit is 3)
-    curr_time = time.time()
     for _ in range(config.ALERT_RETRY_LIMIT):
         item = queue.get(event.event_id)
         curr_time = item.next_retry_time + 1.0

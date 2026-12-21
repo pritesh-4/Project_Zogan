@@ -61,10 +61,13 @@ class LatestFrameReader:
         return getattr(self._cap, name)
 
 
+def is_stream_url(source) -> bool:
+    """True for network sources such as rtsp://, http:// or udp:// URLs."""
+    return isinstance(source, str) and "://" in source
+
+
 def open_capture(source: Union[int, str]):
     """cv2.VideoCapture, wrapped in LatestFrameReader for live sources (camera index or stream URL)."""
-    from zogan.ai.pipeline import is_stream_url
-
     cap = cv2.VideoCapture(source)
     live = not isinstance(source, str) or is_stream_url(source)
     if live and config.CAMERA_LATEST_FRAME_ONLY and cap.isOpened():

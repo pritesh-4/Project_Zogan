@@ -2,6 +2,7 @@
 
 import hashlib
 import threading
+from pathlib import Path
 from functools import partial
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 
@@ -34,7 +35,7 @@ def served(tmp_path, monkeypatch):
 def test_downloads_verifies_and_reuses_the_default_model(served, monkeypatch):
     path, label = model_manager.resolve_model_path(use_custom=True)
     assert label == "elephant_v2 (Custom, downloaded)"
-    assert open(path, "rb").read() == served
+    assert Path(path).read_bytes() == served
     assert model_manager.check_model_pin(path) is None  # the cached file is the pinned one
 
     monkeypatch.setattr(config, "MODEL_DOWNLOAD_URL", "http://127.0.0.1:9/offline.pt")

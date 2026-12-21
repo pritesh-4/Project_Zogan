@@ -256,7 +256,7 @@ def _execute_remote_attempt(
         try:
             callback(result)
         except Exception:
-            pass
+            pass  # a broken callback must never stop alert delivery
 
     return result
 
@@ -340,7 +340,7 @@ def dispatch_alert(
             try:
                 callback(result)
             except Exception:
-                pass
+                pass  # a broken callback must never stop alert delivery
         return result
 
     if event_priority < min_priority and alert_obj.kind not in (KIND_ALL_CLEAR, KIND_SYSTEM):
@@ -357,7 +357,7 @@ def dispatch_alert(
             try:
                 callback(result)
             except Exception:
-                pass
+                pass  # a broken callback must never stop alert delivery
         return result
 
     # If async_delivery is requested, submit to background thread and return immediately
@@ -482,7 +482,7 @@ def drain_delivery_queue_async(
             try:
                 callback(res)
             except Exception:
-                pass
+                pass  # a broken callback must never stop alert delivery
 
     executor.submit(_worker)
 
@@ -572,7 +572,7 @@ class DeliveryWorker:
                 self.last_heartbeat = now
                 self.heartbeats_sent += 1
         except Exception:
-            pass
+            pass  # a failed heartbeat is retried on the next pass
 
     def stop(self, flush_seconds: Optional[float] = None) -> None:
         """Stops the loop, then spends at most `flush_seconds` finishing in-flight sends and one last retry pass."""

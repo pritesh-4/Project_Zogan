@@ -28,7 +28,7 @@ def test_saves_image_prelabel_classes_and_manifest(tmp_path):
     label = (tmp_path / "u" / "labels" / f"{image.stem}.txt").read_text().split()
     assert label == ["0", "0.375000", "0.500000", "0.250000", "0.500000"]  # the 0.2 box is below min_conf
     assert (tmp_path / "u" / "classes.txt").read_text() == "elephant\n"
-    rows = list(csv.DictReader(open(tmp_path / "u" / "manifest.csv", encoding="utf-8")))
+    rows = list(csv.DictReader((tmp_path / "u" / "manifest.csv").read_text(encoding="utf-8").splitlines()))
     assert rows[0]["file"] == f"images/{image.name}" and rows[0]["group"].startswith("cam1_")
     assert rows[0]["source"] == "field_uncertain"
 
@@ -65,7 +65,7 @@ def test_folder_is_a_build_dataset_source(tmp_path):
     spec = {"version": "t", "sources": [{"name": "unc", "path": str(tmp_path / "u"), "license": "own footage"}]}
     meta = build(spec, tmp_path / "ds")
     assert meta  # built without errors
-    rows = list(csv.DictReader(open(tmp_path / "ds" / "manifest.csv", encoding="utf-8")))
+    rows = list(csv.DictReader((tmp_path / "ds" / "manifest.csv").read_text(encoding="utf-8").splitlines()))
     assert len(rows) == 2 and len({r["split"] for r in rows}) == 1  # one camera-day group: one split
 
 

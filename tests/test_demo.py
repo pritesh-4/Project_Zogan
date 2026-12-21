@@ -28,7 +28,7 @@ def test_demo_passes_end_to_end_and_sends_nothing(tmp_path, monkeypatch, capsys)
     assert out.count("PASS") == 4 and "All 4 steps passed" in out
 
     assert (tmp_path / "out" / "detected.jpg").is_file()
-    alerts = [json.loads(line) for line in open(tmp_path / "out" / "alerts.jsonl", encoding="utf-8")]
+    alerts = [json.loads(line) for line in (tmp_path / "out" / "alerts.jsonl").read_text(encoding="utf-8").splitlines()]
     assert any(a.get("alert_level") in ("HIGH", "CRITICAL") for a in alerts)
     assert sent == []  # every route is empty: logged locally only
     assert all(routes == [] for routes in config.ALERT_ROUTES.values())

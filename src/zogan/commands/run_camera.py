@@ -62,26 +62,6 @@ __all__ = [
     "draw_hud",
     "resolve_active_model",
 ]
-MODEL_PATH = config.PRETRAINED_MODEL_PATH
-CUSTOM_MODEL_PATH = config.CUSTOM_MODEL_PATH
-FALLBACK_CUSTOM_PATH = config.FALLBACK_CUSTOM_PATH
-PRETRAINED_MODEL_PATH = config.PRETRAINED_MODEL_PATH
-USE_CUSTOM_MODEL = config.USE_CUSTOM_MODEL
-TARGET_CLASS = config.TARGET_CLASS
-CONFIDENCE_THRESHOLD = config.CONFIDENCE_THRESHOLD
-REQUIRED_DETECTIONS = config.REQUIRED_DETECTIONS
-ALERT_COOLDOWN_SECONDS = config.ALERT_COOLDOWN_SECONDS
-ALERT_BANNER_DURATION_SECONDS = config.ALERT_BANNER_DURATION_SECONDS
-CAMERA_INDEX = config.CAMERA_INDEX
-MOVEMENT_THRESHOLD_PIXELS = config.MOVEMENT_THRESHOLD_PIXELS
-TRACKER_CONFIG = config.TRACKER_CONFIG
-COLOR_ALERT_RED = config.COLOR_ALERT_RED
-COLOR_WARN_YELLOW = config.COLOR_WARN_YELLOW
-COLOR_SAFE_GREEN = config.COLOR_SAFE_GREEN
-COLOR_OTHER_OBJ = config.COLOR_OTHER_OBJ
-COLOR_TEXT_WHITE = config.COLOR_TEXT_WHITE
-COLOR_OVERLAY_BG = config.COLOR_OVERLAY_BG
-
 resolve_active_model = resolve_model_path
 
 
@@ -201,8 +181,6 @@ def main(
         print(
             f"Geofencing Mode:      {'SIMULATED ELEPHANT GPS (demo only)' if sim_mode else 'NONE: detection only, no risk or alerts'}"
         )
-    if sim_mode and not config.IMAGE_ZONES:
-        print(f"Sim Camera GPS:       ({config.CAMERA_LATITUDE:.6f}, {config.CAMERA_LONGITUDE:.6f})")
     print(f"Required Detections:  {config.REQUIRED_DETECTIONS} frames")
     print(f"Alert Cooldown:       {config.ALERT_COOLDOWN_SECONDS}s")
     print("=" * 60)

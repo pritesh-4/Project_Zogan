@@ -6,7 +6,6 @@ import pytest
 
 import zogan.alerts.dispatcher as dispatcher
 from zogan import config
-from zogan.alerts.dispatcher import dispatch_alert
 from zogan.alerts.models import AlertEvent
 from zogan.alerts.subscribers import SubscriberStore
 from zogan.alerts.telegram_bot import TelegramBot
@@ -76,11 +75,11 @@ def test_request_is_approved_by_an_admin_and_alerts_reach_the_subscriber(chat, m
     assert [c["command"] for c in menus[0]["commands"]][-1] == "help"  # the linked chat gets its own menu
 
     sent = _capture_telegram(monkeypatch)
-    res = dispatch_alert(AlertEvent(alert_level="HIGH", kind="ALERT", event_id="zogan-x"), verbose=False)
+    res = dispatcher.dispatch_alert(AlertEvent(alert_level="HIGH", kind="ALERT", event_id="zogan-x"), verbose=False)
     assert sent == [(None, True), ("555", False)]  # the operator gets buttons, the subscriber does not
     assert res["channels"]["telegram:555"] == "sent"
     sent.clear()
-    dispatch_alert(AlertEvent(kind="SYSTEM", event_id="zogan-sys", message="camera offline"), verbose=False)
+    dispatcher.dispatch_alert(AlertEvent(kind="SYSTEM", event_id="zogan-sys", message="camera offline"), verbose=False)
     assert sent == [(None, True)]  # device maintenance stays with the operator
 
 
@@ -130,7 +129,7 @@ def test_only_admins_can_approve(chat):
 def test_blocked_subscriber_is_dropped_and_open_mode_needs_no_approval(chat, monkeypatch):
     store = _approved("555", "Ravi")
     _capture_telegram(monkeypatch, fail_for="555")
-    dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-y"), verbose=False)
+    dispatcher.dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-y"), verbose=False)
     assert store.get("555") is None
 
     monkeypatch.setattr(config, "TELEGRAM_SUBSCRIBE_APPROVAL", False)
@@ -232,7 +231,7 @@ def test_a_403_inside_other_error_text_does_not_unsubscribe(chat, monkeypatch):
     monkeypatch.setattr(dispatcher, "is_telegram_configured", lambda: True)
     monkeypatch.setattr(dispatcher, "send_telegram_alert", send)
     monkeypatch.setattr(config, "ALERT_ROUTES", {"HIGH": ["telegram"]})
-    dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-z"), verbose=False)
+    dispatcher.dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-z"), verbose=False)
     assert SubscriberStore().approved_ids() == ["555"]
 
 
@@ -244,7 +243,7 @@ def test_failed_unlink_keeps_the_real_403_result(chat, monkeypatch):
         raise OSError("disk full")
 
     monkeypatch.setattr(SubscriberStore, "remove", broken_remove)
-    res = dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-w"), verbose=False)
+    res = dispatcher.dispatch_alert(AlertEvent(alert_level="HIGH", event_id="zogan-w"), verbose=False)
     assert res["channels"]["telegram:555"] == "http_error"  # not replaced by a generic crash
 
 

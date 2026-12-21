@@ -934,7 +934,6 @@ class EventLifecycleManager:
         Advances the event state machine given the detection presence in the current frame.
         """
         now = float(current_time) if current_time is not None else datetime.now(timezone.utc).timestamp()
-        transition_type = "NO_CHANGE"
         resolved_id = None
 
         if elephant_detected:
@@ -997,7 +996,6 @@ class EventLifecycleManager:
                 if self.consecutive_misses >= self.resolution_frames or time_lost >= self.resolution_seconds:
                     resolved_id = self.active_event_id
                     duration = self.last_seen_time - self.start_time
-                    transition_type = "RESOLVED"
                     self.state = EVENT_STATE_RESOLVED
 
                     # Reset internal state to IDLE for next encounter

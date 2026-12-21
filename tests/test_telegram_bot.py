@@ -90,7 +90,7 @@ def test_acknowledge_stops_reminders_but_not_updates(chat):
     assert notifier.acknowledged_by == "Asha"
     assert "Acknowledged by Asha" in api.sent("sendMessage")[0]["text"]
     assert api.sent("sendMessage")[0]["reply_to_message_id"] == 77
-    ack = json.loads(open(config.ALERT_ACK_FILE, encoding="utf-8").read())
+    ack = json.loads(Path(config.ALERT_ACK_FILE).read_text(encoding="utf-8"))
     assert ack["incident_id"] == "zogan-e1" and ack["incident_active"] is True
     assert notifier.classify(AlertEvent(event_id="zogan-e1", alert_level="HIGH"), now=t0 + 3600) is None
     assert notifier.classify(AlertEvent(event_id="zogan-e1", alert_level="CRITICAL"), now=t0 + 3601) == "UPDATE"
@@ -100,7 +100,7 @@ def test_verdict_buttons_write_reviews(chat):
     api = FakeApi([_press("rv:f:zogan-e1", update_id=5), _press("rv:e:zogan-e2", chat_id="-100777", update_id=6)])
     bot = TelegramBot(api=api)
     bot.poll_once()
-    reviews = [json.loads(line) for line in open(config.ALERT_REVIEW_FILE, encoding="utf-8")]
+    reviews = [json.loads(line) for line in Path(config.ALERT_REVIEW_FILE).read_text(encoding="utf-8").splitlines()]
     assert [(r["event_id"], r["verdict"]) for r in reviews] == [("zogan-e1", "false_alarm"), ("zogan-e2", "elephant")]
     assert reviews[0]["note"] == "telegram: Asha"
     assert bot.offset == 7  # confirmed: Telegram will not resend them

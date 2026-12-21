@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from zogan import config
 import zogan.alerts.channels as channels
 import zogan.alerts.dispatcher as dispatcher
-from zogan.alerts.dispatcher import DeliveryWorker, dispatch_alert, process_delivery_queue
 from zogan.alerts.incidents import IncidentNotifier
 from zogan.alerts.messages import render_long, render_sms
 from zogan.alerts.models import DELIVERY_FAILED, DELIVERY_RETRYING, DELIVERY_SENT, AlertEvent, delivery_key
@@ -74,19 +73,19 @@ class FlakyTelegram:
 
 def test_hour_long_outage_keeps_retrying_and_delivers_after_reconnect(env, monkeypatch):
     tg = FlakyTelegram(monkeypatch)
-    dispatch_alert(_event(), queue=env, verbose=False)
+    dispatcher.dispatch_alert(_event(), queue=env, verbose=False)
     key = delivery_key(_event())
 
     now = T0
     for _ in range(40):  # ~an hour of failed retries
         now = env.get(key).next_retry_time
-        process_delivery_queue(queue=env, now=now)
+        dispatcher.process_delivery_queue(queue=env, now=now)
     item = env.get(key)
     assert item.status == DELIVERY_RETRYING
     assert item.next_retry_time - now <= config.ALERT_RETRY_MAX_DELAY_SECONDS  # backoff is capped
 
     tg.down = False
-    process_delivery_queue(queue=env, now=item.next_retry_time)
+    dispatcher.process_delivery_queue(queue=env, now=item.next_retry_time)
     assert env.get(key).status == DELIVERY_SENT and len(tg.sent) == 1
 
 
@@ -99,7 +98,7 @@ def test_delivery_gives_up_after_max_age(env, monkeypatch):
 
 def test_permanent_error_fails_at_once_and_rate_limit_waits(env, monkeypatch):
     FlakyTelegram(monkeypatch, result={"success": False, "status": "http_error", "error": "401", "permanent": True})
-    dispatch_alert(_event(event_id="bad-token"), queue=env, verbose=False)
+    dispatcher.dispatch_alert(_event(event_id="bad-token"), queue=env, verbose=False)
     assert env.get("bad-token").status == DELIVERY_FAILED
 
     FlakyTelegram(monkeypatch, result={"success": False, "status": "http_error", "error": "429", "retry_after": 120})
@@ -112,8 +111,8 @@ def test_escalation_is_not_lost_while_first_alert_is_queued(env, monkeypatch):
     FlakyTelegram(monkeypatch)
     first = _event("HIGH", kind="ALERT", incident_id="zogan-abc", sequence=0)
     update = _event("CRITICAL", kind="UPDATE", incident_id="zogan-abc", sequence=1)
-    dispatch_alert(first, queue=env, verbose=False)
-    dispatch_alert(update, queue=env, verbose=False)
+    dispatcher.dispatch_alert(first, queue=env, verbose=False)
+    dispatcher.dispatch_alert(update, queue=env, verbose=False)
     levels = sorted(i.event.alert_level for i in env.get_pending())
     assert levels == ["CRITICAL", "HIGH"]
     # When the link returns, the most severe goes first.
@@ -172,7 +171,7 @@ def test_routes_send_each_channel_and_recipient_separately(env, monkeypatch):
         channels.CHANNELS, "sms", channels.FunctionChannel("sms", lambda: True, sms, lambda: ["+91111", "+91000"])
     )
     monkeypatch.setattr(dispatcher, "CHANNELS", channels.CHANNELS)
-    res = dispatch_alert(_event("CRITICAL"), queue=env, verbose=False)
+    res = dispatcher.dispatch_alert(_event("CRITICAL"), queue=env, verbose=False)
     assert calls == [("ntfy", None), ("sms", "+91111"), ("sms", "+91000")]
     assert res["channels"]["telegram"] == "sent" and res["channels"]["sms:+91111"] == "sent"
     assert [i.recipient for i in env.get_pending()] == ["+91000"]  # only the failed number is retried
@@ -181,11 +180,11 @@ def test_routes_send_each_channel_and_recipient_separately(env, monkeypatch):
 def test_all_clear_skips_level_threshold_and_unknown_route_is_rejected(env, monkeypatch):
     tg = FlakyTelegram(monkeypatch, down=False)
     clear = _event("LOW", kind="ALL_CLEAR")
-    dispatch_alert(clear, queue=env, verbose=False)
+    dispatcher.dispatch_alert(clear, queue=env, verbose=False)
     assert tg.sent == [clear]
     monkeypatch.setattr(config, "ALERT_ROUTES", {"HIGH": ["telegram", "pager"]})
     with pytest.raises(ValueError, match="pager"):
-        DeliveryWorker()
+        dispatcher.DeliveryWorker()
 
 
 class FakeUrlopen:
@@ -196,13 +195,13 @@ class FakeUrlopen:
         self.requests.append(req)
 
         class R:
-            def __enter__(s):
-                return s
+            def __enter__(self):
+                return self
 
-            def __exit__(s, *a):
+            def __exit__(self, *a):
                 return False
 
-            def read(s):
+            def read(self):
                 return b"{}"
 
         return R()
@@ -263,7 +262,7 @@ def test_unconfigured_channels_are_skipped(env, monkeypatch):
     monkeypatch.setattr(dispatcher, "is_telegram_configured", lambda: False)
     for k in ("EXOTEL_SID", "EXOTEL_API_KEY", "EXOTEL_API_TOKEN"):
         monkeypatch.delenv(k, raising=False)
-    res = dispatch_alert(_event(), queue=env, verbose=False)
+    res = dispatcher.dispatch_alert(_event(), queue=env, verbose=False)
     assert set(res["channels"].values()) == {"not_configured"} and env.total_count == 0
 
 
@@ -361,7 +360,7 @@ def test_worker_drains_without_frames_and_pings_heartbeat(env, monkeypatch):
     monkeypatch.setattr(config, "HEARTBEAT_URL", "https://hc.example/ping/abc")
     monkeypatch.setattr(config, "HEARTBEAT_INTERVAL_SECONDS", 300.0)
     healthy = {"ok": True}
-    w = DeliveryWorker(queue=env, alive=lambda: healthy["ok"])
+    w = dispatcher.DeliveryWorker(queue=env, alive=lambda: healthy["ok"])
 
     w.run_once(now=T0 + 10)
     assert [e.event_id for e in tg.sent] == ["left-over"] and pings == ["https://hc.example/ping/abc"]
@@ -378,7 +377,7 @@ def test_worker_drains_without_frames_and_pings_heartbeat(env, monkeypatch):
 
 def test_worker_thread_starts_and_stops_within_budget(env, monkeypatch):
     FlakyTelegram(monkeypatch, down=False)
-    w = DeliveryWorker(queue=env, poll_seconds=0.05).start()
+    w = dispatcher.DeliveryWorker(queue=env, poll_seconds=0.05).start()
     env.enqueue(_event(event_id="late"), error="x", now=T0)
     w.stop(flush_seconds=2.0)
     assert env.get("late").status == DELIVERY_SENT
@@ -411,7 +410,7 @@ def test_a_registered_channel_receives_routed_alerts(env, monkeypatch):
     channels.register_channel(pager)
     monkeypatch.setattr(config, "ALERT_ROUTES", {"CRITICAL": ["pager"]})
     channels.validate_routes(config.ALERT_ROUTES)  # no longer an unknown channel
-    res = dispatch_alert(_event("CRITICAL"), queue=env, verbose=False)
+    res = dispatcher.dispatch_alert(_event("CRITICAL"), queue=env, verbose=False)
     assert pager.sent == [("CRITICAL", "ranger-1")]
     assert res["channels"]["pager:ranger-1"] == "sent"
 
@@ -426,7 +425,7 @@ def test_a_channel_whose_recipients_crash_does_not_stop_the_next_one(env, monkey
     channels.register_channel(channels.FunctionChannel("broken", lambda: True, lambda *a, **k: {}, boom))
     channels.register_channel(pager)
     monkeypatch.setattr(config, "ALERT_ROUTES", {"CRITICAL": ["broken", "pager"]})
-    res = dispatch_alert(_event("CRITICAL"), queue=env, verbose=False)
+    res = dispatcher.dispatch_alert(_event("CRITICAL"), queue=env, verbose=False)
     assert res["channels"]["broken"] == "failed"
     assert pager.sent == [("CRITICAL", "ranger-1")]
 
@@ -462,7 +461,7 @@ def test_failed_heartbeat_is_retried_soon_not_after_a_full_interval(env, monkeyp
     monkeypatch.setattr(config, "HEARTBEAT_URL", "https://hc.example/ping/abc")
     monkeypatch.setattr(config, "HEARTBEAT_INTERVAL_SECONDS", 300.0)
     monkeypatch.setattr(config, "HEARTBEAT_RETRY_SECONDS", 60.0)
-    w = DeliveryWorker(queue=env)
+    w = dispatcher.DeliveryWorker(queue=env)
 
     w.run_once(now=T0)  # monitor unreachable
     w.run_once(now=T0 + 30)
@@ -480,7 +479,7 @@ def test_heartbeat_does_not_stall_when_the_clock_steps_backwards(env, monkeypatc
     monkeypatch.setattr(dispatcher, "http_request", lambda url, **kw: pings.append(url) or {"success": True})
     monkeypatch.setattr(config, "HEARTBEAT_URL", "https://hc.example/ping/abc")
     monkeypatch.setattr(config, "HEARTBEAT_INTERVAL_SECONDS", 300.0)
-    w = DeliveryWorker(queue=env)
+    w = dispatcher.DeliveryWorker(queue=env)
     w.run_once(now=T0 + 10_000)  # clock far ahead before NTP sync
     w.run_once(now=T0)  # clock corrected backwards
     assert len(pings) == 2
@@ -496,7 +495,7 @@ def test_telegram_sent_reports_the_operator_chat_not_the_last_subscriber(env, mo
     monkeypatch.setattr(dispatcher, "send_telegram_alert", send)
     monkeypatch.setattr(dispatcher, "_recipients", lambda channel, event: [None, "555"])
     event = _event("HIGH")
-    res = dispatch_alert(event, queue=env, verbose=False)
+    res = dispatcher.dispatch_alert(event, queue=env, verbose=False)
     assert res["telegram_sent"] is True and res["telegram_status"] == "sent"
     assert "555" in (event.delivery_error or "")  # the subscriber's failure is still recorded on the alert
     assert not res.get("telegram_error")  # the subscriber's error isn't reported as the operator's

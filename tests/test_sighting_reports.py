@@ -1,6 +1,7 @@
 """/report: a person's sighting warns every linked chat, marked as not seen by the camera, with a flood guard."""
 
 import json
+from pathlib import Path
 import time
 
 import pytest
@@ -46,7 +47,7 @@ def test_report_reaches_operator_and_linked_chats(chat, sent):  # noqa: F811
     _run(bot, _report("/report 3 elephants near the school path"))
     assert sorted(sent, key=str) == sorted([None, "555", "666"], key=str)  # None is the operator chat
 
-    logged = [json.loads(line) for line in open(config.ALERT_LOG_FILE, encoding="utf-8")]
+    logged = [json.loads(line) for line in Path(config.ALERT_LOG_FILE).read_text(encoding="utf-8").splitlines()]
     assert logged[-1]["kind"] == "REPORT"
     assert "3 elephants near the school path" in logged[-1]["message"]
     assert "Reported by Ravi" in logged[-1]["message"] and "not the camera" in logged[-1]["message"]

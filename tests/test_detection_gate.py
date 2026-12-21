@@ -19,6 +19,7 @@ import numpy as np
 from ultralytics import YOLO
 
 # Import functions and constants from scripts.run_camera
+from zogan import config
 import zogan.commands.run_camera as ec
 
 FIXTURE_IMAGE = Path(__file__).resolve().parent / "fixtures" / "elephant.jpg"
@@ -26,7 +27,7 @@ FIXTURE_IMAGE = Path(__file__).resolve().parent / "fixtures" / "elephant.jpg"
 
 def test_pipeline():
     print("=== TEST 1: Model Loading ===")
-    model = YOLO(ec.MODEL_PATH)
+    model = YOLO(config.PRETRAINED_MODEL_PATH)
     assert model is not None, "Failed to load model"
     print("✓ YOLO model loaded successfully.")
 
@@ -42,10 +43,10 @@ def test_pipeline():
             c_id = int(b.cls[0])
             conf = float(b.conf[0])
             name = r.names[c_id]
-            if name == ec.TARGET_CLASS and conf >= ec.CONFIDENCE_THRESHOLD:
+            if name == config.TARGET_CLASS and conf >= config.CONFIDENCE_THRESHOLD:
                 elephant_detected = True
                 detected_conf = conf
-                print(f"✓ Detected {name} with confidence {conf:.2f} (Threshold: {ec.CONFIDENCE_THRESHOLD})")
+                print(f"✓ Detected {name} with confidence {conf:.2f} (Threshold: {config.CONFIDENCE_THRESHOLD})")
 
     assert elephant_detected, "Elephant was not detected in elephant.jpg!"
 
@@ -60,9 +61,9 @@ def test_pipeline():
         # Elephant present
         consecutive_frames += 1
         time_since_last_alert = current_time - last_alert_time
-        cooldown_active = time_since_last_alert < ec.ALERT_COOLDOWN_SECONDS
+        cooldown_active = time_since_last_alert < config.ALERT_COOLDOWN_SECONDS
 
-        if consecutive_frames >= ec.REQUIRED_DETECTIONS:
+        if consecutive_frames >= config.REQUIRED_DETECTIONS:
             if not cooldown_active:
                 ec.trigger_alert(detected_conf)
                 last_alert_time = current_time
@@ -71,7 +72,7 @@ def test_pipeline():
             else:
                 print(f"  Frame {frame_idx}: Confirmed, but alert skipped due to active cooldown.")
         else:
-            print(f"  Frame {frame_idx}: Persistence counter: {consecutive_frames}/{ec.REQUIRED_DETECTIONS}")
+            print(f"  Frame {frame_idx}: Persistence counter: {consecutive_frames}/{config.REQUIRED_DETECTIONS}")
 
     assert alerts_triggered == 1, f"Expected exactly 1 alert, got {alerts_triggered}"
     print("✓ Persistence requirement (5 frames) and cooldown prevention verified.")
@@ -86,7 +87,7 @@ def test_pipeline():
         for b in r.boxes:
             c_id = int(b.cls[0])
             conf = float(b.conf[0])
-            if r.names[c_id] == ec.TARGET_CLASS and conf >= ec.CONFIDENCE_THRESHOLD:
+            if r.names[c_id] == config.TARGET_CLASS and conf >= config.CONFIDENCE_THRESHOLD:
                 elephant_in_blank = True
 
     if not elephant_in_blank:
@@ -104,10 +105,10 @@ def test_pipeline():
         300,
         400,
         "ELEPHANT: 96%",
-        ec.COLOR_ALERT_RED,
+        config.COLOR_ALERT_RED,
         is_target=True,
     )
-    ec.draw_hud(test_frame, "ELEPHANT CONFIRMED", ec.COLOR_ALERT_RED, 5, 25.4, 28.0)
+    ec.draw_hud(test_frame, "ELEPHANT CONFIRMED", config.COLOR_ALERT_RED, 5, 25.4, 28.0)
     ec.draw_alert_banner(test_frame)
 
     assert test_frame.shape == img.shape, "Frame shape altered incorrectly"

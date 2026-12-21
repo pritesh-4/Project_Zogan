@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 import numpy as np
 from ultralytics import YOLO
+from zogan import config
 import zogan.commands.run_camera as ec
 
 # Ensure UTF-8 output on Windows
@@ -143,13 +144,13 @@ def test_live_detection_pipeline_with_custom_model():
         for b in r.boxes:
             c_id = int(b.cls[0])
             conf = float(b.conf[0])
-            if r.names.get(c_id) == ec.TARGET_CLASS and conf >= ec.CONFIDENCE_THRESHOLD:
+            if r.names.get(c_id) == config.TARGET_CLASS and conf >= config.CONFIDENCE_THRESHOLD:
                 elephant_detected = True
                 detected_conf = conf
 
     assert elephant_detected, "Custom model failed to detect elephant in elephant.jpg!"
     print(
-        f"  ✓ Custom model detected elephant with {detected_conf * 100:.1f}% confidence (cutoff {ec.CONFIDENCE_THRESHOLD * 100:.0f}%)"
+        f"  ✓ Custom model detected elephant with {detected_conf * 100:.1f}% confidence (cutoff {config.CONFIDENCE_THRESHOLD * 100:.0f}%)"
     )
 
     # 2. Persistence and cooldown simulation
@@ -161,9 +162,9 @@ def test_live_detection_pipeline_with_custom_model():
     for frame_idx in range(1, 8):
         consecutive_frames += 1
         time_since_last_alert = now - last_alert_time
-        cooldown_active = time_since_last_alert < ec.ALERT_COOLDOWN_SECONDS
+        cooldown_active = time_since_last_alert < config.ALERT_COOLDOWN_SECONDS
 
-        if consecutive_frames >= ec.REQUIRED_DETECTIONS:
+        if consecutive_frames >= config.REQUIRED_DETECTIONS:
             if not cooldown_active:
                 ec.trigger_alert(detected_conf)
                 last_alert_time = now
@@ -172,7 +173,7 @@ def test_live_detection_pipeline_with_custom_model():
             else:
                 print(f"    Frame {frame_idx}: Confirmed, but alert skipped (cooldown active)")
         else:
-            print(f"    Frame {frame_idx}: Persistence counter: {consecutive_frames}/{ec.REQUIRED_DETECTIONS}")
+            print(f"    Frame {frame_idx}: Persistence counter: {consecutive_frames}/{config.REQUIRED_DETECTIONS}")
 
     assert alerts_triggered == 1, f"Expected 1 alert, got {alerts_triggered}"
     print("  ✓ 5-frame persistence and cooldown rate limiting verified.")
@@ -185,7 +186,7 @@ def test_live_detection_pipeline_with_custom_model():
         for b in r.boxes:
             c_id = int(b.cls[0])
             conf = float(b.conf[0])
-            if r.names.get(c_id) == ec.TARGET_CLASS and conf >= ec.CONFIDENCE_THRESHOLD:
+            if r.names.get(c_id) == config.TARGET_CLASS and conf >= config.CONFIDENCE_THRESHOLD:
                 elephant_in_blank = True
 
     if not elephant_in_blank:
@@ -198,7 +199,7 @@ def test_live_detection_pipeline_with_custom_model():
     ec.draw_hud(
         test_frame,
         "ELEPHANT CONFIRMED",
-        ec.COLOR_ALERT_RED,
+        config.COLOR_ALERT_RED,
         5,
         30.0,
         25.0,
@@ -238,7 +239,6 @@ def main():
     test_predict_custom()
     test_compare_models()
     test_live_detection_pipeline_with_custom_model()
-    test_phase2_regression()
     print("\n============================================================")
     print("🎉 ALL PHASE 3.4 TESTS PASSED SUCCESSFULLY!")
     print("============================================================")

@@ -32,11 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-try:
-    import yaml
-except ImportError:
-    print("Error: PyYAML is not installed. Run: pip install pyyaml")
-    sys.exit(1)
+import yaml
 
 
 # Supported image extensions for YOLO object detection

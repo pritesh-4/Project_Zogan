@@ -120,7 +120,7 @@ def predict_image(
 
                 label_text = f"ELEPHANT: {conf * 100:.1f}%"
                 font = cv2.FONT_HERSHEY_SIMPLEX
-                (tw, th), baseline = cv2.getTextSize(label_text, font, 0.6, 2)
+                (tw, th), _ = cv2.getTextSize(label_text, font, 0.6, 2)
                 cv2.rectangle(
                     annotated_frame,
                     (x1, max(0, y1 - th - 8)),

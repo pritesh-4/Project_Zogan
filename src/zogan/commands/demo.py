@@ -139,7 +139,8 @@ def main(argv=None) -> int:
             finished = run_camera.main(source=str(clip), no_show=True, model_override=state["model"])
         alerts = []
         if Path(config.ALERT_LOG_FILE).is_file():
-            alerts = [json.loads(line) for line in open(config.ALERT_LOG_FILE, encoding="utf-8") if line.strip()]
+            text = Path(config.ALERT_LOG_FILE).read_text(encoding="utf-8")
+            alerts = [json.loads(line) for line in text.splitlines() if line.strip()]
         levels = [a.get("alert_level") or a.get("risk_info", {}).get("risk_level") for a in alerts]
         if not finished or not alerts:
             return False, f"the elephant reached the village but no alert was raised; see {log}"

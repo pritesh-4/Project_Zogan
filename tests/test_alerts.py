@@ -39,6 +39,7 @@ from unittest.mock import MagicMock, patch
 # Ensure repository root is on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from zogan import config
 from zogan.alerts.dispatcher import dispatch_alert
 from zogan.alerts.event_logger import AlertEventLogger
 from zogan.alerts.history import (
@@ -391,9 +392,9 @@ def test_existing_cooldown_compatibility():
     for _ in range(1, 8):
         consecutive_frames += 1
         time_since_last = current_time - last_alert_time
-        cooldown_active = time_since_last < ec.ALERT_COOLDOWN_SECONDS
+        cooldown_active = time_since_last < config.ALERT_COOLDOWN_SECONDS
 
-        if consecutive_frames >= ec.REQUIRED_DETECTIONS:
+        if consecutive_frames >= config.REQUIRED_DETECTIONS:
             if not cooldown_active:
                 tracked = [{"id": 1, "conf": 0.98, "movement": "STATIONARY"}]
                 risk = {

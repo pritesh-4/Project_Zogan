@@ -182,7 +182,7 @@ def visualize_image(image_path_str: str, save_path_str: Optional[str] = None, sh
                 font = cv2.FONT_HERSHEY_SIMPLEX
                 font_scale = 0.6
                 thickness = 2
-                (tw, th), baseline = cv2.getTextSize(label_text, font, font_scale, thickness)
+                (tw, th), _ = cv2.getTextSize(label_text, font, font_scale, thickness)
 
                 # Tag background rectangle
                 tag_y1 = max(0, y1_clamped - th - 10)

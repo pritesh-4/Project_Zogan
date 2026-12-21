@@ -29,13 +29,13 @@ class FakeUrlopen:
         self.requests.append(req)
 
         class R:
-            def __enter__(s):
-                return s
+            def __enter__(self):
+                return self
 
-            def __exit__(s, *a):
+            def __exit__(self, *a):
                 return False
 
-            def read(s):
+            def read(self):
                 return b"ok"
 
         return R()

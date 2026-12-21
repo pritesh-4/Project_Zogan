@@ -1,5 +1,5 @@
 """
-Pipeline tests: ai.pipeline.Pipeline driven by FakeCamera and a fake model,
+pipeline_mod.Pipeline tests: ai.pipeline.Pipeline driven by FakeCamera and a fake model,
 with no real camera, GPU, display, log files or network.
 """
 
@@ -13,7 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from zogan import config
 import zogan.ai.pipeline as pipeline_mod
-from zogan.ai.pipeline import Pipeline
 from zogan.monitoring.test_doubles import FakeCamera
 
 VILLAGE = (config.VILLAGE_CENTER_LAT, config.VILLAGE_CENTER_LON)
@@ -56,7 +55,7 @@ def make_pipeline(model, camera=None, source="clip.mp4", **kwargs):
     camera = camera or FakeCamera()
     kwargs.setdefault("show", False)
     kwargs.setdefault("sim_mode", True)  # most tests score risk from simulated GPS; the default is off
-    return Pipeline(
+    return pipeline_mod.Pipeline(
         model,
         "fake-model",
         source,

@@ -37,9 +37,8 @@ from zogan import config
 from zogan.alerts.history import load_alerts
 from zogan.alerts.messages import is_camera_sighting, local_time, parse_time, render_long
 from zogan.alerts.models import AlertEvent
-import zogan.alerts.telegram as telegram
 from zogan.alerts.subscribers import APPROVED, PENDING, REJECTED, PhoneBook, SubscriberStore, normalize_phone
-from zogan.alerts.telegram import admin_chat_ids, alert_keyboard, call_api, get_telegram_credentials
+from zogan.alerts.telegram import _PHOTO_IDS, admin_chat_ids, alert_keyboard, call_api, get_telegram_credentials
 
 # Who may do what. Anyone: learn about the bot and ask to link. Subscribers (approved): read-only views.
 # Admins (TELEGRAM_CHAT_ID / TELEGRAM_EXTRA_CHAT_IDS): everything, including the alert buttons and approvals.
@@ -326,8 +325,10 @@ class TelegramBot:
                 "",
                 "Alert buttons:",
                 "✅ Acknowledge - you are handling it; reminders stop, updates and the all-clear still come",
-                "🐘 Real elephant / ❌ False alarm - helps train a better detector. Mark false alarm only if no "
-                "elephant appears anywhere in the clip (/clip).",
+                (
+                    "🐘 Real elephant / ❌ False alarm - helps train a better detector. Mark false alarm only if no "
+                    "elephant appears anywhere in the clip (/clip)."
+                ),
             ]
         lines += ["", "This is a research prototype, not a certified safety system. Always follow forest staff."]
         self._reply(chat_id, "\n".join(lines))
@@ -515,7 +516,7 @@ class TelegramBot:
         thumb = rec.get("thumbnail_path")
         if thumb and Path(thumb).is_file():
             fields = {"chat_id": chat_id, "caption": text[:1024], "reply_markup": keyboard}
-            file_id = telegram._PHOTO_IDS.get(str(thumb))  # the alert already uploaded it: no second upload
+            file_id = _PHOTO_IDS.get(str(thumb))  # the alert already uploaded it: no second upload
             if file_id and self.api("sendPhoto", {**fields, "photo": file_id}).get("success"):
                 return
             self.api("sendPhoto", fields, "photo", thumb, "image/jpeg", timeout=30.0)
@@ -778,7 +779,7 @@ def main(argv=None) -> int:
     try:
         TelegramBot().run_forever()
     except KeyboardInterrupt:
-        pass
+        pass  # Ctrl+C is the normal way to stop the bot
     return 0
 
 

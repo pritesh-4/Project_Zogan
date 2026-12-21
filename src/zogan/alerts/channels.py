@@ -53,12 +53,12 @@ def http_request(
             header = e.headers.get("Retry-After") if e.headers else None
             retry_after = float(header) if header else None
         except ValueError:
-            pass
+            pass  # Retry-After given as a date, not seconds: use the default back-off
         detail = ""
         try:
             detail = e.read().decode("utf-8", errors="replace")[:200]
         except Exception:
-            pass
+            pass  # no readable error body; the HTTP status is reported anyway
         return {
             "success": False,
             "status": "http_error",
@@ -278,13 +278,17 @@ class Channel(Protocol):
     """
 
     @property
-    def name(self) -> str: ...
+    def name(self) -> str:
+        """The channel's name in ALERT_ROUTES, e.g. "sms"."""
 
-    def is_configured(self) -> bool: ...
+    def is_configured(self) -> bool:
+        """True when its credentials and settings are present."""
 
-    def recipients(self, event: AlertEvent) -> List[Optional[str]]: ...
+    def recipients(self, event: AlertEvent) -> List[Optional[str]]:
+        """Who gets this event; [None] for a channel with one fixed destination."""
 
-    def send(self, event: AlertEvent, recipient: Optional[str], timeout: float) -> Dict[str, Any]: ...
+    def send(self, event: AlertEvent, recipient: Optional[str], timeout: float) -> Dict[str, Any]:
+        """Delivers it; returns {"success": bool, "status": str, ...}. Never raises."""
 
 
 @dataclass(frozen=True)

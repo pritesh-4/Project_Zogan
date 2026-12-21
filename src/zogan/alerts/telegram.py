@@ -74,7 +74,7 @@ def load_env(env_file: Union[str, Path] = ".env") -> None:
                     if key and key not in os.environ:
                         os.environ[key] = val
     except Exception:
-        pass
+        pass  # an unreadable .env must not stop the program; settings stay as they are
 
 
 # Attempt automatic .env loading upon module import
@@ -261,7 +261,7 @@ def send_telegram_photo(
         while len(_PHOTO_IDS) > 32:
             _PHOTO_IDS.pop(next(iter(_PHOTO_IDS)))
     except (KeyError, IndexError, TypeError):
-        pass
+        pass  # unexpected reply shape: the photo is simply not cached for reuse
     return res
 
 
@@ -305,7 +305,7 @@ def _post(url: str, payload: bytes, content_type: str, timeout: float) -> Dict[s
                 error_msg += f" - {err_json['description']}"
             retry_after = (err_json.get("parameters") or {}).get("retry_after")
         except Exception:
-            pass
+            pass  # the error body is not JSON; the HTTP status already says what failed
         return {
             "success": False,
             "status": "http_error",

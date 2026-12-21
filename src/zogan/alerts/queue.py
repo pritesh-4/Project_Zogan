@@ -192,7 +192,7 @@ class PersistentAlertQueue:
                     try:
                         os.unlink(tmp_path)
                     except OSError:
-                        pass
+                        pass  # the temp file is gone already; the save error is what matters
                 return False
             if self.last_save_error is not None:
                 print(f"[QUEUE] Offline queue saved again to {self.queue_file}")

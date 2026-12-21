@@ -39,6 +39,7 @@ import cv2
 from ultralytics import YOLO
 
 # Project modules
+from zogan import config
 import zogan.commands.run_camera as ec
 from zogan.ai.tracking import (
     ElephantTracker,
@@ -269,9 +270,9 @@ def test_alert_logic_preserved():
     for frame_idx in range(1, 8):
         consecutive_frames += 1
         time_since_last = current_time - last_alert_time
-        cooldown_active = time_since_last < ec.ALERT_COOLDOWN_SECONDS
+        cooldown_active = time_since_last < config.ALERT_COOLDOWN_SECONDS
 
-        if consecutive_frames >= ec.REQUIRED_DETECTIONS:
+        if consecutive_frames >= config.REQUIRED_DETECTIONS:
             if not cooldown_active:
                 tracked_info = [{"id": 1, "conf": 0.96, "movement": DIRECTION_RIGHT}]
                 ec.trigger_alert(0.96, tracked_info=tracked_info)
@@ -281,7 +282,7 @@ def test_alert_logic_preserved():
             else:
                 print(f"  Frame {frame_idx}: Confirmed, but alert skipped due to active cooldown.")
         else:
-            print(f"  Frame {frame_idx}: Persistence counter: {consecutive_frames}/{ec.REQUIRED_DETECTIONS}")
+            print(f"  Frame {frame_idx}: Persistence counter: {consecutive_frames}/{config.REQUIRED_DETECTIONS}")
 
     assert alerts_triggered == 1, f"Expected 1 alert, got {alerts_triggered}"
     print("  ✓ 5-frame persistence, cooldown rate limiting, and enhanced alert verified.")
@@ -304,7 +305,7 @@ def test_end_to_end_tracking_pipeline():
             for b in r.boxes:
                 c_id = int(b.cls[0])
                 conf = float(b.conf[0])
-                if r.names[c_id] == ec.TARGET_CLASS and conf >= ec.CONFIDENCE_THRESHOLD:
+                if r.names[c_id] == config.TARGET_CLASS and conf >= config.CONFIDENCE_THRESHOLD:
                     tid = int(b.id[0]) if getattr(b, "id", None) is not None and b.id is not None else 1
                     confirmed.append(
                         {
@@ -329,7 +330,7 @@ def test_end_to_end_tracking_pipeline():
         int(t.bbox[2]),
         int(t.bbox[3]),
         label=f"ELEPHANT #{t.track_id} | {int(t.confidence * 100)}%",
-        color=ec.COLOR_ALERT_RED,
+        color=config.COLOR_ALERT_RED,
         is_target=True,
         sub_label=t.movement,
         trajectory=list(t.history),
@@ -337,7 +338,7 @@ def test_end_to_end_tracking_pipeline():
     ec.draw_hud(
         annotated,
         status_text="ELEPHANT CONFIRMED",
-        status_color=ec.COLOR_ALERT_RED,
+        status_color=config.COLOR_ALERT_RED,
         detection_count=5,
         fps=29.2,
         cooldown_remaining=0.0,
@@ -389,7 +390,7 @@ def test_video_replay_option(tmp_path, monkeypatch):
         Path(video_path).unlink()
         print("  ✓ Cleaned up scratch test video.")
     except Exception:
-        pass
+        pass  # a leftover scratch video is harmless
 
 
 def test_movement_threshold_scales_with_box_height():
@@ -422,7 +423,6 @@ def run_all_tests():
     test_lost_track_cleanup()
     test_alert_logic_preserved()
     test_end_to_end_tracking_pipeline()
-    test_video_replay_option()
 
     print("\n" + "=" * 60)
     print("🎉 ALL 14 PHASE 4 TESTS PASSED SUCCESSFULLY!")
