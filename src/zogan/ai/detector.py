@@ -18,7 +18,7 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 import cv2
 import numpy as np
@@ -43,7 +43,8 @@ def load_model(model_path: str):
     return YOLO(model_path)
 
 
-def _iou(a, b) -> float:
+def iou(a, b) -> float:
+    """Intersection over union of two (x1, y1, x2, y2) boxes."""
     ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
     iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
     inter = ix * iy
@@ -68,7 +69,7 @@ class IoUTracker:
         """boxes: (class_id, xyxy) per detection. Returns one track ID per box, in order."""
         pairs = sorted(
             (
-                (_iou(bbox, t["bbox"]), i, tid)
+                (iou(bbox, t["bbox"]), i, tid)
                 for i, (cls, bbox) in enumerate(boxes)
                 for tid, t in self._tracks.items()
                 if t["cls"] == cls
@@ -77,8 +78,8 @@ class IoUTracker:
         )
         ids: List[Optional[int]] = [None] * len(boxes)
         matched = set()
-        for iou, i, tid in pairs:
-            if iou < self.iou_threshold:
+        for overlap, i, tid in pairs:
+            if overlap < self.iou_threshold:
                 break
             if ids[i] is None and tid not in matched:
                 ids[i] = tid
@@ -92,8 +93,8 @@ class IoUTracker:
             if ids[i] is None:
                 ids[i] = self._next_id
                 self._next_id += 1
-            self._tracks[ids[i]] = {"bbox": bbox, "cls": cls, "missed": 0}
-        return ids
+            self._tracks[ids[i]] = {"bbox": bbox, "cls": cls, "missed": 0}  # type: ignore[index]
+        return cast(List[int], ids)  # every slot is filled above
 
 
 class OnnxRFDETR:
@@ -139,8 +140,13 @@ class OnnxRFDETR:
             if best[q] < self.conf:
                 break
             cx, cy, bw, bh = dets[q]
-            xyxy = ((cx - bw / 2) * w, (cy - bh / 2) * h, (cx + bw / 2) * w, (cy + bh / 2) * h)
-            out.append((int(cls_ids[q]), float(best[q]), tuple(float(v) for v in xyxy)))
+            xyxy = (
+                float((cx - bw / 2) * w),
+                float((cy - bh / 2) * h),
+                float((cx + bw / 2) * w),
+                float((cy + bh / 2) * h),
+            )
+            out.append((int(cls_ids[q]), float(best[q]), xyxy))
         return out
 
     def track(self, frame, **kwargs):
@@ -187,7 +193,7 @@ class Detector:
     """
 
     def __init__(self, target_class: str = "elephant"):
-        self._model = None  # ultralytics.YOLO once loaded
+        self._model: Any = None  # ultralytics.YOLO once loaded
         self._target_class = target_class.lower()
         self._metadata = DetectorMetadata()
         self._tracker_config: Optional[str] = None

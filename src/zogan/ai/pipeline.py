@@ -32,6 +32,7 @@ from zogan.ai.geofence import (
 )
 from zogan.ai.image_zones import classify, distance_to_protected, foot_point, load_image_zones, place_name
 from zogan.ai.latest_frame import open_capture
+from zogan.ai.motion import MotionGate
 from zogan.ai.renderer import draw_alert_banner, draw_bounding_box, draw_hud, draw_zones
 from zogan.ai.risk_engine import (
     RISK_CRITICAL,
@@ -41,9 +42,11 @@ from zogan.ai.risk_engine import (
     EventLifecycleManager,
     MovementTrendTracker,
     RiskEngine,
+    ThreatAssessment,
     risk_at_least,
 )
 from zogan.ai.tracking import DIRECTION_DOWN, DIRECTION_LEFT, DIRECTION_RIGHT, DIRECTION_UP, ElephantTracker
+from zogan.ai.uncertain_frames import UncertainFrameSaver
 from zogan.alerts import DeliveryWorker, IncidentNotifier, create_alert_event, dispatch_alert, get_alert_queue
 from zogan.alerts.dispatcher import flush_in_flight
 from zogan.alerts.telegram import is_telegram_configured
@@ -258,6 +261,7 @@ class Pipeline:
             movement_threshold=movement_threshold,
             max_lost_frames=config.MAX_LOST_FRAMES,
             window_size=config.SMOOTHING_WINDOW_FRAMES,
+            movement_box_fraction=config.MOVEMENT_THRESHOLD_BOX_FRACTION,
         )
         self.zones = create_default_zones(
             village_center=(config.VILLAGE_CENTER_LAT, config.VILLAGE_CENTER_LON),
@@ -322,6 +326,9 @@ class Pipeline:
             if config.EVENT_CLIPS_ENABLED
             else None
         )
+        self.uncertain_frames = UncertainFrameSaver.from_config() if config.UNCERTAIN_FRAMES_ENABLED else None
+        self.motion_gate = MotionGate.from_config() if config.MOTION_GATE_ENABLED else None
+        self.detector_idle = False  # this frame was skipped by the motion gate
 
         # Runtime state
         self.fallback_track_id = -1  # negative: never collides with tracker-assigned IDs (1, 2, ...)
@@ -333,7 +340,7 @@ class Pipeline:
         self.prev_frame_time = time.time()
         self.fps = 0.0
         self.frame_number = 0
-        self.current_risk_assessment = None
+        self.current_risk_assessment: Optional[ThreatAssessment] = None
         self.alerts_dispatched = 0
         # Can the camera see? Fog or a blocked lens looks exactly like "no elephant" to the detector.
         self.visibility = (
@@ -420,6 +427,12 @@ class Pipeline:
         self.watchdog.stopping()
         if self.clips is not None:
             self.clips.close()
+        if self.motion_gate is not None:
+            print(
+                f"[INFO] Motion gate: detector ran on {self.motion_gate.duty:.0%} of {self.motion_gate.frames} frames."
+            )
+        if self.uncertain_frames is not None and self.uncertain_frames.saved:
+            print(f"[INFO] Saved {self.uncertain_frames.saved} uncertain frames to {config.UNCERTAIN_FRAME_DIR}.")
         if self.camera is not None:
             self.camera.release()
         if self.bot is not None:
@@ -543,15 +556,23 @@ class Pipeline:
             if changed is not None:
                 self._on_visibility_change(changed, now)
 
-        try:
-            results = self.model.track(frame, persist=True, tracker=self.tracker_config, verbose=False)
-            self.detector_consecutive_failures = 0
-            # The pin warning itself was logged once at startup; per frame only the status is kept.
-            self.health.record_detector_status(SUBSYSTEM_DEGRADED if self.model_warning else SUBSYSTEM_READY)
-        except Exception as e:
-            return self._handle_detector_failure(frame, e, now)
+        self.detector_idle = self.motion_gate is not None and not self.motion_gate.should_detect(frame, now)
+        if self.detector_idle:
+            results = []  # nothing moved and no elephant lately: the rest of the frame runs as "nothing seen"
+        else:
+            try:
+                results = self.model.track(frame, persist=True, tracker=self.tracker_config, verbose=False)
+                self.detector_consecutive_failures = 0
+                # The pin warning itself was logged once at startup; per frame only the status is kept.
+                self.health.record_detector_status(SUBSYSTEM_DEGRADED if self.model_warning else SUBSYSTEM_READY)
+            except Exception as e:
+                return self._handle_detector_failure(frame, e, now)
 
         candidates, low_conf, others = self._parse_results(results)
+        if self.motion_gate is not None and (candidates or low_conf):
+            self.motion_gate.keep_awake(now)
+        if self.uncertain_frames is not None and low_conf and not candidates:
+            self.uncertain_frames.offer(frame, low_conf, now)  # raw frame: _render draws on it next
         active_tracks = self.tracker.update(self._assign_track_ids(candidates), frame_idx=self.frame_number)
         self._assess_risk(active_tracks, now, frame.shape)
         self._render(frame, active_tracks, low_conf, others, now)
@@ -594,11 +615,13 @@ class Pipeline:
         return self.visibility.state, ", ".join(REASON_TEXT.get(r, r) for r in self.visibility.reasons)
 
     def _on_visibility_change(self, state: str, now: float) -> None:
-        desc = self.visibility.describe()
+        visibility = self.visibility
+        assert visibility is not None  # only called with a monitor
+        desc = visibility.describe()
         self.health.record_visibility(state, desc)
         print(
             f"[VISIBILITY] Camera view {desc}"
-            + (f" | metrics: {self.visibility.metrics.to_dict()}" if self.visibility.metrics else "")
+            + (f" | metrics: {visibility.metrics.to_dict()}" if visibility.metrics else "")
         )
         if state == VIEW_BLIND:
             self._view_was_blind = True
@@ -849,6 +872,9 @@ class Pipeline:
             if view != VIEW_CLEAR:  # "no elephant" means little when the camera can't see
                 status_text = f"VIEW {view}: {why.upper()}"
                 status_color = config.COLOR_WARN_YELLOW
+            elif self.detector_idle:
+                status_text = "MONITORING (No motion, detector idle)"
+                status_color = config.COLOR_SAFE_GREEN
             else:
                 status_text = "MONITORING (No Elephant Detected)"
                 status_color = config.COLOR_SAFE_GREEN

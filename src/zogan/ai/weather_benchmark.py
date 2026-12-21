@@ -28,6 +28,7 @@ import yaml
 from zogan import config  # noqa: E402
 from zogan.ai import weather  # noqa: E402
 from zogan.ai.data.build_dataset import label_path_for  # noqa: E402
+from zogan.ai.detector import iou  # noqa: E402
 from zogan.ai.visibility import measure  # noqa: E402
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -96,14 +97,6 @@ def read_boxes(label: Path, class_id: int, w: int, h: int) -> List[Box]:
 
 
 # ----------------------------------------------------------------------------- matching
-
-
-def iou(a: Box, b: Box) -> float:
-    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
-    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
-    inter = ix * iy
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union > 0 else 0.0
 
 
 def match(preds: Sequence[Tuple[float, Box]], truth: Sequence[Box], threshold: float = 0.5) -> Tuple[int, int]:

@@ -15,7 +15,8 @@ Key Features:
   - Bounded position history (default MAX_HISTORY = 20)
   - Image-space movement direction estimation:
       RIGHT, LEFT, UP, DOWN, STATIONARY, UNKNOWN
-  - Configurable pixel movement threshold (default: 10 pixels) to avoid jitter
+  - Movement threshold: a pixel floor against jitter, or a share of the box height if larger, so a near (large)
+    elephant must move further in pixels than a far one
   - Multi-frame window smoothing to suppress detection noise
   - Multiple simultaneous elephant track maintenance
   - Lost-track tolerance and automatic expiration cleanup
@@ -42,6 +43,7 @@ from typing import Dict, List, Optional, Tuple, Union
 
 DEFAULT_MAX_HISTORY: int = 20
 DEFAULT_MOVEMENT_THRESHOLD: float = 10.0  # Pixels
+DEFAULT_MOVEMENT_BOX_FRACTION: float = 0.0  # Share of the box height; 0 = pixel threshold only
 DEFAULT_MAX_LOST_FRAMES: int = 30  # ~1.0s at 30 fps
 DEFAULT_SMOOTHING_WINDOW: int = 5  # Frames evaluated for stable trend
 
@@ -137,10 +139,12 @@ class TrackedElephant:
         max_history: int = DEFAULT_MAX_HISTORY,
         movement_threshold: float = DEFAULT_MOVEMENT_THRESHOLD,
         window_size: int = DEFAULT_SMOOTHING_WINDOW,
+        movement_box_fraction: float = DEFAULT_MOVEMENT_BOX_FRACTION,
     ):
         self.track_id: int = int(track_id)
         self.max_history: int = max_history
         self.movement_threshold: float = float(movement_threshold)
+        self.movement_box_fraction: float = float(movement_box_fraction)
         self.window_size: int = max(2, window_size)
 
         self.history: deque = deque(maxlen=max_history)
@@ -206,7 +210,7 @@ class TrackedElephant:
         if len(self.history) < 2:
             return DIRECTION_UNKNOWN
 
-        thresh = self.movement_threshold if threshold is None else threshold
+        thresh = self.effective_threshold() if threshold is None else threshold
         win = self.window_size if window is None else max(2, window)
 
         # Reference point from 'win' frames ago, or oldest in history
@@ -215,6 +219,11 @@ class TrackedElephant:
         curr_point = self.history[-1]
 
         return estimate_direction(ref_point, curr_point, threshold=thresh)
+
+    def effective_threshold(self) -> float:
+        """Pixel threshold for this track: the pixel floor, or movement_box_fraction of the box height if larger."""
+        height = abs(float(self.bbox[3]) - float(self.bbox[1]))
+        return max(self.movement_threshold, self.movement_box_fraction * height)
 
     def get_displacement(self, window: Optional[int] = None) -> Tuple[float, float, float]:
         """
@@ -271,9 +280,11 @@ class ElephantTracker:
         movement_threshold: float = DEFAULT_MOVEMENT_THRESHOLD,
         max_lost_frames: int = DEFAULT_MAX_LOST_FRAMES,
         window_size: int = DEFAULT_SMOOTHING_WINDOW,
+        movement_box_fraction: float = DEFAULT_MOVEMENT_BOX_FRACTION,
     ):
         self.max_history: int = max_history
         self.movement_threshold: float = float(movement_threshold)
+        self.movement_box_fraction: float = float(movement_box_fraction)
         self.max_lost_frames: int = max_lost_frames
         self.window_size: int = window_size
 
@@ -335,6 +346,7 @@ class ElephantTracker:
                     max_history=self.max_history,
                     movement_threshold=self.movement_threshold,
                     window_size=self.window_size,
+                    movement_box_fraction=self.movement_box_fraction,
                 )
                 self.tracks[tid] = track
 

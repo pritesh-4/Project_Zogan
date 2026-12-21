@@ -172,7 +172,10 @@ def main(
     print(
         f"Tracker:              {'IoU tracker' if model_path.lower().endswith('.onnx') else f'ByteTrack ({tracker_config})'}"
     )
-    print(f"Movement Threshold:   {movement_threshold} pixels")
+    print(
+        f"Movement Threshold:   {movement_threshold} px or {config.MOVEMENT_THRESHOLD_BOX_FRACTION:.0%} of box height"
+    )
+    print(f"Motion Gate:          {'ON' if config.MOTION_GATE_ENABLED else 'OFF'}")
     if config.IMAGE_ZONES:
         print(f"Geofencing Mode:      IMAGE ZONES ({len(config.IMAGE_ZONES)} drawn on this camera's view)")
     else:
@@ -226,7 +229,7 @@ if __name__ == "__main__":
         "--thresh-px",
         type=float,
         default=config.MOVEMENT_THRESHOLD_PIXELS,
-        help=f"Movement threshold in pixels (default: {config.MOVEMENT_THRESHOLD_PIXELS})",
+        help=f"Movement pixel floor; the box-height share MOVEMENT_THRESHOLD_BOX_FRACTION applies above it (default: {config.MOVEMENT_THRESHOLD_PIXELS})",
     )
     parser.add_argument(
         "--tracker",

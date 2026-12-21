@@ -160,7 +160,11 @@ CAMERA_INDEX: int = 0
 # 🎯 TRACKING CONFIGURATION
 # =============================================================================
 TRACKER_CONFIG: str = "bytetrack.yaml"
-MOVEMENT_THRESHOLD_PIXELS: float = 10.0  # Minimum pixels to count as movement
+# A track counts as moving when its centre moved more than the larger of these over SMOOTHING_WINDOW_FRAMES:
+# a pixel floor against box jitter, and a share of the box height, so a near (large) elephant must move further in
+# pixels than a far (small) one. Box height stands in for distance; it is not a measured speed.
+MOVEMENT_THRESHOLD_PIXELS: float = 4.0
+MOVEMENT_THRESHOLD_BOX_FRACTION: float = 0.1
 MAX_POSITION_HISTORY: int = 20  # Bounded history per track
 MAX_LOST_FRAMES: int = 30  # Frames before evicting lost track (~1s at 30fps)
 SMOOTHING_WINDOW_FRAMES: int = 5  # Multi-frame smoothing window
@@ -351,6 +355,27 @@ EVENT_CLIP_PRE_SECONDS: float = 5.0  # Rolling buffer kept in memory (JPEG-encod
 EVENT_CLIP_POST_SECONDS: float = 10.0  # Keep recording this long after the elephant was last confirmed
 EVENT_CLIP_MAX_SECONDS: float = 120.0  # Hard cap on one clip's length
 EVENT_CLIP_MAX_DISK_MB: float = 2048.0  # Oldest clips deleted before a new one starts once over this
+
+# Uncertain frames (src/zogan/ai/uncertain_frames.py): frames with a possible elephant below CONFIDENCE_THRESHOLD and
+# no confirmed one, saved with pre-labels as a `zogan build-dataset` source for labelling and retraining. They stay on
+# this device; the frames may show people, so treat the folder like the event clips.
+UNCERTAIN_FRAMES_ENABLED: bool = True
+UNCERTAIN_FRAME_DIR: str = os.path.join(LOG_DIR, "uncertain")
+UNCERTAIN_MIN_CONFIDENCE: float = 0.40  # Below this a box is mostly noise
+UNCERTAIN_MIN_INTERVAL_SECONDS: float = 5.0  # At most one frame per this many seconds
+UNCERTAIN_REPEAT_SECONDS: float = 600.0  # Boxes at a spot saved within this long are not saved again
+UNCERTAIN_MAX_DISK_MB: float = 500.0  # Oldest frames deleted once over this
+
+# Motion gate (src/zogan/ai/motion.py): skip the detector on frames where nothing moved, to save CPU and power on
+# solar/battery sites. Off by default: a skipped frame is one where an elephant cannot be seen. When on, the detector
+# still runs on every frame for MOTION_GATE_HOLD_SECONDS after motion or any elephant, and at least every
+# MOTION_GATE_MAX_SKIP_SECONDS on a still view (the most a still elephant's detection is delayed).
+MOTION_GATE_ENABLED: bool = False
+MOTION_GATE_WIDTH: int = 320  # Frames are compared at this width (grayscale, blurred)
+MOTION_GATE_PIXEL_DELTA: int = 25  # Gray-level change (0-255) that counts as a changed pixel; above IR sensor noise
+MOTION_GATE_MIN_AREA: float = 0.001  # Share of changed pixels that counts as motion (a far elephant is ~0.1 %)
+MOTION_GATE_HOLD_SECONDS: float = 30.0
+MOTION_GATE_MAX_SKIP_SECONDS: float = 2.0
 
 # Camera Recovery Configuration
 CAMERA_RECONNECT_ENABLED: bool = True

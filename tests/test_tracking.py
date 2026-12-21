@@ -392,6 +392,18 @@ def test_video_replay_option(tmp_path, monkeypatch):
         pass
 
 
+def test_movement_threshold_scales_with_box_height():
+    """The same 20 px step is movement for a small (far) elephant and jitter for a large (near) one."""
+    tracker = ElephantTracker(movement_threshold=4.0, window_size=2, movement_box_fraction=0.1)
+    tracker.update([{"id": 1, "bbox": (100, 100, 140, 140)}, {"id": 2, "bbox": (100, 300, 500, 700)}], frame_idx=1)
+    tracker.update([{"id": 1, "bbox": (120, 100, 160, 140)}, {"id": 2, "bbox": (120, 300, 520, 700)}], frame_idx=2)
+    far, near = tracker.get_track(1), tracker.get_track(2)
+    assert far.effective_threshold() == 4.0  # 10 % of 40 px is below the pixel floor
+    assert near.effective_threshold() == 40.0
+    assert far.movement == DIRECTION_RIGHT
+    assert near.movement == DIRECTION_STATIONARY
+
+
 def run_all_tests():
     print("=" * 60)
     print("🐘 RUNNING PROJECT ZOGAN PHASE 4 TRACKING TEST SUITE")

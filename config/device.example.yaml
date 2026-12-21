@@ -71,3 +71,8 @@ DEVICE_ID: zogan-cam-01
 # Storage
 # ALERT_LOG_FILE: /var/lib/zogan/alerts.jsonl
 # ALERT_QUEUE_FILE: /var/lib/zogan/delivery_queue.jsonl
+# UNCERTAIN_FRAME_DIR: /var/lib/zogan/uncertain     # below-threshold frames for labelling
+# UNCERTAIN_FRAMES_ENABLED: false                   # turn off where frames must not be kept
+
+# Solar / battery site: skip the detector on frames where nothing moved
+# MOTION_GATE_ENABLED: true
