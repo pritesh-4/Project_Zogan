@@ -374,6 +374,17 @@ EVENT_CLIP_POST_SECONDS: float = 10.0  # Keep recording this long after the elep
 EVENT_CLIP_MAX_SECONDS: float = 120.0  # Hard cap on one clip's length
 EVENT_CLIP_MAX_DISK_MB: float = 2048.0  # Oldest clips deleted before a new one starts once over this
 
+# Privacy (src/zogan/ai/privacy.py, docs/PRIVACY.md; India's DPDP Act 2023): people are pixelated in everything stored
+# as a picture (event clips, alert thumbnails, uncertain frames), found with the COCO "person" class of
+# PRIVACY_PERSON_MODEL at a low confidence, so doubt blurs. If that model cannot run, the image or clip is not kept.
+# Best effort: a far, hidden or dark person can be missed. Clips, thumbnails and uncertain frames older than
+# PRIVACY_RETENTION_DAYS are deleted (0 = keep until the disk quotas); copy what training needs before then.
+PRIVACY_BLUR_PEOPLE: bool = True
+PRIVACY_PERSON_MODEL: str = PRETRAINED_MODEL_PATH
+PRIVACY_PERSON_CONFIDENCE: float = 0.25
+PRIVACY_DETECT_EVERY_N_FRAMES: int = 3  # In clips; boxes of the last two looks cover the frames between
+PRIVACY_RETENTION_DAYS: float = 30.0
+
 # Uncertain frames (src/zogan/ai/uncertain_frames.py): frames with a possible elephant below CONFIDENCE_THRESHOLD and
 # no confirmed one, saved with pre-labels as a `zogan build-dataset` source for labelling and retraining. They stay on
 # this device; the frames may show people, so treat the folder like the event clips.

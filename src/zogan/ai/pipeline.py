@@ -49,6 +49,7 @@ from zogan.ai.risk_engine import (
     risk_at_least,
 )
 from zogan.ai.tracking import DIRECTION_DOWN, DIRECTION_LEFT, DIRECTION_RIGHT, DIRECTION_UP, ElephantTracker
+from zogan.ai.privacy import PersonBlurrer, prune_expired_media
 from zogan.ai.uncertain_frames import UncertainFrameSaver
 from zogan.alerts import DeliveryWorker, IncidentNotifier, create_alert_event, dispatch_alert, get_alert_queue
 from zogan.alerts.dispatcher import flush_in_flight
@@ -343,6 +344,8 @@ class Pipeline:
         # One approach trend per elephant (track ID), so a different elephant becoming the nearest one cannot fake a
         # trend.
         self.image_trends: Dict[int, MovementTrendTracker] = {}
+        self.blurrer = PersonBlurrer.from_config() if config.PRIVACY_BLUR_PEOPLE else None
+        self._next_prune = 0.0  # PRIVACY_RETENTION_DAYS is applied at start, then hourly
         self.clips = (
             EventClipRecorder(
                 config.EVENT_CLIP_DIR,
@@ -350,11 +353,14 @@ class Pipeline:
                 post_seconds=config.EVENT_CLIP_POST_SECONDS,
                 max_seconds=config.EVENT_CLIP_MAX_SECONDS,
                 max_disk_mb=config.EVENT_CLIP_MAX_DISK_MB,
+                blurrer=self.blurrer,
             )
             if config.EVENT_CLIPS_ENABLED
             else None
         )
-        self.uncertain_frames = UncertainFrameSaver.from_config() if config.UNCERTAIN_FRAMES_ENABLED else None
+        self.uncertain_frames = (
+            UncertainFrameSaver.from_config(blurrer=self.blurrer) if config.UNCERTAIN_FRAMES_ENABLED else None
+        )
         self.motion_gate = MotionGate.from_config() if config.MOTION_GATE_ENABLED else None
         self.detector_idle = False  # this frame was skipped by the motion gate
 
@@ -579,6 +585,12 @@ class Pipeline:
         if delta > 0:
             self.fps = 0.9 * self.fps + 0.1 * (1.0 / delta) if self.fps > 0 else (1.0 / delta)
 
+        if now >= self._next_prune:
+            self._next_prune = now + 3600.0
+            try:
+                prune_expired_media(now)
+            except Exception as e:  # retention must never stop detection
+                print(f"[WARNING] Expired media not deleted: {e}")
         if self.clips is not None:
             self.clips.add_frame(frame, now)  # raw frame, before anything draws on it
         if self.visibility is not None:

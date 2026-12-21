@@ -54,7 +54,7 @@ To do or After pilot below waits for that.
 | Item | Status |
 |---|---|
 | Shadow mode: log every alert, send none (`SHADOW_MODE`, `zogan run --shadow`) | Done |
-| Privacy minimum: blur people in stored clips, thumbnails and uncertain frames; retention limit | To do |
+| Privacy minimum: blur people in stored clips, thumbnails and uncertain frames; retention limit ([PRIVACY.md](PRIVACY.md)) | Done |
 | 24 h offline soak test: no lost events, result recorded | To do |
 | Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | To do |
 | `docs/HARDWARE.md`: reference parts list, marked untested | To do |
@@ -141,7 +141,7 @@ To do or After pilot below waits for that.
 |---|---|---|
 | J. Pilot | 1–5 nodes in shadow mode for 2–4 weeks with a partner: log everything, alert nobody | To do |
 | J | Measure recall against ranger logs, false alarms per night and latency; tune thresholds; go live | To do |
-| K. Trust & safety | Privacy aligned with India's DPDP Act 2023: blur people in stored clips, retention limits, consent | To do |
+| K. Trust & safety | Privacy aligned with India's DPDP Act 2023: blur people in stored clips, retention limits, consent | Partly done: blurring and retention ([PRIVACY.md](PRIVACY.md)); consent and notices are the deploying partner's, guided there |
 | K | Secure boot, encrypted storage, signed models, threat model | To do |
 | K | Honesty statement: what Zogan can and cannot detect (README, "What's real and what's not") | Done |
 | L. Open release | Open ground-level Asian-elephant RGB + thermal + seismic dataset (licensed, consented) and model card | To do |

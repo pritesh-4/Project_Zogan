@@ -43,6 +43,21 @@ def load_model(model_path: str):
     return YOLO(model_path)
 
 
+def detect_class_boxes(model, frame, class_name: str, conf: float) -> List[Tuple[float, float, float, float]]:
+    """xyxy boxes of one class (e.g. "person") from either backend, without tracking. [] if the model lacks it."""
+    ids = [int(i) for i, n in model.names.items() if str(n).lower() == class_name.lower()]
+    if not ids:
+        return []
+    if isinstance(model, OnnxRFDETR):
+        return [xyxy for cls, score, xyxy in model.predict_boxes(frame) if cls in ids and score >= conf]
+    boxes: List[Tuple[float, float, float, float]] = []
+    for result in model.predict(frame, conf=conf, classes=ids, verbose=False):
+        for box in result.boxes:
+            x1, y1, x2, y2 = (float(v) for v in box.xyxy[0])
+            boxes.append((x1, y1, x2, y2))
+    return boxes
+
+
 def iou(a, b) -> float:
     """Intersection over union of two (x1, y1, x2, y2) boxes."""
     ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
