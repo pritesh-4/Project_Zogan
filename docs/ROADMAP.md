@@ -58,7 +58,7 @@ To do or After pilot below waits for that.
 | 24 h offline soak test: no lost events, result recorded | To do |
 | Track A closed either way: RF-DETR becomes default only if `zogan promote` passes | To do |
 | `docs/HARDWARE.md`: reference parts list, marked untested | Done ([HARDWARE.md](HARDWARE.md)) |
-| `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms | To do |
+| `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms (`zogan review pilot`) | Done ([PILOT.md](PILOT.md)) |
 | v1.0.0 release: PyPI, tag, release notes | To do |
 
 ## Done so far
