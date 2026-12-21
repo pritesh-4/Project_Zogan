@@ -80,6 +80,7 @@ class AlertEvent:
         sequence: Optional[int] = None,
         message: Optional[str] = None,
         place: Optional[str] = None,
+        shadow: Optional[bool] = None,
         extra: Optional[Dict[str, Any]] = None,
     ):
         self.event_id: str = event_id or f"zogan-{uuid.uuid4().hex[:12]}"
@@ -130,6 +131,7 @@ class AlertEvent:
         self.sequence: Optional[int] = int(sequence) if sequence is not None else None
         self.message: Optional[str] = str(message) if message is not None else None  # ALL_CLEAR / SYSTEM text
         self.place: Optional[str] = str(place) if place else None  # local name of the image zone ("school path")
+        self.shadow: Optional[bool] = True if shadow else None  # logged in shadow mode, sent to nobody
         self.extra: Dict[str, Any] = extra or {}
 
     @property
@@ -204,6 +206,7 @@ class AlertEvent:
             "sequence": self.sequence,
             "message": self.message,
             "place": self.place,
+            "shadow": self.shadow,
         }
 
         if exclude_none:
@@ -255,6 +258,7 @@ class AlertEvent:
             sequence=data.get("sequence"),
             message=data.get("message"),
             place=data.get("place"),
+            shadow=data.get("shadow"),
         )
 
     def __repr__(self) -> str:

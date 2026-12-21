@@ -413,6 +413,8 @@ class Pipeline:
         if not self.open() and (self.is_video_file or not config.CAMERA_RECONNECT_ENABLED):
             return False
         print("[INFO] Stream initialized. Press 'Q' to exit.\n")
+        if config.SHADOW_MODE:
+            print("[INFO] SHADOW MODE: alerts and clips are logged, no alert is sent to anyone.\n")
         clock_issue = clock_problem()
         if clock_issue:  # alert times would be wrong; tell the operators once (time sync: docs/DEPLOY.md)
             print(f"[WARNING] Device {clock_issue}.")

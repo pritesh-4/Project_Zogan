@@ -49,6 +49,20 @@ Behaviour:
 - An unknown channel name stops the program at startup, so a typo cannot silently drop alerts.
 - Each channel, and each SMS/voice recipient, is a separate delivery that is retried on its own: one bad phone number never blocks the others, and a Telegram outage does not resend SMS.
 
+## Shadow mode: a pilot that alerts nobody
+
+Before a site trusts Zogan, run it in shadow mode for 2–4 weeks: `zogan run --shadow`, or `SHADOW_MODE: true` in
+`config/device.yaml` for an unattended service. Everything runs as normal (detection, incidents, event clips,
+uncertain frames, the bot's `/status` and review buttons) and every alert decision is written to `logs/alerts.jsonl`
+with `"shadow": true`, but nothing is sent: no Telegram alert, SMS, call, push, webhook or siren. Two things still go out:
+
+- **SYSTEM** messages (camera offline, view blind, clock wrong), to the operator chat only (never ntfy), so the
+  pilot team knows the device is working.
+- A person's **`/report`** in the bot, because a person checked it, not the camera.
+
+`zogan health` shows the mode. At the end of the pilot, compare the shadow alerts with the ranger logs
+([PILOT.md](PILOT.md)), tune thresholds, then set `SHADOW_MODE: false` to go live.
+
 ## Channels
 
 ### Telegram: two-way bot
@@ -224,6 +238,7 @@ All settings are in `src/zogan/config/settings.py` and can be overridden per dev
 | `SYSTEM_ALERT_MIN_INTERVAL_SECONDS` | 900 | Rate limit for device-health messages |
 | `ALERT_STALE_SECONDS` | 120 | Older than this at send time → DELAYED |
 | `ALERT_ROUTES` | see above | Channels per message |
+| `SHADOW_MODE` | false | Pilot mode: log every alert, send none (see above); `zogan run --shadow` |
 | `NTFY_SERVER` / `NTFY_TOPIC` | ntfy.sh / empty | ntfy push |
 | `LOCAL_ALARM_COMMAND` / `LOCAL_ALARM_CLEAR_COMMAND` | empty / empty | Local siren or light: command for alerts, for ALL CLEAR |
 | `WEBHOOK_URL` / `WEBHOOK_FORMAT` | empty / `json` | Webhook (`json` or `cap`); token in `.env` as `WEBHOOK_TOKEN` |
