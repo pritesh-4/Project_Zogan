@@ -31,6 +31,21 @@ Start-ScheduledTask ProjectZogan          # start now instead of at the next boo
 
 It starts at boot (no login needed), restarts 10 s after any exit, and logs to `logs\service.log` (over 10 MB it moves to `service.log.1` at the next restart). Add `-DryRun` to see what would be registered. Set the laptop to **never sleep when plugged in**, or detection stops.
 
+## Docker (any Linux box, amd64 or arm64)
+
+```bash
+docker build -t zogan .
+docker run -d --restart unless-stopped --name zogan --device /dev/video0 \
+  --env-file .env -v "$PWD/config:/app/config" -v "$PWD/logs:/app/logs" zogan
+docker logs -f zogan
+```
+
+The image runs `zogan run --headless` as a non-root user with CPU-only PyTorch. For an IP camera leave out
+`--device` and end the command with `run --headless --source rtsp://...`. If the camera gives "permission denied",
+add `--group-add $(getent group video | cut -d: -f3)`. `--restart unless-stopped` brings it back after a crash or a
+reboot; the systemd watchdog does not apply inside a container, so prefer the systemd setup above on a Pi that runs
+nothing else. Secrets stay in `.env`, never in the image.
+
 ## Either way
 - **Keep the clock right.** A Raspberry Pi has no battery-backed clock: after a power cut without internet it can
   start at the wrong time, and every alert carries that time. Turn on time sync (`sudo timedatectl set-ntp true`),
@@ -38,5 +53,9 @@ It starts at boot (no login needed), restarts 10 s after any exit, and logs to `
   shows the clock, and Zogan messages the operators at startup when it is clearly wrong.
 - Only one program may run the bot token: don't also run `zogan bot` by hand.
 - Logs don't fill the disk: `logs/alerts.jsonl` rotates at 10 MB keeping 5 backups (`ALERT_LOG_MAX_BYTES`, `ALERT_LOG_BACKUPS`), clips have a disk quota, and systemd's journal rotates itself.
+- **Solar or battery site?** Set `MOTION_GATE_ENABLED: true` in `device.yaml`. The detector then skips frames where
+  nothing in the view moved, and runs on every frame for 30 s after any motion or elephant (and at least every 2 s
+  regardless), so a still view costs a fraction of the CPU. `zogan run` prints the share of frames it ran on when it
+  stops. Leave it off where power is not a problem.
 - A UPS or battery covers short power cuts. Alerts that can't go out are queued for up to 6 hours.
 - A device can't report its own death: put a free [Healthchecks.io](https://healthchecks.io) ping URL in `HEARTBEAT_URL`, and it messages you when the pings stop.

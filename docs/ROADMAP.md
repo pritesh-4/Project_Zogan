@@ -68,6 +68,7 @@ division or NGO) for footage and the pilot.
 | B | Homography to metres (ground calibration), so proximity points and the CRITICAL distance rule use real distances | To do |
 | C. Asian elephant data | Field footage with a partner → `extract_frames.py` → teacher auto-labels (Grounding DINO / OWL in `autolabel.py`) → human review | To do |
 | C | First elephant-only candidate `models/elephant_v3` stored and compared with v2: fewer cattle false alarms, lower recall; v2 stays active | Done |
+| C | Uncertain-frame capture: below-threshold elephants saved with pre-labels as a dataset source (`src/zogan/ai/uncertain_frames.py`) | Done |
 | C | Retrain v3 on a `build_dataset.py` dataset (video frames + cattle/people negatives, licenses recorded); promote only if it beats v2 on every test | To do |
 
 ## Stage 2 (weeks 5–9): the multi-sensor edge node
@@ -80,6 +81,8 @@ division or NGO) for footage and the pilot.
 | E | Fusion layer in front of `src/zogan/ai/risk_engine.py`: seismic says "possible" early, vision/thermal confirms | To do |
 | F. Edge runtime | TensorRT / Hailo export + FPS/latency/power benchmark that decides Jetson Orin Nano vs Pi 5 + Hailo-8 | To do |
 | F | Night via thermal; PIR/seismic wake for power saving | To do |
+| F | Software motion gate: skip the detector on still frames (`src/zogan/ai/motion.py`, `MOTION_GATE_ENABLED`) | Done (off by default; measure power on the chosen board) |
+| F | Docker image (CPU, amd64/arm64) built and smoke-tested in CI | Done |
 | F | Know when the camera can't see: visibility monitor (fog/dust, dark, blur, blocked, moved, frozen), operators told, no ALL CLEAR while blind (`src/zogan/ai/visibility.py`) | Done |
 | F | Weather robustness benchmark: synthetic fog, dust, rain, dark, blur, glare, dirty lens (`src/zogan/ai/weather_benchmark.py`); full run on elephant_v2 recorded in its model card; DARK/BLUR thresholds set from it | Done |
 | F | Weather-augmented retrain (the same corruptions in `build_dataset.py`), and dehaze/low-light enhancement only where the benchmark shows a gain | To do |

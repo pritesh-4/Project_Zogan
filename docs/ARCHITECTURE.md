@@ -22,7 +22,9 @@ flowchart TD
   RD --> P[ai.pipeline.Pipeline]
   P --> CLIP[ai.event_clips<br/>rolling buffer → clip + photo]
   P --> VIS[ai.visibility<br/>CLEAR / POOR / BLIND]
-  P --> DET[YOLO via model.track<br/>conf ≥ 0.70]
+  P --> MOT{ai.motion gate<br/>anything moved? optional}
+  MOT -- yes --> DET[YOLO / RF-DETR via model.track<br/>conf ≥ 0.70]
+  DET --> UNC[ai.uncertain_frames<br/>0.40–0.70 → labelling folder]
   DET --> GATE{5 frames in a row?}
   GATE -- yes --> TRK[ai.tracking<br/>IDs, trails, direction]
   TRK --> ZONE["ai.image_zones (real)<br/>or ai.geofence (simulation)"]
@@ -41,8 +43,13 @@ flowchart TD
    backoff for as long as it takes; operators get OFFLINE once and RECOVERED when frames return.
 2. **Detection.** `src/zogan/ai/model_manager.py` picks the weights (override → `models/elephant_v2/best.pt` →
    training output → COCO `yolo26n.pt`) and checks their SHA-256 pin. New model code goes through
-   `src/zogan/ai/detector.py`, so an Apache-2.0 backend can replace Ultralytics (roadmap Track A).
-3. **Tracking.** `ElephantTracker` keeps one ID per elephant, a bounded trail and an image-space direction.
+   `src/zogan/ai/detector.py`, so an Apache-2.0 backend can replace Ultralytics (roadmap Track A). With
+   `MOTION_GATE_ENABLED`, `MotionGate` (`src/zogan/ai/motion.py`) skips the detector on frames where nothing moved,
+   but never for 30 s after motion or an elephant and never for more than 2 s. Frames with only below-threshold
+   elephants go to `UncertainFrameSaver` (`src/zogan/ai/uncertain_frames.py`) as labelling data.
+3. **Tracking.** `ElephantTracker` keeps one ID per elephant, a bounded trail and an image-space direction; a track
+   is moving when its centre moved more than 10 % of its box height (4 px floor), so near and far elephants are
+   judged alike.
 4. **Where it stands.** With `IMAGE_ZONES` set, the bottom-centre of each box is classified into the drawn
    VILLAGE / BUFFER / FOREST polygons, and the zone's local name ("school path") goes into alerts. Without
    zones, simulated GPS feeds `src/zogan/ai/geofence.py`. With neither, risk and alerts are skipped.

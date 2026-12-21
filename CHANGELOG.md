@@ -18,6 +18,30 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
   exports `rfdetr-<size>.onnx` plus `classes.txt`, ready for `zogan promote` and `zogan run`
   (`pip install -e ".[rfdetr]"`). The Colab notebook has an optional step 10 that trains it and runs promote
   against the YOLO model.
+- Uncertain frames (`src/zogan/ai/uncertain_frames.py`, on by default): frames with a possible elephant between
+  `UNCERTAIN_MIN_CONFIDENCE` (0.40) and the alert threshold, and no confirmed one, are saved to `logs/uncertain/`
+  with YOLO pre-labels and a manifest, ready to review and add as a `zogan build-dataset` source. At most one frame
+  per 5 s, one per spot per 10 min (a rock flagged all day is saved once per window), 500 MB disk quota.
+- Motion gate (`src/zogan/ai/motion.py`, `MOTION_GATE_ENABLED`, off by default): skips the detector on frames where
+  nothing moved, for solar and battery sites. After motion or any elephant it runs on every frame for 30 s, and at
+  least every 2 s on a still view. On a test clip with 6 s of empty view the detector ran on 42 % of frames and the
+  elephant was still confirmed and alerted.
+- `Dockerfile` (CPU, amd64/arm64) and `.dockerignore`; a workflow builds the image and smoke-tests it.
+- CI: mypy type check (clean, `[tool.mypy]` in `pyproject.toml`), a 75 % coverage gate (now 78.7 %), CodeQL
+  security scanning and Dependabot for pip, GitHub Actions and the Docker base image.
+
+### Changed
+- Movement direction threshold scales with distance: a track is moving when its centre moved more than
+  `MOVEMENT_THRESHOLD_BOX_FRACTION` (10 %) of its box height, with `MOVEMENT_THRESHOLD_PIXELS` (now 4 px, was 10)
+  as a floor against jitter. A near elephant no longer reads as moving from box jitter, and a far one walking no
+  longer reads as stationary.
+- `Channel.name` in the channel plugin protocol is a read-only property; plugins with a plain `name` attribute
+  still match.
+
+### Fixed
+- An event clip no longer fails as a whole when one buffered frame cannot be decoded; that frame is skipped.
+- `IoUTracker` (ONNX backend) shadowed its IoU helper inside `update`; one IoU function (`detector.iou`) now
+  serves the tracker, the weather benchmark and uncertain frames.
 
 ## [0.9.0] - 2026-12-16
 

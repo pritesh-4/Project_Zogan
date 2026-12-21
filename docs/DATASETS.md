@@ -60,3 +60,16 @@ image. An image fetched for "Person" or "Cattle" may contain an unboxed
 elephant, and that teaches the model to ignore elephants. Rare, but spot-check
 the background images, or run `src/zogan/ai/data/autolabel.py` with a COCO model and
 review any elephant it finds.
+
+## Field data from your own cameras
+
+Two folders on a running device become dataset sources (each needs a `license` line in the spec, e.g. "own
+footage, consent recorded"):
+
+- `logs/uncertain/` (`UNCERTAIN_FRAMES_ENABLED`): frames where the model saw a possible elephant below the alert
+  threshold. `labels/` holds the model's guesses: open the folder in CVAT or Label Studio (YOLO format), fix the
+  real elephants, and delete the box of every look-alike while keeping its empty label file (a background image).
+  Never train on the folder unreviewed: by definition the model was unsure about every box in it.
+- `zogan review export --out ...`: frames of alerts marked as false alarms, as background negatives.
+
+Both write a `manifest.csv` whose `group` keeps one camera-day (or one clip) inside one split.

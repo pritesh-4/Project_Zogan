@@ -4,7 +4,8 @@
 Project_Zogan/
 ├── src/zogan/                 the installable package (`pip install -e .` gives the `zogan` command)
 │   ├── cli.py                 `zogan <command>`: one entry point for every tool below
-│   ├── ai/                    detection, tracking, zones, risk engine, event clips, visibility, weather, training tools
+│   ├── ai/                    detection, tracking, zones, risk engine, event clips, uncertain frames, motion gate,
+│   │                          visibility, weather, training tools
 │   │   └── data/              dataset tools: frame extraction, auto-labelling, dataset builder, taxonomy
 │   ├── alerts/                alert log, incidents, dispatcher, retry queue, channels (plugin interface),
 │   │                          Telegram client and bot, subscribers, review loop, history
@@ -14,11 +15,12 @@ Project_Zogan/
 ├── config/                    per-device files: device.example.yaml, zones.example.yaml (device.yaml is git-ignored)
 ├── models/                    model cards and weights (elephant_v2 is the default)
 ├── datasets/specs/            dataset recipes, each source with its license
-├── deploy/                    systemd unit (Linux) and Task Scheduler installer (Windows)
+├── deploy/                    systemd unit (Linux) and Task Scheduler installer (Windows); Dockerfile at the root
 ├── notebooks/                 Colab training workflow
 ├── docs/                      guides and design notes (history/ keeps older reports, assets/ the mascot and banner)
 ├── tests/                     pytest suite, no network and no real Telegram
-└── logs/                      runtime output (git-ignored): alerts, clips, queue, acks, reviews, subscribers
+└── logs/                      runtime output (git-ignored): alerts, clips, uncertain frames, queue, acks, reviews,
+                               subscribers
 ```
 
 ## Where to start reading
@@ -51,6 +53,8 @@ run Zogan from the project folder.
 | `test_telegram_*.py` | The bot, photos, subscribers |
 | `test_health.py`, `test_offline_recovery.py` | Health states, offline-first delivery and recovery |
 | `test_visibility.py`, `test_weather.py` | Blind-camera detection, synthetic weather |
+| `test_motion_gate.py`, `test_uncertain_frames.py` | Skipping still frames, saving uncertain frames for labelling |
+| `test_detector_backends.py` | ONNX RF-DETR backend, IoU tracker, RF-DETR training |
 | `test_model_selection.py`, `test_model_pin.py` | Model resolution and the pinned weights hash |
 | `test_dataset_validator.py`, `test_data_tools.py` | Dataset validation and data tools |
 | `test_pipeline.py`, `test_event_clips.py`, `test_deploy.py`, `test_device_config.py`, `test_review.py`, `test_cli.py` | Pipeline, clips, unattended running, device config, review loop, the `zogan` command |

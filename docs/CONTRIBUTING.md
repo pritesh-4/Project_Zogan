@@ -27,7 +27,8 @@ pip install -e ".[dev]"
 ```bash
 ruff check .
 ruff format --check .        # fix with: ruff format .
-pytest
+mypy                         # type check (settings in pyproject.toml)
+pytest --cov=zogan           # CI fails below 75 % coverage
 zogan simulate               # risk-engine scenarios, also a CI gate
 ```
 

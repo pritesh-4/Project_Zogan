@@ -17,6 +17,10 @@ All defaults live in `src/zogan/config/settings.py`. Override them per device in
 | `TELEGRAM_SUBSCRIPTIONS_ENABLED` | true | Allow `/subscribe` |
 | `TELEGRAM_SUBSCRIBE_APPROVAL` | true | Operators approve each request |
 | `EVENT_CLIP_*` | 5 s / 10 s | Clip length and disk quota |
+| `UNCERTAIN_FRAMES_ENABLED` | true | Save below-threshold elephant frames for labelling (`logs/uncertain/`) |
+| `UNCERTAIN_MIN_CONFIDENCE` | 0.40 | Lowest confidence saved; `UNCERTAIN_MAX_DISK_MB` (500) caps the folder |
+| `MOTION_GATE_ENABLED` | false | Skip the detector on still frames to save power (`MOTION_GATE_*` tune it) |
+| `MOVEMENT_THRESHOLD_BOX_FRACTION` | 0.1 | Moving = centre moved more than this share of the box height (floor: `MOVEMENT_THRESHOLD_PIXELS`, 4 px) |
 | `DEVICE_ID`, `SITE_NAME` | | Shown in every message |
 | `CAMERA_INDEX` | 0 | Webcam when `zogan run` has no `--source` |
 | `CAMERA_MAX_RECONNECT_ATTEMPTS` | 0 | 0 = reconnect a dead live camera forever (waits 1 s doubling to `CAMERA_RECONNECT_MAX_DELAY_SECONDS`, 60 s) |
