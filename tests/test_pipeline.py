@@ -241,9 +241,12 @@ def test_live_camera_down_at_start_is_waited_for(alerts):
 
 
 def test_stream_url_is_treated_as_live_camera(alerts):
-    from zogan.ai.pipeline import is_stream_url
 
-    assert is_stream_url("rtsp://cam/stream") and not is_stream_url("clip.mp4") and not is_stream_url(0)
+    assert (
+        pipeline_mod.is_stream_url("rtsp://cam/stream")
+        and not pipeline_mod.is_stream_url("clip.mp4")
+        and not pipeline_mod.is_stream_url(0)
+    )
     cameras = [FakeCamera(fail_after_frames=2), FakeCamera()]
     model = FakeModel()
     p = make_pipeline(model, source="rtsp://cam/stream", max_frames=4)
@@ -303,9 +306,8 @@ def test_simulation_is_opt_in(capsys, monkeypatch):
 
 def test_stream_password_never_printed(capsys, monkeypatch):
     import zogan.commands.run_camera as rc
-    from zogan.ai.pipeline import redact_url
 
-    assert redact_url("rtsp://admin:s3cret@10.0.0.5:554/live?channel=1&password=x") == (
+    assert pipeline_mod.redact_url("rtsp://admin:s3cret@10.0.0.5:554/live?channel=1&password=x") == (
         "rtsp://***@10.0.0.5:554/live?channel=1&password=***"
     )
     built = {}
