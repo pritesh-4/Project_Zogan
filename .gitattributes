@@ -1,0 +1,2 @@
+# install.sh is piped into sh; Windows line endings would break it.
+*.sh text eol=lf
