@@ -11,6 +11,9 @@ files.
 
 import hashlib
 import logging
+import os
+import tempfile
+import urllib.request
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -30,6 +33,54 @@ def locate(path: str) -> Path:
         return p
     under_root = Path(config.PROJECT_ROOT) / p
     return under_root if under_root.exists() else p
+
+
+DEFAULT_CUSTOM_MODEL = "models/elephant_v2/best.pt"
+
+
+def cached_model_path() -> Path:
+    """Where an installed copy keeps the downloaded default weights."""
+    return Path(config.MODEL_CACHE_DIR).expanduser() / "elephant_v2.pt"
+
+
+def download_default_model() -> Optional[Path]:
+    """
+    The default weights for an installed copy without models/: from the cache, else downloaded once from the GitHub
+    release and kept only if they match CUSTOM_MODEL_SHA256. None when that is not possible (offline, no pin, or the
+    configured model is not the default one); the caller then falls back as before.
+    """
+    if Path(config.CUSTOM_MODEL_PATH).as_posix() != DEFAULT_CUSTOM_MODEL or not config.MODEL_DOWNLOAD_URL:
+        return None
+    pin = config.CUSTOM_MODEL_SHA256.strip().lower()
+    target = cached_model_path()
+    if target.is_file() and (not pin or file_sha256(str(target)) == pin):
+        return target
+    if not pin:
+        return None  # never run unverified downloaded weights
+
+    from zogan import __version__
+
+    url = config.MODEL_DOWNLOAD_URL.format(version=__version__)
+    print(f"[MODEL] Downloading the elephant model (elephant_v2, about 5 MB, AGPL-3.0 weights) from\n        {url}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix="elephant_v2.", suffix=".part", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as f, urllib.request.urlopen(url, timeout=60) as response:
+            while chunk := response.read(1 << 16):
+                f.write(chunk)
+        actual = file_sha256(tmp)
+        if actual != pin:
+            raise ValueError(f"checksum mismatch (expected {pin[:12]}, got {actual[:12]})")
+        os.replace(tmp, target)
+        print(f"[MODEL] Saved to {target}")
+        return target
+    except Exception as e:
+        logger.warning("Could not download the default model from %s: %s", url, e)
+        print(f"[MODEL] Download failed ({e}). Check the internet connection and try again.")
+        return None
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def resolve_model_path(
@@ -63,6 +114,9 @@ def resolve_model_path(
             return str(primary), f"{primary.parent.name} (Custom)"
         if fallback.exists():
             return str(fallback), "elephant_v2 (Custom)"
+        downloaded = download_default_model()
+        if downloaded:
+            return str(downloaded), "elephant_v2 (Custom, downloaded)"
 
         logger.warning(
             "Custom model not found at '%s' or '%s'",
@@ -95,7 +149,8 @@ def check_model_pin(model_path: str) -> Optional[str]:
     an explicit --model override (e.g. a candidate under evaluation) is the operator's choice.
     """
     pin = config.CUSTOM_MODEL_SHA256.strip().lower()
-    if not pin or Path(model_path).resolve() != locate(config.CUSTOM_MODEL_PATH).resolve():
+    pinned = {locate(config.CUSTOM_MODEL_PATH).resolve(), cached_model_path().resolve()}
+    if not pin or Path(model_path).resolve() not in pinned:
         return None
     actual = file_sha256(model_path)
     if actual != pin:

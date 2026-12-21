@@ -7,7 +7,7 @@ authors:
     given-names: Pritesh
 repository-code: "https://github.com/pritesh-4/Project_Zogan"
 license: Apache-2.0
-version: 0.9.0
+version: 0.10.0
 abstract: >-
   Zogan turns an ordinary camera into a live early-warning system for
   human-elephant conflict: YOLO elephant detection with multi-frame

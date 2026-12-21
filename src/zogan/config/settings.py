@@ -34,6 +34,11 @@ FALLBACK_CUSTOM_PATH: str = "runs/detect/elephant_v2/weights/best.pt"
 # When promoting a model, update both lines together (see models/README.md).
 CUSTOM_MODEL_SHA256: str = "3674604550c13e1ef85fbf8c782a4d097dae07f1aac09274dd96bc0c439c49d4"
 PRETRAINED_MODEL_PATH: str = "models/yolo26n.pt"
+# An installed copy (pip / uv tool) has no models/ folder: the first run downloads the default weights (elephant_v2,
+# AGPL-3.0) from this project's GitHub release into MODEL_CACHE_DIR and checks them against CUSTOM_MODEL_SHA256.
+# "{version}" is the installed Zogan version. Empty: never download.
+MODEL_DOWNLOAD_URL: str = "https://github.com/pritesh-4/Project_Zogan/releases/download/v{version}/elephant_v2.pt"
+MODEL_CACHE_DIR: str = os.path.join("~", ".zogan", "models")
 USE_CUSTOM_MODEL: bool = True
 
 # Target class name to monitor

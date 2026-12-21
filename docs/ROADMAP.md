@@ -129,7 +129,7 @@ division or NGO) for footage and the pilot.
 | K | Honesty statement: what Zogan can and cannot detect (README, "What's real and what's not") | Done |
 | L. Open release | Open ground-level Asian-elephant RGB + thermal + seismic dataset (licensed, consented) and model card | To do |
 | L | Optional paper (e.g. Conservation Science and Practice, Remote Sensing in Ecology and Conservation) | To do |
-| L | PyPI install for developers (`uv tool install zogan`), model downloaded on first run ([DISTRIBUTION.md](DISTRIBUTION.md)) | To do |
+| L | PyPI install for developers (`uv tool install zogan`), model downloaded on first run ([DISTRIBUTION.md](DISTRIBUTION.md)) | Built (0.10.0): `install.sh` / `install.ps1`, `uvx zogan demo`, release workflow with Trusted Publishing. To do: the one-time PyPI setup and the first tag |
 | L | Landing page with "Get started" and "Install" ([DISTRIBUTION.md](DISTRIBUTION.md)) | To do |
 
 ## Later research (after the pilot works)

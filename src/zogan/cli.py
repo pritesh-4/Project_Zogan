@@ -12,6 +12,7 @@ from zogan import __version__
 
 # name -> (module, one-line help). Order is the order shown in `zogan --help`.
 COMMANDS: Dict[str, Tuple[str, str]] = {
+    "demo": ("zogan.commands.demo", "Try Zogan end to end on a sample: no camera needed, nothing is sent"),
     "run": ("zogan.commands.run_camera", "Run the live pipeline on a webcam, RTSP camera or video file"),
     "detect": ("zogan.commands.detect_image", "Detect elephants in one image"),
     "zones": ("zogan.commands.draw_zones", "Draw VILLAGE / BUFFER / FOREST zones on a camera image"),

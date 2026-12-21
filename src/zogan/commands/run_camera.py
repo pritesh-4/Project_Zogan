@@ -124,7 +124,8 @@ def main(
         _print_error_box(
             "ERROR: Model not found.",
             f"Expected: {config.CUSTOM_MODEL_PATH} or {config.FALLBACK_CUSTOM_PATH}",
-            "Train first (zogan train) or use: zogan run --pretrained",
+            "Installed copy: connect to the internet once so the model can download.",
+            "Or train one (zogan train), or use the general-purpose model: zogan run --pretrained",
         )
         return False
 

@@ -6,7 +6,19 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
 ### Added
+- **One-command install and try-out.** `install.sh` (Linux/macOS) and `install.ps1` (Windows) install uv if
+  needed, then Zogan with its own Python 3.11 and CPU PyTorch, then run `zogan demo`. With uv already installed:
+  `uvx zogan demo`. Published to PyPI as `zogan`.
+- `zogan demo`: checks the requirements, gets the model, detects the elephant in a bundled sample photo and runs the
+  full pipeline on a generated clip (tracking, drawn zones, risk, alerts logged locally; nothing is sent). Exit
+  code 0 when all four steps pass.
+- An installed copy with no `models/` folder downloads `elephant_v2` once from the GitHub release
+  (`MODEL_DOWNLOAD_URL`) into `~/.zogan/models/`, and keeps it only if it matches `CUSTOM_MODEL_SHA256`.
+- Release workflow: a version tag builds the package, runs `zogan demo` from the wheel, creates the GitHub release
+  with the model and publishes to PyPI via Trusted Publishing.
 - Apache-2.0 detector path (roadmap Track A, step 1): `zogan run --model model.onnx` runs an RF-DETR model exported
   to ONNX with ONNX Runtime (`pip install -e ".[onnx]"`), with class names from `classes.txt` beside it and a small
   IoU tracker for track IDs. `.pt` files still use Ultralytics YOLO; `zogan.ai.detector.load_model` picks the backend
@@ -156,4 +168,6 @@ First tagged release.
 ### Removed
 - `elephant_v1` model and its dataset.
 
+[Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v0.10.0
 [0.9.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v0.9.0

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zogan"
-version = "0.9.0"
+version = "0.10.0"
 description = "Open-source early warning for human-elephant conflict: YOLO detection, zone-based risk and Telegram/SMS alerts from any camera"
 authors = [{ name = "Pritesh Jena" }]
 keywords = ["elephant", "human-wildlife-conflict", "wildlife-conservation", "computer-vision", "yolo", "early-warning", "edge-ai"]
@@ -41,6 +41,9 @@ zogan = "zogan.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["zogan*"]
+
+[tool.setuptools.package-data]
+zogan = ["assets/*"]
 
 [tool.ruff]
 target-version = "py310"

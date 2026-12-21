@@ -1,19 +1,20 @@
 <div align="center">
 
-<img src="docs/assets/zogan-banner.jpg" alt="Zogan: open-source early warning for human–elephant conflict. A wild Asian elephant at the forest edge at dusk, framed by a detection box, while an alert reads: elephant near the village." width="100%">
+<img src="https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/docs/assets/zogan-banner.jpg" alt="Zogan: open-source early warning for human–elephant conflict. A wild Asian elephant at the forest edge at dusk, framed by a detection box, while an alert reads: elephant near the village." width="100%">
 
 <!-- A 10–15 s demo GIF (camera window + Telegram alert arriving) belongs under the badges: docs/assets/demo.gif -->
 
 **A camera sees an elephant near a village. The people who need to move get a phone alert, with a photo, before it arrives.**
 
 [![CI](https://github.com/pritesh-4/Project_Zogan/actions/workflows/ci.yml/badge.svg)](https://github.com/pritesh-4/Project_Zogan/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/zogan.svg)](https://pypi.org/project/zogan/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Code license](https://img.shields.io/badge/code-Apache--2.0-green.svg)](LICENSE)
+[![Code license](https://img.shields.io/badge/code-Apache--2.0-green.svg)](https://github.com/pritesh-4/Project_Zogan/blob/main/LICENSE)
 [![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](#whats-real-and-whats-not)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](docs/CONTRIBUTING.md)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/CONTRIBUTING.md)
 
-[Who it's for](#who-its-for) · [Quick start](#quick-start) · [How it works](#how-it-works) · [What's real](#whats-real-and-whats-not) · [Docs](#documentation) · [Roadmap](docs/ROADMAP.md) · [Contributing](#contributing)
+[Who it's for](#who-its-for) · [Quick start](#quick-start) · [How it works](#how-it-works) · [What's real](#whats-real-and-whats-not) · [Docs](#documentation) · [Roadmap](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/ROADMAP.md) · [Contributing](#contributing)
 
 </div>
 
@@ -63,7 +64,35 @@ Time: 2026-12-15 18:49 IST
 [ ✅ Acknowledge ]   [ 🐘 Real elephant ]   [ ❌ False alarm ]
 ```
 
-## Quick start
+## Try it in one command
+
+No Python setup, camera or Telegram needed. The installer gets [uv](https://docs.astral.sh/uv/), installs Zogan with
+its own Python 3.11 and CPU PyTorch (about 1 GB, all free), then runs `zogan demo`. The demo checks the
+requirements, downloads the elephant model (checked against its SHA-256) and runs the whole pipeline on a sample: it
+finds the elephant, tracks it into a village zone and raises HIGH, then CRITICAL alerts. Nothing is sent anywhere.
+
+```bash
+# Linux / macOS
+curl -LsSf https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/install.sh | sh
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/install.ps1 | iex"
+```
+
+Or install the [`zogan` package from PyPI](https://pypi.org/project/zogan/) yourself:
+
+```bash
+uvx zogan demo                 # with uv: run it without installing anything
+uv tool install zogan          # with uv: install the `zogan` command
+pipx install zogan             # with pipx
+pip install zogan              # into an existing Python 3.10+ environment
+zogan demo                     # then try it
+```
+
+Run it from the folder you want Zogan to use: `logs/`, `config/device.yaml` and
+`.env` live there. On Linux, OpenCV needs `sudo apt-get install -y libgl1 libglib2.0-0`.
+Remove it with `uv tool uninstall zogan` (or `pipx uninstall zogan`, `pip uninstall zogan`).
+
+## Quick start (from source)
 
 Python 3.10 or newer (CI tests 3.10 and 3.11). On Linux also run `sudo apt-get install -y libgl1 libglib2.0-0` (for OpenCV).
 
@@ -81,9 +110,9 @@ zogan zones --source 0 && zogan run --headless   # a real camera: draw its zones
 ```
 
 Without Telegram set up, alerts still go to `logs/alerts.jsonl` (`zogan history` to browse them).
-Next: [set up the Telegram bot](docs/TELEGRAM_BOT.md) (5 minutes) and [draw zones for your camera](docs/CAMERA_SETUP.md).
+Next: [set up the Telegram bot](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/TELEGRAM_BOT.md) (5 minutes) and [draw zones for your camera](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/CAMERA_SETUP.md).
 
-Run `zogan` alone to see every command: `run`, `detect`, `zones`, `bot`, `simulate`, `train`, `evaluate`, `weather-benchmark` and more.
+Run `zogan` alone to see every command: `demo`, `run`, `detect`, `zones`, `bot`, `simulate`, `train`, `evaluate`, `weather-benchmark` and more.
 
 ## How it works
 
@@ -105,7 +134,7 @@ Every confirmed elephant also gets a short **video clip** (5 s before to 10 s af
 the alert and kept as training data. Operators' review buttons turn false alarms into training examples for the
 next model.
 
-Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Risk engine](docs/RISK_ENGINE.md) · [Alerting](docs/ALERTING.md) · [Health and recovery](docs/SYSTEM_HEALTH.md)
+Deep dives: [Architecture](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/ARCHITECTURE.md) · [Risk engine](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/RISK_ENGINE.md) · [Alerting](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/ALERTING.md) · [Health and recovery](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/SYSTEM_HEALTH.md)
 
 ## Results
 
@@ -119,7 +148,7 @@ Deep dives: [Architecture](docs/ARCHITECTURE.md) · [Risk engine](docs/RISK_ENGI
 
 The first two sets come from the same source as the training data, and the third is very small. **Not yet tested
 on night, thermal, Asian elephants or field camera footage**: that is the next milestone. Model card:
-[models/elephant_v2](models/elephant_v2/README.md).
+[models/elephant_v2](https://github.com/pritesh-4/Project_Zogan/blob/main/models/elephant_v2/README.md).
 
 ## What's real and what's not
 
@@ -139,7 +168,7 @@ on night, thermal, Asian elephants or field camera footage**: that is the next m
 > never as a replacement for forest staff.
 
 **Known limits:** daytime RGB only (nights need thermal or IR) · trained on African elephants (Asian elephants look
-different) · fixed cameras only · one bot serves a site, but each camera runs its own process. Details and plans: [ROADMAP](docs/ROADMAP.md).
+different) · fixed cameras only · one bot serves a site, but each camera runs its own process. Details and plans: [ROADMAP](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/ROADMAP.md).
 
 ## Add your own alert channel
 
@@ -179,21 +208,21 @@ and retried per recipient, like the built-in channels.
 
 | | |
 |:--|:--|
-| [Telegram bot](docs/TELEGRAM_BOT.md) | Set up the bot, roles, commands, privacy, and the ntfy / SMS / voice channels |
-| [Camera setup](docs/CAMERA_SETUP.md) | Per-device settings, drawing zones, weather and visibility |
-| [Run unattended](docs/DEPLOY.md) | systemd on Linux / Raspberry Pi, Task Scheduler on Windows |
-| [Configuration](docs/CONFIGURATION.md) | The settings most sites change, with links to the full lists |
-| [The model](docs/MODEL.md) · [Datasets](docs/DATASETS.md) | Training, evaluation and the data pipeline |
-| [Project structure](docs/PROJECT_STRUCTURE.md) | Where everything lives |
-| [Distribution plan](docs/DISTRIBUTION.md) | One-command install and landing page (planned, not built) |
-| [Brand assets](docs/BRAND.md) | The mascot, banner, colours and how to use them |
+| [Telegram bot](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/TELEGRAM_BOT.md) | Set up the bot, roles, commands, privacy, and the ntfy / SMS / voice channels |
+| [Camera setup](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/CAMERA_SETUP.md) | Per-device settings, drawing zones, weather and visibility |
+| [Run unattended](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/DEPLOY.md) | systemd on Linux / Raspberry Pi, Task Scheduler on Windows |
+| [Configuration](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/CONFIGURATION.md) | The settings most sites change, with links to the full lists |
+| [The model](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/MODEL.md) · [Datasets](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/DATASETS.md) | Training, evaluation and the data pipeline |
+| [Project structure](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/PROJECT_STRUCTURE.md) | Where everything lives |
+| [Distribution plan](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/DISTRIBUTION.md) | One-command install and landing page (planned, not built) |
+| [Brand assets](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/BRAND.md) | The mascot, banner, colours and how to use them |
 
 ## Contributing
 
 The most valuable help right now:
 
 - 🎥 **Field footage** of Asian elephants (day, IR night, thermal), with permission to use it for training
-- 🧠 An **Apache-2.0 detector backend** to replace Ultralytics ([roadmap Track A](docs/ROADMAP.md))
+- 🧠 An **Apache-2.0 detector backend** to replace Ultralytics ([roadmap Track A](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/ROADMAP.md))
 - 📱 **Local-language** voice and SMS templates, and new alert channels
 
 ```bash
@@ -201,22 +230,22 @@ pytest            # the full test suite; no network, no real Telegram
 ruff check . && ruff format --check .
 ```
 
-Read [CONTRIBUTING](docs/CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Found a security problem?
-See [SECURITY](SECURITY.md); please don't open a public issue.
+Read [CONTRIBUTING](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/CONTRIBUTING.md) and the [Code of Conduct](https://github.com/pritesh-4/Project_Zogan/blob/main/CODE_OF_CONDUCT.md). Found a security problem?
+See [SECURITY](https://github.com/pritesh-4/Project_Zogan/blob/main/SECURITY.md); please don't open a public issue.
 
 ## Cite Zogan
 
 If you use Zogan in research or a field deployment, please cite it. GitHub's **Cite this repository** button (from
-[`CITATION.cff`](CITATION.cff)) gives APA and BibTeX.
+[`CITATION.cff`](https://github.com/pritesh-4/Project_Zogan/blob/main/CITATION.cff)) gives APA and BibTeX.
 
 ## License
 
-Code: [Apache-2.0](LICENSE). The current detector backend (Ultralytics) and weights trained with it, including
-`elephant_v2`, are AGPL-3.0. See [NOTICE](NOTICE) and [docs/LICENSING.md](docs/LICENSING.md).
+Code: [Apache-2.0](https://github.com/pritesh-4/Project_Zogan/blob/main/LICENSE). The current detector backend (Ultralytics) and weights trained with it, including
+`elephant_v2`, are AGPL-3.0. See [NOTICE](https://github.com/pritesh-4/Project_Zogan/blob/main/NOTICE) and [docs/LICENSING.md](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/LICENSING.md).
 
 <div align="center">
 
-<img src="docs/assets/zogan-mascot.svg" alt="" width="72">
+<img src="https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/docs/assets/zogan-mascot.svg" alt="" width="72">
 
 <sub>Built by <a href="https://github.com/pritesh-4">@pritesh-4</a>. If Zogan is useful to you, a ⭐ helps conservation teams find it.</sub>
 
