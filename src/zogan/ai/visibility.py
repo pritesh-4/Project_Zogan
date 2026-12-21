@@ -198,9 +198,8 @@ class VisibilityMonitor:
         self._prev_gray, self.metrics = gray, m
 
         state, reasons = self.assess(m, gray)
-        crc = zlib.crc32(
-            np.ascontiguousarray(frame)
-        )  # a stuck encoder repeats frames byte for byte; real sensors always have noise
+        # A stuck encoder repeats frames byte for byte; real sensors always have noise.
+        crc = zlib.crc32(np.ascontiguousarray(frame).data)
         if self.live and crc == self._prev_crc:
             state, reasons = BLIND, [FROZEN] + reasons
         self._prev_crc = crc

@@ -1,18 +1,21 @@
-# Weekly update pull requests for Python dependencies and GitHub Actions. CI must pass before merging one.
+# Weekly update pull requests. CI must pass before merging one.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: "/"
     schedule:
       interval: weekly
+    # Requirements are minimums (>=), and CI installs the newest release on every run. Only open a PR when a new
+    # release falls outside a range; raising minimums would block installs on older field devices for no gain.
+    versioning-strategy: increase-if-necessary
     open-pull-requests-limit: 5
-    groups:
-      dev-tools:
-        patterns: ["pytest*", "ruff", "mypy"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    groups:
+      actions:  # one pull request for all action updates
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: "/"
     schedule:
