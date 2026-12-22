@@ -50,7 +50,8 @@ def pixelate(frame, boxes: Sequence[Box], pad: float = 0.15) -> None:
 class PersonBlurrer:
     """
     Finds people and pixelates them. `find_people(frame) -> [xyxy]` can be injected (tests); by default the model at
-    PRIVACY_PERSON_MODEL is loaded on first use. One lock serializes the model across the pipeline thread
+    PRIVACY_PERSON_MODEL is loaded by `prepare()` at startup, or from disk on first use; only `prepare()` downloads,
+    so the frame loop never waits for the network. One lock serializes the model across the pipeline thread
     (thumbnails, uncertain frames) and the clip worker.
     """
 
@@ -82,15 +83,41 @@ class PersonBlurrer:
                 self._load()
             return list(self._find(frame))  # type: ignore[misc]  # set by _load or it raised
 
+    def prepare(self) -> threading.Thread:
+        """Gets the person model ready in the background, trying again until it is there."""
+
+        def run() -> None:
+            from zogan.ai.model_manager import person_model_path
+
+            while self._find is None:
+                try:
+                    if self.model_path == config.PRIVACY_PERSON_MODEL:
+                        person_model_path()  # downloads it for an installed copy
+                    with self._lock:
+                        if self._find is None:
+                            self._load_failed_at = None
+                            self._load()
+                except Exception:
+                    time.sleep(LOAD_RETRY_SECONDS)  # _load logged why
+
+        thread = threading.Thread(target=run, name="zogan_person_model", daemon=True)
+        thread.start()
+        return thread
+
     def _load(self) -> None:
         now = time.monotonic()
         if self._load_failed_at is not None and now - self._load_failed_at < LOAD_RETRY_SECONDS:
             raise RuntimeError(f"person model {self.model_path} unavailable (retry in a few minutes)")
         try:
             from zogan.ai.detector import detect_class_boxes, load_model
-            from zogan.ai.model_manager import locate
+            from zogan.ai.model_manager import locate, person_model_path
 
-            model = load_model(str(locate(self.model_path)))
+            path: Optional[Path] = locate(self.model_path)
+            if self.model_path == config.PRIVACY_PERSON_MODEL:
+                path = person_model_path(download=False)
+            if path is None or not path.is_file():  # Ultralytics would download a missing file itself, unverified
+                raise FileNotFoundError(f"{self.model_path} not found")
+            model = load_model(str(path))
             if not any(str(n).lower() == "person" for n in model.names.values()):
                 raise ValueError(f"{self.model_path} has no 'person' class; set PRIVACY_PERSON_MODEL to a COCO model")
         except Exception as e:

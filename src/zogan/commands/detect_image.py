@@ -15,7 +15,7 @@ Usage:
 
 import argparse
 import sys
-
+from importlib import resources
 
 from zogan.ai.predict_custom import predict_image
 
@@ -28,7 +28,7 @@ def main() -> int:
     parser.add_argument(
         "image",
         nargs="?",
-        default="tests/fixtures/elephant.jpg",
+        default=str(resources.files("zogan").joinpath("assets/elephant.jpg")),
         help="Path to target image file",
     )
     parser.add_argument(

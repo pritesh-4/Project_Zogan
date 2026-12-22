@@ -3,9 +3,9 @@
 #   curl -LsSf https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/install.sh | sh
 # It installs uv (https://docs.astral.sh/uv/) if missing, then Zogan with its own Python 3.11 and CPU PyTorch in an
 # isolated environment, then runs `zogan demo`. Remove it all with: uv tool uninstall zogan
-# ZOGAN_SPEC picks what to install, e.g. ZOGAN_SPEC="zogan==1.0.0" or a wheel file.
+# ZOGAN_SPEC picks what to install, e.g. ZOGAN_SPEC="zogan==1.0.1" (from PyPI) or a wheel file.
 set -eu
-SPEC="${ZOGAN_SPEC:-zogan}"
+SPEC="${ZOGAN_SPEC:-zogan @ https://github.com/pritesh-4/Project_Zogan/releases/download/v1.0.1/zogan-1.0.1-py3-none-any.whl}"
 
 if ! command -v uv >/dev/null 2>&1; then
     echo "==> Installing uv, the Python installer Zogan uses"

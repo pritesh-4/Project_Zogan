@@ -1,8 +1,8 @@
 name: Release
 
-# Push a tag like v1.0.0 (matching the version in pyproject.toml and src/zogan/__init__.py) to publish:
+# Push a tag like v1.0.1 (matching the version in pyproject.toml and src/zogan/__init__.py) to publish:
 # 1. build the wheel and sdist, and run `zogan demo` from the built wheel in a clean environment;
-# 2. create the GitHub release with the wheel and elephant_v2.pt (what installed copies download on first run);
+# 2. create the GitHub release with the wheel, elephant_v2.pt and yolo26n.pt (what installed copies download on first run);
 # 3. publish to PyPI with Trusted Publishing (no token stored; set up once, see docs/DISTRIBUTION.md).
 # The GitHub release comes first, so the model is downloadable before anyone can install the version from PyPI.
 
@@ -35,13 +35,14 @@ jobs:
           python -m twine check --strict dist/*
           mkdir release-assets
           cp models/elephant_v2/best.pt release-assets/elephant_v2.pt
-      - name: Demo from the built wheel (CPU PyTorch, empty folder, model from the release assets)
+          cp models/yolo26n.pt release-assets/yolo26n.pt
+      - name: Demo from the built wheel (CPU PyTorch, empty folder, models from the release assets)
         run: |
           python -m venv /tmp/try
           /tmp/try/bin/pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
           /tmp/try/bin/pip install --quiet dist/*.whl
           mkdir -p ~/.zogan/models /tmp/empty
-          cp release-assets/elephant_v2.pt ~/.zogan/models/   # what the first-run download would fetch
+          cp release-assets/*.pt ~/.zogan/models/   # what the first-run download would fetch
           cd /tmp/empty && /tmp/try/bin/zogan demo
       - uses: actions/upload-artifact@v7
         with:
@@ -66,11 +67,11 @@ jobs:
         run: |
           NOTES="docs/releases/${GITHUB_REF_NAME}.md"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* release-assets/elephant_v2.pt --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/* release-assets/*.pt --clobber
           elif [ -f "$NOTES" ]; then
-            gh release create "$GITHUB_REF_NAME" dist/* release-assets/elephant_v2.pt --verify-tag --notes-file "$NOTES"
+            gh release create "$GITHUB_REF_NAME" dist/* release-assets/*.pt --verify-tag --notes-file "$NOTES"
           else
-            gh release create "$GITHUB_REF_NAME" dist/* release-assets/elephant_v2.pt --verify-tag --generate-notes
+            gh release create "$GITHUB_REF_NAME" dist/* release-assets/*.pt --verify-tag --generate-notes
           fi
 
   pypi:

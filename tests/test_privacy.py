@@ -203,17 +203,19 @@ def test_retention_deletes_old_media_and_their_labels(tmp_path, monkeypatch):
     assert prune_expired_media(now) == 0  # 0 = keep until the disk quotas
 
 
-def test_model_load_failure_is_not_retried_on_every_frame(monkeypatch):
+def test_model_load_failure_is_not_retried_on_every_frame(monkeypatch, tmp_path):
     import zogan.ai.detector as detector
 
     loads = []
 
     def fail(path):
         loads.append(path)
-        raise FileNotFoundError(path)
+        raise ValueError("broken weights")
 
     monkeypatch.setattr(detector, "load_model", fail)
-    blurrer = PersonBlurrer(model_path="missing.pt")
+    broken = tmp_path / "broken.pt"
+    broken.write_bytes(b"x")
+    blurrer = PersonBlurrer(model_path=str(broken))
     for _ in range(3):
         with pytest.raises(Exception):
             blurrer.blur(_frame())

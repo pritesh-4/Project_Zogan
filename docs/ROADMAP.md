@@ -1,6 +1,22 @@
 # Roadmap: an open-source, field-grade elephant early-warning system for rural India
 
-Last updated: 2026-12-21. Update the status column when an item ships.
+Last updated: 2026-12-22. Update the status column when an item ships.
+
+## Resume here
+
+**State on 2026-12-22:** 1.0.1 fixes the outage, restart and power-cut bugs found in an audit of 1.0.0
+([CHANGELOG](../CHANGELOG.md)). Development is paused; CI still runs every Monday against the newest dependencies.
+
+**What is not proven:** no field site has run Zogan. Recall on Asian elephants, at night and in Indian scenes is
+unmeasured. The 24 h soak on a field board has not been done, and SMS, voice and ntfy were tested against fakes only.
+
+**First steps when work resumes:**
+
+1. Look at the latest CI and CodeQL runs and the open Dependabot pull requests; fix what broke during the pause.
+   (GitHub turns scheduled runs off after 60 days without a commit; the Actions page has a button to turn them on.)
+2. If `https://pypi.org/project/zogan/` does not exist, do the [one-time PyPI setup](DISTRIBUTION.md).
+3. Find a field partner or licensed Asian-elephant footage, then measure before building anything: `zogan run --shadow`
+   and [PILOT.md](PILOT.md).
 
 ## Goal
 
@@ -60,6 +76,7 @@ To do or After pilot below waits for that.
 | `docs/HARDWARE.md`: reference parts list, marked untested | Done ([HARDWARE.md](HARDWARE.md)) |
 | `docs/PILOT.md`: install, zones, what to log, how to measure recall and false alarms (`zogan review pilot`) | Done ([PILOT.md](PILOT.md)) |
 | v1.0.0 release: PyPI, tag, release notes ([v1.0.0](releases/v1.0.0.md)) | Done: GitHub release; PyPI after the owner's one-time setup ([DISTRIBUTION.md](DISTRIBUTION.md)) |
+| v1.0.1: fixes for outages, restarts and power cuts ([v1.0.1](releases/v1.0.1.md)) | Done |
 
 ## Done so far
 
@@ -146,8 +163,8 @@ To do or After pilot below waits for that.
 | K | Honesty statement: what Zogan can and cannot detect (README, "What's real and what's not") | Done |
 | L. Open release | Open ground-level Asian-elephant RGB + thermal + seismic dataset (licensed, consented) and model card | To do |
 | L | Optional paper (e.g. Conservation Science and Practice, Remote Sensing in Ecology and Conservation) | To do |
-| L | PyPI install for developers (`uv tool install zogan`), model downloaded on first run ([DISTRIBUTION.md](DISTRIBUTION.md)) | Built (0.10.0): `install.sh` / `install.ps1`, `uvx zogan demo`, release workflow with Trusted Publishing. To do: the one-time PyPI setup and the first tag |
-| L | Landing page with "Get started" and "Install" ([DISTRIBUTION.md](DISTRIBUTION.md)) | To do |
+| L | PyPI install for developers (`uv tool install zogan`), model downloaded on first run ([DISTRIBUTION.md](DISTRIBUTION.md)) | Built (0.10.0): `install.sh` / `install.ps1`, `uvx zogan demo`, release workflow with Trusted Publishing; the installers use the wheel on the GitHub release. To do: the one-time PyPI setup |
+| L | Landing page with "Get started" and "Install" ([DISTRIBUTION.md](DISTRIBUTION.md)) | Done: <https://zogan-landing.vercel.app/> |
 
 ## Later research (after the pilot works)
 

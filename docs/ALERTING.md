@@ -233,7 +233,9 @@ All settings are in `src/zogan/config/settings.py` and can be overridden per dev
 | `DEVICE_ID` / `SITE_NAME` / `SITE_MAP_URL` | `zogan-cam-01` / empty / empty | Identity on every message |
 | `ALERT_UTC_OFFSET_MINUTES` / `ALERT_TIMEZONE_LABEL` | 330 / `IST` | Local time in messages |
 | `ALERT_REMINDER_SECONDS` | 600 | Minimum gap between reminders |
-| `ALL_CLEAR_QUIET_SECONDS` | 600 | Quiet time before ALL CLEAR |
+| `ALL_CLEAR_QUIET_SECONDS` | 600 | Quiet time before ALL CLEAR; only time with camera frames counts |
+| `ALL_CLEAR_MAX_FRAME_GAP_SECONDS` | 10 | A longer gap between two frames does not count as quiet time |
+| `INCIDENT_STATE_FILE` | `logs/incident_state.json` | The open incident, so a restart continues it |
 | `ALERT_ESCALATE_AFTER_SECONDS` | 300 | No acknowledgement this long → one ESCALATION (0 = off) |
 | `SYSTEM_ALERT_MIN_INTERVAL_SECONDS` | 900 | Rate limit for device-health messages |
 | `ALERT_STALE_SECONDS` | 120 | Older than this at send time → DELAYED |
@@ -266,6 +268,9 @@ camera moved; video frozen), after the condition has held for `VISIBILITY_SUSTAI
 - **No false ALL CLEAR.** While the view is BLIND the incident's quiet period stops counting: fog rolling in
   cannot close an incident. When the view was POOR or BLIND for a minute or more since the last sighting, the ALL
   CLEAR adds "Visibility was poor (…) for N min since then: the elephant may not have been visible."
+- The same holds while there are no frames: camera down, Zogan stopped, or the device clock corrected. The ALL CLEAR
+  then adds "There was no camera picture for N min since then: the elephant may have passed unseen." An elephant seen
+  after such a gap of 10 min or more is a new ALERT, even if the earlier incident was acknowledged.
 - POOR is shown in the operators' `/status` and on screen, not pushed.
 
 Thresholds and how they were chosen: [SYSTEM_HEALTH.md](SYSTEM_HEALTH.md#camera-visibility).

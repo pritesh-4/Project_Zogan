@@ -149,6 +149,7 @@ def test_without_a_monitor_all_clear_is_unchanged(monkeypatch):
     sent = []
     n = IncidentNotifier(send=sent.append, clock=lambda: 0.0)
     n.classify(AlertEvent(alert_level="HIGH", event_id="zogan-2"), now=0)
+    assert not [t for t in range(10, 600, 10) if n.tick(False, now=t)]
     assert n.tick(False, now=600).kind == "ALL_CLEAR" and "Visibility" not in sent[-1].message
 
 

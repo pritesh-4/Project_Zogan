@@ -3,7 +3,7 @@ People and groups who receive alerts from the Zogan Telegram bot, beyond the ope
 
 Anyone can ask (/subscribe); an admin approves or rejects (unless TELEGRAM_SUBSCRIBE_APPROVAL is False). Alerts reveal
 where elephants are, so approval is the default. Stored as JSON in TELEGRAM_SUBSCRIBERS_FILE (git-ignored with
-logs/), rewritten atomically and re-read on every call, so a standalone bot and the pipeline see the same list.
+logs/), written durably and re-read on every call, so a standalone bot and the pipeline see the same list.
 Chat IDs and names are personal data: they stay on the device.
 
 PhoneBook holds SMS numbers that operators add from the bot (/addphone), for villagers with basic phones. Same
@@ -11,7 +11,6 @@ storage rules, in SMS_RECIPIENTS_FILE.
 """
 
 import json
-import os
 import re
 import threading
 import time
@@ -20,6 +19,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from zogan import config
+from zogan.alerts.queue import write_durably
 
 PENDING, APPROVED, REJECTED = "pending", "approved", "rejected"
 LEVEL_PRIORITY = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
@@ -31,17 +31,28 @@ def _now() -> str:
 
 
 def _read(path: Path, key: str) -> Dict[str, dict]:
+    """
+    The stored records. A damaged file is moved aside, so the next write cannot wipe out what it still holds; one that
+    exists but cannot be read right now raises OSError.
+    """
     try:
-        return json.loads(path.read_text(encoding="utf-8")).get(key, {})
-    except (OSError, ValueError):
+        records = json.loads(path.read_text(encoding="utf-8"))[key]
+        if not isinstance(records, dict):
+            raise ValueError(f"'{key}' is not a list of records")
+        return records
+    except FileNotFoundError:
+        return {}
+    except (ValueError, TypeError, KeyError) as e:
+        kept = path.with_name(f"{path.name}.corrupt-{time.time_ns()}")
+        path.replace(kept)
+        print(
+            f"[CONTACTS ERROR] {path} is damaged ({e}): these people get NO alerts until it is repaired. Kept: {kept}"
+        )
         return {}
 
 
 def _write(path: Path, key: str, records: Dict[str, dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({key: records}, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, path)
+    write_durably(path, json.dumps({key: records}, ensure_ascii=False, indent=1))
 
 
 class SubscriberStore:

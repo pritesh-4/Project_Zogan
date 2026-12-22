@@ -146,7 +146,6 @@ $$\text{FPS}_{\text{current}} = \frac{K - 1}{t_K - t_1}$$
 
 where $K = \text{len}(\text{deque})$ and $t_K - t_1$ is the total elapsed time across the window.
 - Eliminates single-frame jitter.
-- Tracks `min_observed_fps` and `max_observed_fps` over the session.
 - Provides immediate detection of sustained thermal throttling or compute starvation.
 
 ### 5.2 Frame Freshness Latency
@@ -248,9 +247,7 @@ System health monitoring is configured through `src/zogan/config/settings.py`:
 
 | Parameter | Default Value | Description |
 |:---|:---:|:---|
-| `HEALTH_MONITOR_ENABLED` | `True` | Master switch for runtime observability subsystem. |
 | `HEALTH_FPS_MINIMUM_HEALTHY` | `12.0` | FPS threshold below which system transitions to `DEGRADED`. |
-| `HEALTH_FPS_EXPECTED` | `30.0` | Expected baseline capture frame rate. |
 | `HEALTH_FPS_WINDOW_SIZE` | `30` | Number of recent frames included in rolling average. |
 | `HEALTH_FRESHNESS_DEGRADED_SECONDS` | `1.5` | Latency threshold for `DEGRADED` input stream. |
 | `HEALTH_FRESHNESS_OFFLINE_SECONDS` | `5.0` | Latency threshold for `OFFLINE` stream disconnect. |
@@ -259,8 +256,7 @@ System health monitoring is configured through `src/zogan/config/settings.py`:
 | `HEALTH_MAX_CONSECUTIVE_ERRORS_DEGRADED` | `3` | Pipeline errors before transitioning to `DEGRADED`. |
 | `HEALTH_MAX_CONSECUTIVE_ERRORS_OFFLINE` | `10` | Pipeline errors before transitioning to `OFFLINE`. |
 | `HEALTH_MAX_ERROR_HISTORY` | `20` | Maximum error objects retained in memory buffer. |
-| `HEALTH_HEARTBEAT_TIMEOUT_SECONDS` | `5.0` | Maximum duration before watchdog flags stalled loop. |
-| `HEALTH_LOG_TRANSITIONS_ONLY` | `True` | Suppresses per-frame spam; logs state changes only. |
+| `HEALTH_HEARTBEAT_TIMEOUT_SECONDS` | `5.0` | Limit used by `is_heartbeat_alive()`, which nothing in the pipeline calls. A frozen loop is caught by the systemd watchdog ([DEPLOY.md](DEPLOY.md)) and by `HEARTBEAT_URL` pings stopping. |
 
 ---
 

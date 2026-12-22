@@ -78,16 +78,26 @@ def check_model_class() -> str:
         if not path or not Path(path).exists():
             return "SKIPPED (no model)"
 
-        from ultralytics import YOLO
+        from zogan.ai.detector import load_model
 
-        model = YOLO(path)
-        names = model.names
+        names = load_model(path).names
         for cid, cname in names.items():
             if cname.lower() == config.TARGET_CLASS.lower():
                 return f"OK ({cname}, class_id={cid})"
         return f"NOT FOUND (available: {list(names.values())})"
     except Exception as e:
         return f"ERROR ({e})"
+
+
+def check_person_model() -> str:
+    """Without it no photo or clip is kept, because people in it could not be blurred."""
+    from zogan import config
+    from zogan.ai.model_manager import person_model_path
+
+    if not config.PRIVACY_BLUR_PEOPLE:
+        return "DISABLED (PRIVACY_BLUR_PEOPLE is off: people are stored as recorded)"
+    path = person_model_path()
+    return f"OK ({path})" if path else f"NOT FOUND ({config.PRIVACY_PERSON_MODEL}: no photos or clips are kept)"
 
 
 def check_config() -> str:
@@ -235,6 +245,7 @@ def run_health_check() -> bool:
         ("PyTorch", check_torch),
         ("Model", check_model),
         ("Model Class", check_model_class),
+        ("Person Model", check_person_model),
         ("Config", check_config),
         ("Risk Engine", check_risk_engine),
         ("Health Monitor", check_health_monitor),

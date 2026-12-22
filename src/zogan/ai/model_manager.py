@@ -36,6 +36,7 @@ def locate(path: str) -> Path:
 
 
 DEFAULT_CUSTOM_MODEL = "models/elephant_v2/best.pt"
+DEFAULT_PERSON_MODEL = "models/yolo26n.pt"
 
 
 def cached_model_path() -> Path:
@@ -55,15 +56,39 @@ def download_default_model() -> Optional[Path]:
     target = cached_model_path()
     if target.is_file() and (not pin or file_sha256(str(target)) == pin):
         return target
+    return _download_release_model(target, pin, config.MODEL_DOWNLOAD_URL, "elephant model")
+
+
+def person_model_path(download: bool = True) -> Optional[Path]:
+    """
+    The model that finds people to blur (PRIVACY_PERSON_MODEL): the local file, else, for the default model only, the
+    verified copy from the GitHub release. None when it is not here (and could not be downloaded).
+    """
+    local = locate(config.PRIVACY_PERSON_MODEL)
+    if local.is_file():
+        return local
+    if Path(config.PRIVACY_PERSON_MODEL).as_posix() != DEFAULT_PERSON_MODEL:
+        return None
+    pin = config.PRIVACY_PERSON_MODEL_SHA256.strip().lower()
+    target = cached_model_path().with_name("yolo26n.pt")
+    if target.is_file() and pin and file_sha256(str(target)) == pin:
+        return target
+    if not download or not config.PRIVACY_PERSON_MODEL_URL:
+        return None
+    return _download_release_model(target, pin, config.PRIVACY_PERSON_MODEL_URL, "person model (for privacy blurring)")
+
+
+def _download_release_model(target: Path, pin: str, url: str, what: str) -> Optional[Path]:
+    """Downloads weights from the GitHub release to `target`, kept only if they match `pin`; None on any failure."""
     if not pin:
         return None  # never run unverified downloaded weights
 
     from zogan import __version__
 
-    url = config.MODEL_DOWNLOAD_URL.format(version=__version__)
-    print(f"[MODEL] Downloading the elephant model (elephant_v2, about 5 MB, AGPL-3.0 weights) from\n        {url}")
+    url = url.format(version=__version__)
+    print(f"[MODEL] Downloading the {what}, about 5 MB, AGPL-3.0 weights, from\n        {url}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix="elephant_v2.", suffix=".part", dir=target.parent)
+    fd, tmp = tempfile.mkstemp(prefix=f"{target.stem}.", suffix=".part", dir=target.parent)
     try:
         with os.fdopen(fd, "wb") as f, urllib.request.urlopen(url, timeout=60) as response:
             while chunk := response.read(1 << 16):
@@ -75,7 +100,7 @@ def download_default_model() -> Optional[Path]:
         print(f"[MODEL] Saved to {target}")
         return target
     except Exception as e:
-        logger.warning("Could not download the default model from %s: %s", url, e)
+        logger.warning("Could not download the model from %s: %s", url, e)
         print(f"[MODEL] Download failed ({e}). Check the internet connection and try again.")
         return None
     finally:

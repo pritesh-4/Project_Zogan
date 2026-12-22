@@ -65,9 +65,6 @@ Time: 2026-12-15 18:49 IST
 
 ## Try it in one command
 
-> **Coming with the first PyPI release.** Until `zogan` is on [PyPI](https://pypi.org/project/zogan/), these commands
-> cannot find the package: use [Quick start (from source)](#quick-start-from-source) below, then `zogan demo`.
-
 No Python setup, camera or Telegram needed. The installer gets [uv](https://docs.astral.sh/uv/), installs Zogan with
 its own Python 3.11 and CPU PyTorch (about 1 GB, all free), then runs `zogan demo`. The demo checks the
 requirements, downloads the elephant model (checked against its SHA-256) and runs the whole pipeline on a sample: it
@@ -80,7 +77,8 @@ curl -LsSf https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/instal
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/pritesh-4/Project_Zogan/main/install.ps1 | iex"
 ```
 
-Or install the [`zogan` package from PyPI](https://pypi.org/project/zogan/) yourself:
+Or install the package yourself. **These commands work once `zogan` is on [PyPI](https://pypi.org/project/zogan/)**; if
+that page does not exist yet, use the installer above or [Quick start (from source)](#quick-start-from-source).
 
 ```bash
 uvx zogan demo                 # with uv: run it without installing anything
@@ -217,7 +215,7 @@ and retried per recipient, like the built-in channels.
 | [Configuration](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/CONFIGURATION.md) | The settings most sites change, with links to the full lists |
 | [The model](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/MODEL.md) · [Datasets](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/DATASETS.md) | Training, evaluation and the data pipeline |
 | [Project structure](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/PROJECT_STRUCTURE.md) | Where everything lives |
-| [Distribution plan](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/DISTRIBUTION.md) | One-command install and landing page (planned, not built) |
+| [Distribution](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/DISTRIBUTION.md) | How the one-command install and releases work |
 | [Brand assets](https://github.com/pritesh-4/Project_Zogan/blob/main/docs/BRAND.md) | The mascot, banner, colours and how to use them |
 
 ## Contributing

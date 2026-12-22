@@ -31,10 +31,7 @@ if hasattr(sys.stderr, "reconfigure"):
 import cv2
 from ultralytics import YOLO
 
-
-DEFAULT_WEIGHTS_CANDIDATES = [
-    Path("models/elephant_v2/best.pt"),
-]
+from zogan.ai.model_manager import resolve_model_path
 
 
 def resolve_model_weights(requested_weights: Optional[str] = None) -> Path:
@@ -45,15 +42,10 @@ def resolve_model_weights(requested_weights: Optional[str] = None) -> Path:
             return p
         raise FileNotFoundError(f"Requested weights file not found: {requested_weights}")
 
-    for candidate in DEFAULT_WEIGHTS_CANDIDATES:
-        if candidate.exists():
-            return candidate
-
-    raise FileNotFoundError(
-        "No custom trained model weights found! Tried:\n"
-        + "\n".join(f"  - {c}" for c in DEFAULT_WEIGHTS_CANDIDATES)
-        + "\nPlease run training first: zogan train"
-    )
+    path, _ = resolve_model_path(use_custom=True)  # as `zogan run` does, including the download for installed copies
+    if path is None:
+        raise FileNotFoundError("No elephant model found, and it could not be downloaded. See `zogan health`.")
+    return Path(path)
 
 
 def predict_image(

@@ -51,7 +51,7 @@ The following delivery states are supported on `AlertEvent`:
 | `PENDING` | Created and persisted locally; awaiting initial remote delivery or enqueued in offline queue. |
 | `SENT` | Successfully delivered to remote endpoint (e.g. Telegram confirmed HTTP 200). |
 | `RETRYING` | Remote delivery attempt failed; awaiting next scheduled backoff retry. |
-| `FAILED` | Retry limit exhausted without successful delivery; marked permanently failed. |
+| `FAILED` | Given up: permanent error, too old (`ALERT_MAX_DELIVERY_AGE_SECONDS`) or attempt limit. |
 | `NOT_CONFIGURED` | Remote service is not configured (e.g. missing environment credentials). |
 | `SKIPPED` | Event risk level is below remote notification threshold (e.g. `LOW` or `MEDIUM`). |
 
@@ -96,7 +96,7 @@ Rural links drop for minutes or hours, and an alert still matters when the link 
   - `ALERT_RETRY_BASE_DELAY_SECONDS = 2.0`
   - `ALERT_RETRY_BACKOFF_FACTOR = 2.0`
   - `ALERT_RETRY_MAX_DELAY_SECONDS = 300`: a restored link is used within 5 minutes.
-  - `ALERT_MAX_DELIVERY_AGE_SECONDS = 21600`: after 6 hours the delivery is marked `FAILED`. By then an ALL CLEAR or a newer alert has taken its place.
+  - `ALERT_MAX_DELIVERY_AGE_SECONDS = 21600`: after 6 hours the delivery is marked `FAILED`, before another attempt is made and whether or not its channel is still configured. So a device switched on after weeks does not send old alerts as news. If the device clock is corrected while Zogan runs, alerts queued in that run move with it.
   - `ALERT_RETRY_LIMIT = 0`: no attempt-count limit. Set a number to restore one.
 - **Permanent errors fail at once**: HTTP 400/401/403/404 (bad token, unknown chat, bad request) cannot succeed on retry and are marked `FAILED` immediately, with the error in the queue file.
 - **Rate limits are honoured**: a 429 response's `retry_after` (Telegram) or `Retry-After` header delays the next attempt at least that long.
@@ -112,7 +112,7 @@ Zogan guarantees non-blocking operation via two mechanisms:
 1. **Fast Delivery Timeouts**: Synchronous network calls are capped at `ALERT_DELIVERY_TIMEOUT_SECONDS = 3.0`.
 2. **Asynchronous Dispatch Worker**: In `src/zogan/ai/pipeline.py`, alert dispatches use `async_delivery=True`, submitting remote network requests to a background `ThreadPoolExecutor`. The video frame capture and risk processing continue immediately without interruption.
 3. **Background Delivery Worker**: `alerts.dispatcher.DeliveryWorker`, a thread started by `Pipeline.run()`, retries queued deliveries every `ALERT_RETRY_POLL_SECONDS` (5 s), independent of the video loop. Alerts therefore still go out when the link returns even if the camera has stalled. Its first pass at startup sends what a previous run left in the queue.
-4. **Bounded shutdown flush**: `Pipeline.close()` gives in-flight sends and ready retries up to `ALERT_SHUTDOWN_FLUSH_SECONDS` (10 s); whatever is still undelivered stays in the queue for the next start.
+4. **Bounded shutdown flush**: `Pipeline.close()` gives in-flight sends and ready retries up to `ALERT_SHUTDOWN_FLUSH_SECONDS` (10 s); whatever is still undelivered stays in the queue for the next start. Ctrl+C and SIGTERM (`systemctl stop`, a reboot, `docker stop`) both do this. A first send that is still in flight when the power is cut is not in the queue yet: the local log keeps that alert, but the message can be lost.
 5. **Heartbeat**: the worker pings `HEARTBEAT_URL` while the pipeline is not OFFLINE, so an external monitor notices a dead device (see [ALERTING.md](ALERTING.md)).
 
 ---
@@ -142,6 +142,15 @@ If the YOLO neural network encounters an inference exception (e.g., CUDA OOM, co
    - `consecutive_elephant_frames` is **NOT** reset to 0 (which would falsely report "Monitoring - No Elephant Detected").
    - The system does **NOT** invent a `LOW` risk assessment.
    - The HUD explicitly displays `DETECTOR DEGRADED` or `DETECTOR FAILED` in high-visibility colors.
+5. **Operators are told**: when Zogan stops because of a fault (detector `FAILED`, an unexpected error, a camera given up on), it sends one SYSTEM message and exits with code 1, so systemd or the Windows task restarts it. The rate limit (`SYSTEM_ALERT_MIN_INTERVAL_SECONDS`) survives restarts, so a restart loop does not flood the operators.
+
+### Incidents survive a restart
+
+The open incident is kept in `logs/incident_state.json`. After a restart within 6 hours, acknowledgement, reminders and escalation carry on, and the ALL CLEAR is still sent (which also runs `LOCAL_ALARM_CLEAR_COMMAND`, so a siren is switched off). Up to a minute of progress can be lost. The time Zogan was not running never counts as quiet time.
+
+### Contact lists
+
+`logs/telegram_subscribers.json` and `logs/sms_recipients.json` are written with fsync and an atomic rename. A damaged file is renamed to `<file>.corrupt-<time>` with an error in the log, and never overwritten.
 
 ---
 

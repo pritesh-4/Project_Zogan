@@ -145,7 +145,7 @@ def test_detector_failure_halts_safely_without_all_clear(alerts):
     model = FakeModel(fail=True)
     p = make_pipeline(model)
     p.consecutive_elephant_frames = 4  # elephant was being followed before the failure
-    assert p.run() is True
+    assert p.run() is False  # exit code 1; the operators are told (tests/test_incident_recovery.py)
     assert model.calls == config.DETECTOR_MAX_CONSECUTIVE_FAILURES
     assert p.consecutive_elephant_frames == 4  # not reset to an invented all-clear
 
@@ -165,8 +165,9 @@ def test_live_camera_gives_up_after_max_reconnects(alerts, monkeypatch):
     model = FakeModel()
     p = make_pipeline(model, source=0)
     p.camera_factory = lambda src: FakeCamera(opened=False) if p.camera else FakeCamera(fail_after_frames=1)
-    assert p.run() is True
+    assert p.run() is False
     assert model.calls == 1
+    assert "CAMERA LOST" in alerts["dispatched"][-1].message
 
 
 def test_unopened_source_returns_false(alerts):

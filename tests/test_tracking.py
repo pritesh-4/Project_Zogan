@@ -25,6 +25,7 @@ Usage:
 """
 
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -346,7 +347,7 @@ def test_end_to_end_tracking_pipeline():
         tracking_summary=tracker.get_hud_summary(),
         tracked_count=len(active),
     )
-    output_path = "test_phase4_tracking_preview.jpg"
+    output_path = str(Path(tempfile.gettempdir()) / "zogan_test_tracking.jpg")
     cv2.imwrite(output_path, annotated)
     print(f"  ✓ Annotated visual preview saved to {output_path}")
 
@@ -363,7 +364,7 @@ def test_video_replay_option(tmp_path, monkeypatch):
     img = cv2.imread(fixture_image)
     assert img is not None, f"Failed to load {fixture_image}"
     h, w = img.shape[:2]
-    video_path = "scratch_test_video.mp4"
+    video_path = str(tmp_path / "replay.mp4")
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     out = cv2.VideoWriter(video_path, fourcc, 10.0, (w, h))
@@ -384,13 +385,6 @@ def test_video_replay_option(tmp_path, monkeypatch):
     print("  ✓ Video file replay option executed cleanly to completion.")
     # The real model confirms the elephant on frame 5 (REQUIRED_DETECTIONS), which starts an event clip.
     assert len(list(clip_dir.glob("*.mp4"))) == 1 and len(list(clip_dir.glob("*.jpg"))) == 1
-
-    # Cleanup scratch video
-    try:
-        Path(video_path).unlink()
-        print("  ✓ Cleaned up scratch test video.")
-    except Exception:
-        pass  # a leftover scratch video is harmless
 
 
 def test_movement_threshold_scales_with_box_height():
