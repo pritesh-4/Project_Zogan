@@ -256,7 +256,7 @@ System health monitoring is configured through `src/zogan/config/settings.py`:
 | `HEALTH_MAX_CONSECUTIVE_ERRORS_DEGRADED` | `3` | Pipeline errors before transitioning to `DEGRADED`. |
 | `HEALTH_MAX_CONSECUTIVE_ERRORS_OFFLINE` | `10` | Pipeline errors before transitioning to `OFFLINE`. |
 | `HEALTH_MAX_ERROR_HISTORY` | `20` | Maximum error objects retained in memory buffer. |
-| `HEALTH_HEARTBEAT_TIMEOUT_SECONDS` | `5.0` | Maximum duration before watchdog flags stalled loop. |
+| `HEALTH_HEARTBEAT_TIMEOUT_SECONDS` | `5.0` | Limit used by `is_heartbeat_alive()`, which nothing in the pipeline calls. A frozen loop is caught by the systemd watchdog ([DEPLOY.md](DEPLOY.md)) and by `HEARTBEAT_URL` pings stopping. |
 
 ---
 

@@ -5,6 +5,39 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-22
+
+Fixes from an audit of 1.0.0, all about what happens around an outage, a restart or a power cut. Upgrading is
+recommended for anyone running 1.0.0.
+
+### Fixed
+- **False ALL CLEAR.** After a camera outage or a clock correction of 10 minutes or more, one empty frame sent "No
+  elephant seen for 10 min". Only time with camera frames counts now (`ALL_CLEAR_MAX_FRAME_GAP_SECONDS`), the message
+  says how long there was no picture, and an elephant seen after such a gap is a new ALERT.
+- **Old alerts sent as news.** A queued alert older than 6 hours was still sent once after a restart. It is now
+  dropped first, also when its channel is no longer configured. A clock correction no longer expires or stalls fresh
+  alerts.
+- **Silent stop.** When the detector failed, the program crashed or a camera was given up on, nobody was told and the
+  exit code was 0. Operators now get one SYSTEM message and the exit code is 1.
+- **A restart forgot the incident**: no ALL CLEAR was sent, Acknowledge did nothing, and a siren stayed on. The open
+  incident is now kept in `logs/incident_state.json`.
+- Escalation was not checked while the camera was reconnecting.
+- `systemctl stop`, a reboot and `docker stop` ended Zogan without sending queued alerts. SIGTERM now shuts down as
+  Ctrl+C does, and alerts go out before clips are finished.
+- **Lost contacts**: a subscriber or phone list damaged by a power cut was overwritten by the next request. The lists
+  are written durably, and a damaged file is kept as `<file>.corrupt-<time>`.
+- **No photos or clips on installed copies**: the person model for privacy blurring was fetched, unchecked, at the
+  first elephant while detection waited. It now comes from the GitHub release, is checked against its SHA-256 and is
+  prepared in the background at startup. `zogan health` shows it.
+- `zogan health` reads an ONNX model with the ONNX backend; `zogan detect` without an image works on installed copies.
+- Git ignores everything in `logs/`. The subscriber and phone lists there were not ignored, so `git add -A` in a source
+  checkout could have committed people's contacts. **Check that you never pushed them.**
+- The one-line installers use the wheel on the GitHub release, so they work before Zogan is on PyPI.
+
+### Changed
+- `ultralytics>=8.4.0,<9` (YOLO26 support starts at 8.4.0) and `opencv-python<6`.
+- CI also runs every Monday and on demand.
+
 ### Removed
 - Eight settings that nothing read, so changing them had no effect: `MIN_BOX_AREA_PIXELS`, `CAMERA_HEADING_DEGREES`,
   `RISK_ENGINE_ENABLED`, `ALERT_TRIGGER_RISK_LEVEL`, `ALERT_ESCALATION_ENABLED`, `HEALTH_MONITOR_ENABLED`,
@@ -206,7 +239,8 @@ First tagged release.
 ### Removed
 - `elephant_v1` model and its dataset.
 
-[Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/pritesh-4/Project_Zogan/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v1.0.1
 [1.0.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v1.0.0
 [0.10.0]: https://github.com/pritesh-4/Project_Zogan/compare/v0.9.0...e8ee9ab
 [0.9.0]: https://github.com/pritesh-4/Project_Zogan/releases/tag/v0.9.0

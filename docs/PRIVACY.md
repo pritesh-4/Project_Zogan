@@ -32,7 +32,9 @@ general detector (`PRIVACY_PERSON_MODEL`, by default `models/yolo26n.pt`) and pi
 The confidence is low (`PRIVACY_PERSON_CONFIDENCE` 0.25), so the blur errs toward covering things.
 **If the person model cannot run, nothing is kept unblurred**: the thumbnail and clip are not saved (the alert
 still goes out, as text), and an uncertain frame is skipped. A model that fails to load is tried again after ten
-minutes, not on every frame.
+minutes, not on every frame. An installed copy downloads the person model from the GitHub release when `zogan run`
+starts (checked against its SHA-256), so connect the device to the internet once; `zogan health` shows whether it is
+there.
 
 **Limits.** This is best effort, not a guarantee. A person far away, half hidden in vegetation, or in a dark IR
 frame can be missed. Treat both folders as personal data: keep the device locked, and review clips before you share

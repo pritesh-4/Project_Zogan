@@ -1,11 +1,12 @@
 # Zogan field image: headless detection, tracking and alerting on CPU (amd64 and arm64, e.g. Raspberry Pi 5).
 #
 #   docker build -t zogan .
-#   docker run -d --restart unless-stopped --name zogan --device /dev/video0 \
+#   docker run -d --restart unless-stopped --stop-timeout 30 --name zogan --device /dev/video0 \
 #     --env-file .env -v "$PWD/config:/app/config" -v "$PWD/logs:/app/logs" zogan
 #
 # --device: a USB camera; for an IP camera leave it out and add `run --headless --source rtsp://...` at the end.
 # --env-file: TELEGRAM_BOT_TOKEN and other secrets; never bake them into the image.
+# --stop-timeout: on `docker stop`, time to send queued alerts and finish the open clip (Docker's default is 10 s).
 # config/: device.yaml (zones, thresholds, channels). logs/: alert log, delivery queue, clips, uncertain frames.
 #
 # Weights in models/ are AGPL-3.0 (see NOTICE): an image that ships them carries that licence.

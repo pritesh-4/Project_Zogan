@@ -1,6 +1,6 @@
 # Project Zogan as a systemd service (Raspberry Pi, Jetson, any Linux box). Starts on boot, restarts after a
-# crash or a lost camera, and is restarted by the watchdog if the video loop freezes. Steps: README, "Run it
-# all the time". Edit the lines marked EDIT, set the camera in config/device.yaml (CAMERA_SOURCE, with zones
+# crash or a lost camera, and is restarted by the watchdog if the video loop freezes. Steps:
+# docs/DEPLOY.md. Edit the lines marked EDIT, set the camera in config/device.yaml (CAMERA_SOURCE, with zones
 # drawn by `zogan zones`) and keep that file private (chmod 600), then:
 #   sudo cp deploy/zogan.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now zogan

@@ -19,7 +19,7 @@ Install Zogan into a virtual environment in the project folder first (`python -m
    journalctl -u zogan -f        # live log;  systemctl status zogan   # is it up?
    ```
 
-It restarts 10 s after any exit, never gives up, and has a **watchdog**: the frame loop checks in with systemd, and if no frame is processed for 60 s (a frozen camera read, a hang), systemd restarts it.
+It restarts 10 s after any exit, never gives up, and has a **watchdog**: the frame loop checks in with systemd, and if no frame is processed for 60 s (a frozen camera read, a hang), systemd restarts it. `systemctl stop`, a reboot and `docker stop` shut Zogan down cleanly: queued alerts get up to 10 s to go out, then the open clip is finished.
 
 ## Windows laptop: Task Scheduler
 
@@ -41,7 +41,7 @@ It starts at boot (no login needed), restarts 10 s after any exit, and logs to `
 
 ```bash
 docker build -t zogan .
-docker run -d --restart unless-stopped --name zogan --device /dev/video0 \
+docker run -d --restart unless-stopped --stop-timeout 30 --name zogan --device /dev/video0 \
   --env-file .env -v "$PWD/config:/app/config" -v "$PWD/logs:/app/logs" zogan
 docker logs -f zogan
 ```
