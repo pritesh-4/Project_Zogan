@@ -8,6 +8,7 @@ Test script for verifying Phase 2 Elephant Detector logic:
 """
 
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -112,8 +113,9 @@ def test_pipeline():
     ec.draw_alert_banner(test_frame)
 
     assert test_frame.shape == img.shape, "Frame shape altered incorrectly"
-    cv2.imwrite("test_output_annotated.jpg", test_frame)
-    print("✓ HUD and bounding box rendering verified. Saved test_output_annotated.jpg")
+    preview = str(Path(tempfile.gettempdir()) / "zogan_test_annotated.jpg")
+    cv2.imwrite(preview, test_frame)
+    print(f"✓ HUD and bounding box rendering verified. Saved {preview}")
 
     print("\n=== ALL TESTS PASSED SUCCESSFULLY! ===")
 

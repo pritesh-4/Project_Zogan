@@ -26,6 +26,7 @@ Usage:
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -110,7 +111,10 @@ def test_missing_model_handling():
 
 def test_predict_custom():
     print("\n--- TEST 5: Single Image Custom Prediction ---")
-    code, stdout, stderr = run_cmd([sys.executable, "-m", "zogan.ai.predict_custom", FIXTURE_IMAGE, "--no-show"])
+    save = str(Path(tempfile.gettempdir()) / "zogan_test_predicted.jpg")
+    code, stdout, stderr = run_cmd(
+        [sys.executable, "-m", "zogan.ai.predict_custom", FIXTURE_IMAGE, "--save", save, "--no-show"]
+    )
     print(stdout)
     assert code == 0, f"predict_custom.py failed! Code: {code}\n{stderr}"
     assert "ELEPHANT DETECTED!" in stdout
@@ -119,7 +123,10 @@ def test_predict_custom():
 
 def test_compare_models():
     print("\n--- TEST 6: Model Comparison Script ---")
-    code, stdout, stderr = run_cmd([sys.executable, "-m", "zogan.ai.compare_models", FIXTURE_IMAGE, "--no-show"])
+    save = str(Path(tempfile.gettempdir()) / "zogan_test_comparison.jpg")
+    code, stdout, stderr = run_cmd(
+        [sys.executable, "-m", "zogan.ai.compare_models", FIXTURE_IMAGE, "--save", save, "--no-show"]
+    )
     print(stdout)
     assert code == 0, f"compare_models.py failed! Code: {code}\n{stderr}"
     assert "MODEL COMPARISON RESULTS" in stdout
@@ -206,8 +213,9 @@ def test_live_detection_pipeline_with_custom_model():
         model_name=model_label,
     )
     ec.draw_alert_banner(test_frame)
-    cv2.imwrite("test_phase3_4_hud_preview.jpg", test_frame)
-    print("  ✓ Visual HUD with model identifier verified. Saved test_phase3_4_hud_preview.jpg")
+    preview = str(Path(tempfile.gettempdir()) / "zogan_test_hud.jpg")
+    cv2.imwrite(preview, test_frame)
+    print(f"  ✓ Visual HUD with model identifier verified. Saved {preview}")
 
 
 def test_phase2_regression(tmp_path):
