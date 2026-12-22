@@ -5,6 +5,9 @@ on:
     branches:
       - main
   pull_request:  # every pull request, including ones stacked on another branch
+  schedule:
+    - cron: "17 3 * * 1"  # Mondays: a new release of a dependency can break Zogan while nobody is pushing
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
