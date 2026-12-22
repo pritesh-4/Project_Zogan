@@ -54,6 +54,7 @@ class QueueItem:
     error: Optional[str] = None
     channel: str = "telegram"
     recipient: Optional[str] = None
+    this_run: bool = False  # queued since this program started; not saved
 
     @property
     def key(self) -> str:
@@ -96,6 +97,25 @@ def fsync_dir(path: Path) -> None:
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+def write_durably(path: Path, text: str) -> None:
+    """Replaces `path` in one step that survives a power cut: unique temp file, fsync, rename. Raises OSError."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass  # the temp file is gone already; the write error is what matters
+        raise
+    fsync_dir(path.parent)
 
 
 class PersistentAlertQueue:
@@ -172,27 +192,13 @@ class PersistentAlertQueue:
     def _save(self) -> bool:
         """Writes the whole queue durably. Returns False (and sets last_save_error) when it could not."""
         with self._lock:
-            tmp_path: Optional[str] = None
             try:
-                self.queue_file.parent.mkdir(parents=True, exist_ok=True)
-                fd, tmp_path = tempfile.mkstemp(prefix=self.queue_file.name + ".", dir=self.queue_file.parent)
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    for item in self._items.values():
-                        f.write(json.dumps(item.to_dict(), ensure_ascii=False) + "\n")
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(tmp_path, self.queue_file)
-                tmp_path = None
-                fsync_dir(self.queue_file.parent)
+                lines = [json.dumps(item.to_dict(), ensure_ascii=False) + "\n" for item in self._items.values()]
+                write_durably(self.queue_file, "".join(lines))
             except Exception as e:
                 if self.last_save_error is None:
                     print(f"[QUEUE ERROR] Failed to save offline queue to {self.queue_file}: {e}")
                 self.last_save_error = f"{type(e).__name__}: {e}"
-                if tmp_path:
-                    try:
-                        os.unlink(tmp_path)
-                    except OSError:
-                        pass  # the temp file is gone already; the save error is what matters
                 return False
             if self.last_save_error is not None:
                 print(f"[QUEUE] Offline queue saved again to {self.queue_file}")
@@ -231,6 +237,7 @@ class PersistentAlertQueue:
                 error=error,
                 channel=channel,
                 recipient=recipient,
+                this_run=True,
             )
             event.delivery_status = item.status
             event.delivery_attempts = item.attempts
@@ -315,6 +322,32 @@ class PersistentAlertQueue:
                 )
             item.event.delivery_status = item.status
             self._save()
+
+    def expire(self, now: float) -> int:
+        """Gives up on deliveries older than max_age, whatever their channel: old alerts must not arrive as news."""
+        if self.max_age <= 0:
+            return 0
+        with self._lock:
+            old = [it for it in self._items.values() if it.status in ACTIVE and now - it.enqueued_at >= self.max_age]
+            for item in old:
+                item.status = item.event.delivery_status = DELIVERY_FAILED
+                print(f"[QUEUE] Giving up on {item.channel} delivery {item.key} (too old): {item.error or 'not sent'}")
+            if old:
+                self._save()
+            return len(old)
+
+    def shift_clock(self, seconds: float) -> None:
+        """
+        The device clock was corrected by `seconds`. Alerts queued in this run move with it, so a fresh one neither
+        expires nor stalls. The age of one from an earlier run is unknown: it is judged by the corrected clock.
+        """
+        with self._lock:
+            for item in self._items.values():
+                item.next_retry_time += seconds
+                if item.this_run:
+                    item.enqueued_at += seconds
+            if self._items:
+                self._save()
 
     def purge_completed(self) -> int:
         """Removes SENT items and compacts the file."""

@@ -32,6 +32,7 @@ Reliability Guarantees:
 """
 
 import atexit
+import sys
 import time
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -430,6 +431,7 @@ def process_delivery_queue(
     effective_timeout = timeout if timeout is not None else getattr(config, "ALERT_DELIVERY_TIMEOUT_SECONDS", 3.0)
     # Items delivered by an earlier pass only make the file (rewritten on every change) bigger: SD-card wear.
     active_queue.purge_completed()
+    active_queue.expire(current_time)
 
     ready_items = active_queue.get_ready_for_retry(now=current_time)
 
@@ -516,6 +518,16 @@ def flush_in_flight(timeout: float) -> int:
     return len(not_done)
 
 
+CLOCK_STEP_SECONDS = 60.0  # wall clock against uptime: a bigger difference between two passes is a clock correction
+
+
+def _uptime() -> float:
+    """Seconds since boot, unaffected by clock corrections (on Linux including suspend, unlike time.monotonic)."""
+    if sys.platform == "linux":
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    return time.monotonic()
+
+
 class DeliveryWorker:
     """
     Background thread that retries queued deliveries every ALERT_RETRY_POLL_SECONDS, independent of the video
@@ -531,6 +543,7 @@ class DeliveryWorker:
         on_stats: Optional[Callable[[Dict[str, Any]], None]] = None,
         alive: Optional[Callable[[], bool]] = None,
         clock: Callable[[], float] = time.time,
+        monotonic: Callable[[], float] = _uptime,
     ):
         validate_routes(config.ALERT_ROUTES)
         self.queue = queue
@@ -538,6 +551,8 @@ class DeliveryWorker:
         self.on_stats = on_stats
         self.alive = alive
         self.clock = clock
+        self.monotonic = monotonic
+        self._clock_offset: Optional[float] = None  # wall clock minus uptime at the last pass
         self.last_heartbeat: Optional[float] = None  # last ping the monitor accepted
         self._last_heartbeat_attempt: Optional[float] = None
         self.heartbeats_sent = 0
@@ -561,8 +576,10 @@ class DeliveryWorker:
         stats: Dict[str, Any] = {}
         try:
             if config.OFFLINE_QUEUE_ENABLED:
-                stats = process_delivery_queue(queue=self.queue, now=current, verbose=True)
                 active = self.queue if self.queue is not None else get_alert_queue()
+                if now is None:
+                    self._follow_clock(active, current)
+                stats = process_delivery_queue(queue=active, now=current, verbose=True)
                 if not active.persisted:
                     stats["queue_error"] = active.last_save_error
                 if self.on_stats:
@@ -571,6 +588,14 @@ class DeliveryWorker:
             print(f"[DELIVERY WORKER] Retry pass failed: {e}")
         self._heartbeat(current)
         return stats
+
+    def _follow_clock(self, queue: PersistentAlertQueue, now: float) -> None:
+        offset = now - self.monotonic()
+        step = offset - self._clock_offset if self._clock_offset is not None else 0.0
+        self._clock_offset = offset
+        if abs(step) > CLOCK_STEP_SECONDS:
+            print(f"[DELIVERY WORKER] Device clock corrected by {step:+.0f} s")
+            queue.shift_clock(step)
 
     def _heartbeat(self, now: float) -> None:
         url = config.HEARTBEAT_URL

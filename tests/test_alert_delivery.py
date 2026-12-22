@@ -5,6 +5,7 @@ shapes, the delivery worker and heartbeat, and device-health messages. No networ
 
 import json
 import sys
+import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -312,7 +313,7 @@ def test_incident_thread_alert_update_reminder_all_clear(monkeypatch):
     assert n.classify(_event("CRITICAL", event_id="e2"), now=T0 + 60 + 600) == "REMINDER"
 
     n.tick(True, now=T0 + 700)
-    assert n.tick(False, now=T0 + 1299) is None
+    assert not [t for t in range(710, 1300, 10) if n.tick(False, now=T0 + t)]
     clear = n.tick(False, now=T0 + 1300)
     assert sent == [clear] and clear.kind == "ALL_CLEAR" and clear.incident_id == "e1"
     assert "No elephant seen for 10 min" in clear.message and "peak risk CRITICAL" in clear.message
@@ -378,7 +379,7 @@ def test_worker_drains_without_frames_and_pings_heartbeat(env, monkeypatch):
 def test_worker_thread_starts_and_stops_within_budget(env, monkeypatch):
     FlakyTelegram(monkeypatch, down=False)
     w = dispatcher.DeliveryWorker(queue=env, poll_seconds=0.05).start()
-    env.enqueue(_event(event_id="late"), error="x", now=T0)
+    env.enqueue(_event(event_id="late"), error="x", now=time.time() - 60)
     w.stop(flush_seconds=2.0)
     assert env.get("late").status == DELIVERY_SENT
 
