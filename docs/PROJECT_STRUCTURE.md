@@ -17,7 +17,7 @@ Project_Zogan/
 ├── datasets/specs/            dataset recipes, each source with its license
 ├── deploy/                    systemd unit (Linux) and Task Scheduler installer (Windows); Dockerfile at the root
 ├── notebooks/                 Colab training workflow
-├── docs/                      guides and design notes (history/ keeps older reports, assets/ the mascot and banner)
+├── docs/                      guides and design notes (assets/ has the mascot and banner)
 ├── tests/                     pytest suite, no network and no real Telegram
 └── logs/                      runtime output (git-ignored): alerts, clips, uncertain frames, queue, acks, reviews,
                                subscribers
