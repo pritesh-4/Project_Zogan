@@ -127,3 +127,9 @@ def test_health_check_shows_whether_people_can_be_blurred(person, monkeypatch):
     assert health_check.check_person_model().startswith("OK")
     monkeypatch.setattr(config, "PRIVACY_PERSON_MODEL", "models/other.pt")
     assert health_check.check_person_model().startswith("NOT FOUND")
+
+
+def test_detect_command_finds_the_downloaded_model(served):
+    from zogan.ai.predict_custom import resolve_model_weights
+
+    assert resolve_model_weights().read_bytes() == served

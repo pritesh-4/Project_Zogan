@@ -43,10 +43,10 @@ runs/
 # YOLO dataset cache files (auto-generated during training/validation)
 *.cache
 
-# Runtime alert event logs (generated at runtime)
-logs/*.jsonl
-*.jsonl
+# Runtime files: alert log, queue, clips, and people's phone numbers and chat IDs
+logs/*
 !logs/.gitkeep
+*.jsonl
 
 # Generated prediction/comparison/test preview images written to repo root
 /*.jpg
