@@ -142,7 +142,12 @@ def sms_recipients() -> List[Optional[str]]:
     """ALERT_SMS_RECIPIENTS plus the numbers operators added with /addphone, each once."""
     from zogan.alerts.subscribers import PhoneBook  # lazy: subscribers is only needed when SMS is used
 
-    return list(dict.fromkeys([*config.ALERT_SMS_RECIPIENTS, *PhoneBook().numbers()]))
+    try:
+        added = list(PhoneBook().numbers())
+    except OSError as e:  # the numbers in the settings must still be warned
+        print(f"[SMS] Phone list unreadable, using ALERT_SMS_RECIPIENTS only: {e}")
+        added = []
+    return list(dict.fromkeys([*config.ALERT_SMS_RECIPIENTS, *added]))
 
 
 def sms_configured() -> bool:

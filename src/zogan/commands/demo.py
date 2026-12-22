@@ -61,6 +61,7 @@ def isolate(out: Path) -> None:
     config.ALERT_LOG_FILE = str(out / "alerts.jsonl")
     config.ALERT_QUEUE_FILE = str(out / "delivery_queue.jsonl")
     config.ALERT_ACK_FILE = str(out / "acks.jsonl")
+    config.INCIDENT_STATE_FILE = str(out / "incident_state.json")
     config.CAP_REFERENCES_FILE = str(out / "cap_references.json")
     config.EVENT_CLIP_DIR = str(out / "clips")
     config.UNCERTAIN_FRAME_DIR = str(out / "uncertain")
@@ -107,12 +108,13 @@ def main(argv=None) -> int:
         return not problems, "; ".join(problems) or f"Python {sys.version.split()[0]}, {summary}"
 
     def model():
-        from zogan.ai.model_manager import resolve_model_path
+        from zogan.ai.model_manager import person_model_path, resolve_model_path
 
         path, label = resolve_model_path(use_custom=True)
         if not path or not Path(path).is_file():
             return False, "no model: connect to the internet once so it can download, then run zogan demo again"
         state["model"] = path
+        person_model_path()  # so the demo's clip is kept: without it people could not be blurred
         return True, f"{label}: {path}"
 
     def detection():

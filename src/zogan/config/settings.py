@@ -374,6 +374,10 @@ EVENT_CLIP_MAX_DISK_MB: float = 2048.0  # Oldest clips deleted before a new one 
 # PRIVACY_RETENTION_DAYS are deleted (0 = keep until the disk quotas); copy what training needs before then.
 PRIVACY_BLUR_PEOPLE: bool = True
 PRIVACY_PERSON_MODEL: str = PRETRAINED_MODEL_PATH
+# An installed copy downloads the default person model at startup, like MODEL_DOWNLOAD_URL, and keeps it only if it
+# matches this SHA-256. Empty URL: never download.
+PRIVACY_PERSON_MODEL_URL: str = "https://github.com/pritesh-4/Project_Zogan/releases/download/v{version}/yolo26n.pt"
+PRIVACY_PERSON_MODEL_SHA256: str = "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef"
 PRIVACY_PERSON_CONFIDENCE: float = 0.25
 PRIVACY_DETECT_EVERY_N_FRAMES: int = 3  # In clips; boxes of the last two looks cover the frames between
 PRIVACY_RETENTION_DAYS: float = 30.0

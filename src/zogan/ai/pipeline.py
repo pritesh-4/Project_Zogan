@@ -442,6 +442,8 @@ class Pipeline:
                 on_ack=lambda incident_id, who: self.notifier.acknowledge(incident_id, who),
                 incident_provider=self.notifier.summary,
             ).start()
+        if self.blurrer is not None:
+            self.blurrer.prepare()
         self.watchdog.ready(f"Watching {self.source_desc}")
         in_main_thread = threading.current_thread() is threading.main_thread()  # only it may set signal handlers
         previous_handler = signal.signal(signal.SIGTERM, self._on_sigterm) if in_main_thread else None

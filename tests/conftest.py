@@ -28,6 +28,7 @@ def _isolated_alert_files(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "PRIVACY_BLUR_PEOPLE", False)
     monkeypatch.setattr(config, "MODEL_CACHE_DIR", str(tmp_path / "models"))
     monkeypatch.setattr(config, "MODEL_DOWNLOAD_URL", "")  # tests never download; test_model_download serves a file
+    monkeypatch.setattr(config, "PRIVACY_PERSON_MODEL_URL", "")
     monkeypatch.setattr(dispatcher, "_GLOBAL_QUEUE", None)
     # Real credentials in .env must never be used by tests (or by scripts they start): placeholders read as
     # "not configured", and being non-empty they are not replaced when a subprocess loads .env.
