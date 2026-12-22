@@ -466,6 +466,8 @@ class Pipeline:
             print(f"\nERROR: Unexpected error during execution: {e}")
             self._fail("pipeline", "STOPPED", f"{type(e).__name__}: {e}")
         finally:
+            if in_main_thread:
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)  # already stopping: let the alert flush finish
             self.close()
             if in_main_thread:
                 signal.signal(signal.SIGTERM, previous_handler)

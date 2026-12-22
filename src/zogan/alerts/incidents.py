@@ -120,6 +120,8 @@ class IncidentNotifier:
         self.last_seen = self._last_tick = now
         self._reset_quiet()
         if self._stale:
+            if event.event_id == self.incident_id:  # else the queue would merge it into the old, still unsent ALERT
+                event.event_id = f"{event.event_id}-{int(now)}"
             self.incident_id = self.max_sent_level = None
         self._stale = False
         if self.incident_id is None:
@@ -299,6 +301,7 @@ class IncidentNotifier:
         with self._save_lock:
             state = {
                 "saved_at": now,
+                "shadow": config.SHADOW_MODE,
                 "incident": {name: getattr(self, name) for name in SAVED_FIELDS} if self.active else None,
                 "system": [[*key, sent] for key, sent in self._system_sent.items()],
             }
@@ -324,6 +327,8 @@ class IncidentNotifier:
         # As old as a delivery that would be given up on: whatever happened then is over.
         if incident is None or self.clock() - saved_at >= config.ALERT_MAX_DELIVERY_AGE_SECONDS:
             return
+        if state.get("shadow") != config.SHADOW_MODE:
+            return  # in shadow mode nobody was told, so the first alert after it must go out
         for name, value in incident.items():
             setattr(self, name, value)
         self._last_tick = saved_at  # the time since then was not watched

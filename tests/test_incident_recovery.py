@@ -10,6 +10,7 @@ import zogan.alerts.incidents as incidents
 from zogan import config
 from zogan.alerts.incidents import IncidentNotifier
 from zogan.alerts.models import AlertEvent
+from zogan.alerts.queue import PersistentAlertQueue
 from zogan.monitoring.test_doubles import FakeCamera
 from tests.test_pipeline import FakeModel, alerts, make_pipeline  # noqa: F401  (alerts is a fixture)
 
@@ -53,6 +54,17 @@ def test_elephant_after_a_long_outage_is_a_new_alert_even_if_the_old_one_was_ack
     assert _alert(n, T0 + 3601, "zogan-2") == "ALERT" and n.incident_id == "zogan-2" and n.acknowledged_by is None
 
 
+def test_the_new_alert_is_not_merged_into_the_old_one_still_queued(tmp_path):
+    n = IncidentNotifier(send=lambda e: None)
+    q = PersistentAlertQueue(tmp_path / "q.jsonl")
+    for now in (T0, T0 + 3600):  # camera and network both down for an hour; the risk engine kept its event ID
+        n.tick(True, now=now)
+        event = AlertEvent(alert_level="HIGH", event_id="zogan-1", camera_id="cam")
+        assert n.classify(event, now=now) == "ALERT"
+        q.enqueue(event, now=now)
+    assert q.pending_count == 2
+
+
 def test_one_false_frame_after_an_outage_does_not_cancel_the_all_clear():
     n = IncidentNotifier(send=lambda e: None)
     _alert(n, T0)
@@ -76,6 +88,15 @@ def test_incident_survives_a_restart(tmp_path):
     event, _ = _watch(again, T0 + 60, 700)
     assert sent == [event] and event.kind == "ALL_CLEAR" and event.incident_id == "zogan-1"
     assert not IncidentNotifier(send=sent.append, clock=lambda: T0 + 900, state_file=state).active
+
+
+def test_an_incident_of_shadow_mode_does_not_hide_the_first_real_alert(tmp_path, monkeypatch):
+    state = tmp_path / "state.json"
+    monkeypatch.setattr(config, "SHADOW_MODE", True)
+    _alert(IncidentNotifier(send=lambda e: None, state_file=state), T0)  # logged only: nobody was told
+    monkeypatch.setattr(config, "SHADOW_MODE", False)
+    n = IncidentNotifier(send=lambda e: None, clock=lambda: T0 + 60, state_file=state)
+    assert _alert(n, T0 + 60, "zogan-2") == "ALERT"
 
 
 def test_an_incident_from_last_month_is_not_restored(tmp_path):
@@ -150,3 +171,17 @@ def test_sigterm_shuts_down_cleanly_and_flushes_alerts_before_clips(alerts, monk
     monkeypatch.setattr(p.clips, "close", lambda: order.append("clips"))  # may blur for minutes on a small board
     assert p.run() is True
     assert order == ["alerts", "clips"] and signal.getsignal(signal.SIGTERM) == before
+
+
+def test_sigterm_during_shutdown_does_not_cut_the_flush_short(alerts, monkeypatch):  # noqa: F811
+    import signal
+
+    flushed = []
+
+    def stop(self):
+        signal.raise_signal(signal.SIGTERM)
+        flushed.append(True)
+
+    monkeypatch.setattr(pipeline_mod.DeliveryWorker, "stop", stop)
+    assert make_pipeline(FakeModel(), max_frames=2).run() is True
+    assert flushed == [True]
