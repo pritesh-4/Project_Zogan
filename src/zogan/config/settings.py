@@ -53,9 +53,6 @@ CONFIDENCE_THRESHOLD: float = 0.70
 # Number of consecutive frames required before confirming a detection
 REQUIRED_DETECTIONS: int = 5
 
-# Minimum bounding box area in pixels (filters tiny spurious detections)
-MIN_BOX_AREA_PIXELS: int = 400
-
 # =============================================================================
 # 🚨 ALERT CONFIGURATION
 # =============================================================================
@@ -192,7 +189,6 @@ SMOOTHING_WINDOW_FRAMES: int = 5  # Multi-frame smoothing window
 # Demo coordinates — NOT a real user's private location
 CAMERA_LATITUDE: float = 20.123456
 CAMERA_LONGITUDE: float = 85.123456
-CAMERA_HEADING_DEGREES: float = 0.0  # North (for future orientation modeling)
 
 # Simulated elephant GPS (demo only), used when no IMAGE_ZONES are drawn. Off: a real camera must never score risk
 # from invented positions. `zogan run --simulate` turns it on for one run.
@@ -227,8 +223,6 @@ FOREST_RADIUS_METERS: float = 2000.0
 # =============================================================================
 # ⚖️ RULE-BASED RISK ENGINE 2.0 & THREAT ASSESSMENT CONFIGURATION (PHASE 7)
 # =============================================================================
-RISK_ENGINE_ENABLED: bool = True
-
 # Score-to-level threshold mapping (0–100)
 RISK_LEVEL_LOW_MAX: int = 24  # 0 - 24:   LOW (Monitoring)
 RISK_LEVEL_MEDIUM_MAX: int = 49  # 25 - 49:  MEDIUM (Warning)
@@ -269,9 +263,7 @@ TREND_STABILITY_THRESHOLD_METERS: float = 15.0
 TREND_WINDOW_SIZE: int = 4
 
 # Alert Policy Configuration (Decoupled from Risk Engine)
-ALERT_TRIGGER_RISK_LEVEL: str = "HIGH"
 ALERT_ON_LEVELS: list = ["HIGH", "CRITICAL"]
-ALERT_ESCALATION_ENABLED: bool = True  # Escalate alert when risk level increases
 ESCALATION_COOLDOWN_BYPASS: bool = True  # Allow immediate alert if risk level escalates
 
 # Stateful Event Lifecycle Configuration
@@ -281,15 +273,12 @@ EVENT_RESOLUTION_SECONDS: float = 2.0  # Time without detection before closing e
 # =============================================================================
 # 🩺 SYSTEM HEALTH & OBSERVABILITY CONFIGURATION (PHASE 8)
 # =============================================================================
-HEALTH_MONITOR_ENABLED: bool = True
-
 # Frame Freshness Thresholds (seconds since last successful frame)
 HEALTH_FRESHNESS_DEGRADED_SECONDS: float = 1.5  # Freshness latency above this marks pipeline DEGRADED
 HEALTH_FRESHNESS_OFFLINE_SECONDS: float = 5.0  # Freshness latency above this marks camera OFFLINE
 
 # FPS Thresholds & Smoothing
 HEALTH_FPS_MINIMUM_HEALTHY: float = 12.0  # FPS below this threshold marks system DEGRADED
-HEALTH_FPS_EXPECTED: float = 30.0  # Expected baseline capture/processing frame rate
 HEALTH_FPS_WINDOW_SIZE: int = 30  # Rolling frame window for stable FPS measurement
 
 # Failure & Error Thresholds
@@ -301,7 +290,6 @@ HEALTH_MAX_ERROR_HISTORY: int = 20  # Maximum bounded error records kept in memo
 
 # Heartbeat & Logging
 HEALTH_HEARTBEAT_TIMEOUT_SECONDS: float = 5.0  # Time without pipeline pulse before watchdog timeout
-HEALTH_LOG_TRANSITIONS_ONLY: bool = True  # Log only when system health state changes
 
 # =============================================================================
 # 📊 LOGGING & OFFLINE QUEUE CONFIGURATION (PHASE 9)

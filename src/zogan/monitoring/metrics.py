@@ -32,8 +32,6 @@ class RollingFPS:
             raise ValueError(f"window_size must be at least 2, got {window_size}")
         self._window_size = window_size
         self._timestamps: deque = deque(maxlen=window_size)
-        self._min_observed_fps: float = float("inf")
-        self._max_observed_fps: float = 0.0
         self._total_samples: int = 0
 
     def update(self, now: Optional[float] = None) -> float:
@@ -44,15 +42,7 @@ class RollingFPS:
         self._timestamps.append(current_time)
         self._total_samples += 1
 
-        fps = self.current_fps
-        # Only record min/max once the window has accumulated meaningful samples
-        if len(self._timestamps) >= min(5, self._window_size) and fps > 0:
-            if fps < self._min_observed_fps:
-                self._min_observed_fps = fps
-            if fps > self._max_observed_fps:
-                self._max_observed_fps = fps
-
-        return fps
+        return self.current_fps
 
     @property
     def current_fps(self) -> float:
@@ -66,24 +56,12 @@ class RollingFPS:
         return (count - 1) / span
 
     @property
-    def min_fps(self) -> float:
-        """Returns the minimum observed FPS (0.0 if not yet established)."""
-        return 0.0 if self._min_observed_fps == float("inf") else self._min_observed_fps
-
-    @property
-    def max_fps(self) -> float:
-        """Returns the maximum observed FPS."""
-        return self._max_observed_fps
-
-    @property
     def window_size(self) -> int:
         return self._window_size
 
     def reset(self) -> None:
-        """Resets the sliding window and min/max statistics."""
+        """Resets the sliding window."""
         self._timestamps.clear()
-        self._min_observed_fps = float("inf")
-        self._max_observed_fps = 0.0
         self._total_samples = 0
 
 

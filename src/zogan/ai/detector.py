@@ -325,32 +325,3 @@ class Detector:
                 )
 
         return detections
-
-    def filter_target(
-        self,
-        detections: List[Detection],
-        conf_threshold: float = 0.70,
-    ) -> Tuple[List[Detection], List[Detection], List[Detection]]:
-        """
-        Separates detections into:
-          1. Confirmed target detections (above threshold)
-          2. Low-confidence target candidates (below threshold)
-          3. Other object detections
-
-        Returns:
-            (confirmed, low_conf, others)
-        """
-        confirmed = []
-        low_conf = []
-        others = []
-
-        for det in detections:
-            if det.class_name == self._target_class:
-                if det.confidence >= conf_threshold:
-                    confirmed.append(det)
-                else:
-                    low_conf.append(det)
-            else:
-                others.append(det)
-
-        return confirmed, low_conf, others

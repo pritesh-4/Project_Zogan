@@ -6,6 +6,13 @@ versions follow [Semantic Versioning](https://semver.org/). Older engineering no
 
 ## [Unreleased]
 
+### Removed
+- Eight settings that nothing read, so changing them had no effect: `MIN_BOX_AREA_PIXELS`, `CAMERA_HEADING_DEGREES`,
+  `RISK_ENGINE_ENABLED`, `ALERT_TRIGGER_RISK_LEVEL`, `ALERT_ESCALATION_ENABLED`, `HEALTH_MONITOR_ENABLED`,
+  `HEALTH_FPS_EXPECTED` and `HEALTH_LOG_TRANSITIONS_ONLY`. **If your `config/device.yaml` sets one of them, delete that
+  line before upgrading:** Zogan refuses to start on an unknown setting.
+- Unused code: `calculate_bearing`, `Detector.filter_target`, `RollingFPS.min_fps` and `RollingFPS.max_fps`.
+
 ## [1.0.0] - 2026-12-21
 
 The pilot-ready checkpoint ([roadmap](docs/ROADMAP.md#checkpoint-v10-pilot-ready-then-feature-freeze)): a forest

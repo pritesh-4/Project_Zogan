@@ -76,25 +76,6 @@ def calculate_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> fl
     return EARTH_RADIUS_METERS * c
 
 
-def calculate_bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """
-    Calculates the initial compass bearing (azimuth) from point 1 to point 2.
-
-    Returns:
-      Bearing in degrees [0.0, 360.0), where 0 = North, 90 = East, etc.
-    """
-    phi1 = math.radians(lat1)
-    phi2 = math.radians(lat2)
-    delta_lambda = math.radians(lon2 - lon1)
-
-    y = math.sin(delta_lambda) * math.cos(phi2)
-    x = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(delta_lambda)
-
-    initial_bearing = math.atan2(y, x)
-    degrees = (math.degrees(initial_bearing) + 360.0) % 360.0
-    return degrees
-
-
 # =============================================================================
 # 🗺️ GEOGRAPHIC ZONE DATA MODEL
 # =============================================================================
