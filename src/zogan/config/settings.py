@@ -74,6 +74,11 @@ ALERT_TIMEZONE_LABEL: str = "IST"
 # The local alert log still records every alert decision.
 ALERT_REMINDER_SECONDS: float = 600.0
 ALL_CLEAR_QUIET_SECONDS: float = 600.0
+# Only time the camera was watching counts as quiet: a longer gap between two frames (camera down, clock corrected)
+# proves nothing.
+ALL_CLEAR_MAX_FRAME_GAP_SECONDS: float = 10.0
+# The open incident and the last SYSTEM messages, so a restart keeps acknowledgements and still sends the ALL_CLEAR.
+INCIDENT_STATE_FILE: str = os.path.join("logs", "incident_state.json")
 # Nobody pressed Acknowledge this long after an incident began: one ESCALATION to operators on the louder
 # channels of ALERT_ROUTES['ESCALATION'] (default includes a voice call). 0 turns it off. Needs Telegram buttons.
 ALERT_ESCALATE_AFTER_SECONDS: float = 300.0

@@ -16,6 +16,8 @@ only the CLI that resolves the model and source and builds a Pipeline.
 import math
 import random
 import re
+import signal
+import threading
 import time
 import urllib.parse
 from datetime import datetime, timezone
@@ -56,7 +58,7 @@ from zogan.alerts.dispatcher import flush_in_flight
 from zogan.alerts.telegram import is_telegram_configured
 from zogan.alerts.telegram_bot import TelegramBot
 from zogan.alerts.models import DELIVERY_FAILED, DELIVERY_PENDING
-from zogan.monitoring.health import clock_problem
+from zogan.monitoring.health import clock_problem, redact_secrets
 from zogan.monitoring.watchdog import SystemdNotifier
 from zogan.ai.visibility import BLIND as VIEW_BLIND, CLEAR as VIEW_CLEAR, REASON_TEXT, VisibilityMonitor
 from zogan.monitoring import HEALTH_OFFLINE, SUBSYSTEM_DEGRADED, SUBSYSTEM_FAILED, SUBSYSTEM_READY, SystemHealthMonitor
@@ -380,7 +382,12 @@ class Pipeline:
         self.visibility = (
             VisibilityMonitor.from_config(live=not self.is_video_file) if config.VISIBILITY_ENABLED else None
         )
-        self.notifier = IncidentNotifier(send=self._send_remote, view_state=self._view_state)
+        self.notifier = IncidentNotifier(
+            send=self._send_remote,
+            view_state=self._view_state,
+            state_file=None if self.is_video_file else config.INCIDENT_STATE_FILE,
+        )
+        self.failed = False  # stopped by a fault: run() returns False, so the exit code says so
         self.delivery_worker: Optional[DeliveryWorker] = None
         self.bot: Optional[TelegramBot] = None
         self._view_was_blind = False
@@ -436,6 +443,8 @@ class Pipeline:
                 incident_provider=self.notifier.summary,
             ).start()
         self.watchdog.ready(f"Watching {self.source_desc}")
+        in_main_thread = threading.current_thread() is threading.main_thread()  # only it may set signal handlers
+        previous_handler = signal.signal(signal.SIGTERM, self._on_sigterm) if in_main_thread else None
         try:
             while True:
                 frame = self._read_frame()
@@ -449,20 +458,33 @@ class Pipeline:
                     break
                 self.watchdog.ping()  # stops if this loop freezes, and systemd then restarts the service
         except KeyboardInterrupt:
-            print("\n[INFO] Keyboard interrupt received. Exiting...")
+            print("\n[INFO] Stop requested (Ctrl+C or SIGTERM). Exiting...")
         except Exception as e:
             self.health.record_error("pipeline", e, fatal=True)
             print(f"\nERROR: Unexpected error during execution: {e}")
-            return False
+            self._fail("pipeline", "STOPPED", f"{type(e).__name__}: {e}")
         finally:
             self.close()
-        return True
+            if in_main_thread:
+                signal.signal(signal.SIGTERM, previous_handler)
+        return not self.failed
+
+    @staticmethod
+    def _on_sigterm(_signum, _frame) -> None:
+        """systemctl stop, a reboot and docker stop shut down as Ctrl+C does, so queued alerts still go out."""
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)  # a second one must not cut the shutdown short
+        raise KeyboardInterrupt
+
+    def _fail(self, subsystem: str, status: str, detail: str) -> None:
+        """A fault is ending the run: tell the operators, because from now on nobody is watching."""
+        self.failed = True
+        self.notifier.system(
+            subsystem, status, f"{redact_secrets(detail)}. Zogan has stopped watching {self.source_desc}."
+        )
 
     def close(self) -> None:
         print("[INFO] Releasing video source and closing windows...")
         self.watchdog.stopping()
-        if self.clips is not None:
-            self.clips.close()
         if self.motion_gate is not None:
             print(
                 f"[INFO] Motion gate: detector ran on {self.motion_gate.duty:.0%} of {self.motion_gate.frames} frames."
@@ -478,6 +500,8 @@ class Pipeline:
             self.delivery_worker.stop()
         else:
             flush_in_flight(config.ALERT_SHUTDOWN_FLUSH_SECONDS)
+        if self.clips is not None:
+            self.clips.close()  # after the alerts: blurring people can outlast the time systemd or Docker allows
         if self.show:
             cv2.destroyAllWindows()
         final = self.health.get_snapshot()
@@ -522,6 +546,7 @@ class Pipeline:
 
         if not config.CAMERA_RECONNECT_ENABLED:
             print("\nWARNING: Failed to read frame from camera.")
+            self._fail("camera", "LOST", "no frame, and reconnecting is turned off")
             return None
         return self._reconnect()
 
@@ -559,8 +584,10 @@ class Pipeline:
             self.camera = new_cam
             self.health.record_camera_open(False, self.source_desc, now=time.time())
             self._report_health_transition(time.time())  # sends OFFLINE once health says so
+            self.notifier.check_escalation()  # an unanswered alert still escalates while there are no frames
 
         print(f"\n[ERROR] Camera disconnected and recovery failed after {max_attempts} attempts. Halting.")
+        self._fail("camera", "LOST", f"no picture after {max_attempts} reconnect attempts")
         return None
 
     def _wait(self, seconds: float) -> None:
@@ -716,6 +743,7 @@ class Pipeline:
             print(
                 f"\n[CRITICAL] Detector failed {n} consecutive times. Halting safely to prevent unmonitored operation."
             )
+            self._fail("detector", "FAILED", f"{n} failures in a row: {error}")
             return False
         return True
 
@@ -795,6 +823,7 @@ class Pipeline:
         if transition.event_id and not assessment.event_id:
             assessment.event_id = transition.event_id
 
+        self.last_alert_time = min(self.last_alert_time, now)  # clock set back: the cooldown must not last for hours
         decision = self.alert_policy.evaluate(
             assessment=assessment,
             current_time=now,
